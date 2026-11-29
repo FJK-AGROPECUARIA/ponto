@@ -24,7 +24,26 @@
   <div id="tela"></div>
 </div>
 <div id="toast" class="toast" hidden></div>
-<script src="app.js"></script>
+<script>
+/* Registro de Ponto guarda tudo no IndexedDB próprio ("fjk-ponto"), que tem espaço de sobra.
+   O localStorage deste endereço é dividido com todos os sistemas FJK e pode estar cheio. */
+(function(){
+  const KV={};window.__KV=KV;let dbP=null;
+  const abrir=()=>dbP||(dbP=new Promise((ok,no)=>{const r=indexedDB.open('fjk-ponto',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+  const fila={};let tm=null;
+  window.__kvGravar=(k,v)=>{fila[k]=v;clearTimeout(tm);tm=setTimeout(salvar,150)};
+  async function salvar(){const ks=Object.keys(fila);if(!ks.length)return;try{const d=await abrir(),t=d.transaction('kv','readwrite'),s=t.objectStore('kv');ks.forEach(k=>{s.put(fila[k],k);delete fila[k]});}catch(e){ks.forEach(k=>{try{localStorage.setItem(k,JSON.stringify(fila[k]))}catch(x){}})}}
+  window.addEventListener('pagehide',salvar);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')salvar()});
+  const iniciar=()=>{const s=document.createElement('script');s.src='app.js?v='+Date.now();document.body.appendChild(s)};
+  abrir().then(d=>new Promise(ok=>{const t=d.transaction('kv','readonly'),s=t.objectStore('kv'),r=s.openCursor();
+    r.onsuccess=()=>{const c=r.result;if(c){KV[c.key]=c.value;c.continue()}else ok()};r.onerror=()=>ok()}))
+  .then(()=>{ // primeira vez: traz o que estava no localStorage (versões anteriores) e libera o espaço
+    for(const k of Object.keys(localStorage)){if(!k.startsWith('rp_')||k in KV)continue;try{KV[k]=JSON.parse(localStorage.getItem(k));window.__kvGravar(k,KV[k])}catch(e){}}
+    for(const k of Object.keys(localStorage))if(k.startsWith('rp_'))try{localStorage.removeItem(k)}catch(e){}
+  }).catch(()=>{for(const k of Object.keys(localStorage))if(k.startsWith('rp_'))try{KV[k]=JSON.parse(localStorage.getItem(k))}catch(e){}})
+  .then(iniciar);
+})();
+</script>
 <style>body:not(.naInicio) #btnMenuFJK{display:none!important}</style><script>try{if(/[?&]menu=1/.test(location.search))localStorage.setItem('fjkMenu','1');if(localStorage.getItem('fjkMenu')==='1')document.getElementById('btnMenuFJK').hidden=false}catch(e){}</script>
 </body>
 </html>

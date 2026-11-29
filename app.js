@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='4';
+const VERSAO='5';
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad'];
@@ -23,8 +23,10 @@ const CFG_PADRAO={id:'cfg',ent:'07:00',almI:'11:00',almF:'13:00',sai:'17:00',sai
 const TOUCH=window.matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-const ler=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
-const gravar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Memória do aparelho cheia')}};
+/* armazenamento próprio (IndexedDB), separado dos outros sistemas FJK do mesmo endereço; carregado antes do app (index.html) */
+const KV=window.__KV||{};
+const ler=(k,d)=>{const v=KV[k];return v===undefined||v===null?d:v};
+const gravar=(k,v)=>{KV[k]=v;window.__kvGravar(k,v)};
 const agora=()=>new Date().toISOString();
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 let toastT;function toast(t,ms){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,ms||2600)}
@@ -333,8 +335,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-entr
   if(m==='gest'&&await senhaTurno('gest','Senha da Gestão',cfg().sGest)){perfil='gest';ir('gest')}});
 /* senha por turno (igual ao Tratos): neste aparelho pede 1 vez de manhã (até 11:59) e 1 vez à tarde; cada parte tem a sua senha */
 const turnoAtual=()=>hoje()+(new Date().getHours()<12?'M':'T');
-async function senhaTurno(k,tit,senha){let ok=false;try{ok=localStorage.getItem('rp_ok_'+k)===turnoAtual()+'|'+senha}catch(e){}
-  if(ok)return true;if(!await pedirSenha(tit,senha))return false;try{localStorage.setItem('rp_ok_'+k,turnoAtual()+'|'+senha)}catch(e){}return true}
+async function senhaTurno(k,tit,senha){let ok=false;ok=ler('rp_ok_'+k,'')===turnoAtual()+'|'+senha;
+  if(ok)return true;if(!await pedirSenha(tit,senha))return false;gravar('rp_ok_'+k,turnoAtual()+'|'+senha);return true}
 
 /* ---------- identificação do aparelho (primeiro acesso) ---------- */
 function tipoDetectado(){const ua=navigator.userAgent;if(/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Android/.test(ua)&&!/Mobile/.test(ua)))return 'Tablet';if(/Android|iPhone|iPod|Mobile/.test(ua))return 'Celular';return 'Computador'}
