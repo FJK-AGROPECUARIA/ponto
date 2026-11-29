@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='11';
+const VERSAO='12';
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad'];
@@ -629,15 +629,15 @@ function formFunc(id){
     const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
     j.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(!b||e.target.closest('.lista'))return;const k=b.dataset.j;
       if(k==='nome')abrirTec({tipo:'abc',tit:'Nome do funcionário',valor:f.nome,alvo:b,ao:v=>{f.nome=v;b.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'},ok:v=>{f.nome=v;redes()}});
-      if(k==='fazenda'){const O=ops(fazendas().filter(s=>s!=='Sem fazenda'));O.push(['__novo','＋ Nova fazenda…']);
+      if(k==='fazenda'){const O=[['','(em branco)'],...ops(fazendas().filter(s=>s!=='Sem fazenda'))];O.push(['__novo','＋ Nova fazenda…']);
         abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:f.fazenda,muda:v=>{if(v==='__novo'){novoCad('fazenda',n=>{f.fazenda=n;redes()});return}f.fazenda=v;redes()}})}
-      if(k==='setor'){const ops=setores().filter(s=>s!=='Sem setor').map(s=>[s,s]);ops.push(['__novo','＋ Novo setor…']);
+      if(k==='setor'){const ops=[['','(em branco)'],...setores().filter(s=>s!=='Sem setor').map(s=>[s,s])];ops.push(['__novo','＋ Novo setor…']);
         abrirLista({alvo:b.closest('.fCaixa'),ops,sel:f.setor,muda:v=>{if(v==='__novo'){novoCad('setor',n=>{f.setor=n;redes()});return}f.setor=v;redes()}})}
       if(k==='at'){f.ativo=true;redes()}if(k==='in'){f.ativo=false;redes()}
       if(k==='c')fechar();
-      if(k==='s'){f.nome=f.nome.trim();if(!f.nome){toast('Informe o nome');return}if(!f.fazenda){toast('Escolha a fazenda');return}if(!f.setor){toast('Escolha o setor');return}
+      if(k==='s'){f.nome=f.nome.trim();if(!f.nome){toast('Informe o nome');return}
         if(funcs().some(x=>x.id!==f.id&&x.nome.toLowerCase()===f.nome.toLowerCase())){toast('Já existe um funcionário com esse nome');return}
-        gravar('rp_ultSetor',f.setor);gravar('rp_ultFaz',f.fazenda);salvarReg('funcs',f);[D,RE,FU].forEach(o=>{if(o.setores)o.setores.add(f.setor);if(o.fazendas)o.fazendas.add(f.fazenda)});if(RE.funcs)RE.funcs.add(f.id);fechar();render()}
+        gravar('rp_ultSetor',f.setor);gravar('rp_ultFaz',f.fazenda);salvarReg('funcs',f);[D,RE,FU].forEach(o=>{if(o.setores)o.setores.add(st(f));if(o.fazendas)o.fazendas.add(fz(f))});if(RE.funcs)RE.funcs.add(f.id);fechar();render()}
       if(k==='x'){const tem=vivos('pontos').some(p=>p.func===f.id);
         confirmarExcluir(tem?`${f.nome} tem registros de ponto. Ao excluir, os registros deixam de aparecer nos relatórios. Para só tirar da lista do dia, use "Inativo".`:`Excluir ${f.nome}?`,()=>{excluirReg('funcs',f.id);fechar();render()})}
     });
