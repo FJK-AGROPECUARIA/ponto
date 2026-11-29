@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='17';
+const VERSAO='18';
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad'];
@@ -407,9 +407,12 @@ function marcaAcesso(){if(!disp)return;const a=db.aparelhos[disp.id];const u=a&&
    REGISTRO DO DIA (lista de todos os funcionários do dia)
    ===================================================================== */
 const D={dia:hoje(),setores:null,ord:{k:'nome',d:1},ent:'',sai:''};
-function podeEditarDia(dia){return perfil==='gest'||dia>=somaDias(hoje(),-2)}
-ENTRAR.reg=()=>{D.dia=hoje();preencherPadrao()};
-ENTRAR.gdia=()=>{preencherPadrao()};
+/* hoje: sempre liberado. Dias anteriores ficam bloqueados até tocar em Editar.
+   Registro de Ponto: vê até 2 dias atrás e edita só até ontem. Gestão: edita qualquer dia (antes de ontem pede a senha de edição). */
+function podeLiberar(dia){return perfil==='gest'||dia>=somaDias(hoje(),-1)}
+function podeEditarDia(dia){return dia>=hoje()||(D.edit===dia&&podeLiberar(dia))}
+ENTRAR.reg=()=>{D.dia=hoje();D.edit=null;preencherPadrao()};
+ENTRAR.gdia=()=>{D.edit=null;preencherPadrao()};
 function preencherPadrao(){const c=cfg(),u=ler('rp_ultPre',{}),d=dow(D.dia),k=d===6?'sab':d===0?'dom':'sem';
   D.ent=(u[k]&&u[k].ent)||(d===0?'':c.ent);D.sai=(u[k]&&u[k].sai)||(d===0?'':d===6?c.saiSab:c.sai)}
 function listaDia(){
@@ -439,6 +442,7 @@ function telaDia(){
     <div class="filtros">${navData('d',dia,'Data',minD,maxD)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(D.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(D.setores,ops(setores()),'Setor'))}</div>
     ${botoesExp()}
     <div class="diaTipo ${td.esp?'esp':''}">${esc(td.txt)}</div>
+    ${dia<hoje()&&podeLiberar(dia)?(edit?`<button class="vermelho" data-a="edFim">🔒 Concluir edição</button>`:`<button class="primary" data-a="edDia">✏️ Editar este dia</button>`):''}
     ${!ativos().length?`<div class="vazioMsg">Nenhum funcionário cadastrado. Toque em ＋ Novo funcionário.</div>`:''}
     <div class="linNovo"><button class="verde" data-a="novoF">＋ Novo funcionário</button><div class="ordem"><span>Ordem</span><div><button class="${D.ord.k!=='setor'?'sel':''}" data-a="ordN">Nome</button><button class="${D.ord.k==='setor'?'sel':''}" data-a="ordS">Setor</button></div></div></div>
     ${edit&&L.length?`<div class="quadro"><span class="rot">Preencher todos da lista (só os que estão em branco)</span>
@@ -446,8 +450,8 @@ function telaDia(){
       <div><span class="rot">Saída</span><button class="campo" data-tec="1" data-a="pre" data-k="sai" style="justify-content:center">${D.sai||'<span class="vazio">--:--</span>'}</button></div>
       <div class="btsDia"><button class="verde" data-a="aplicar">✓ Aplicar em branco</button><button class="vermelho" data-a="limparTodos">🗑 Limpar o dia</button></div></div>
       <p class="note">Depois é só tocar no horário de quem foi diferente. Almoço em branco = almoço normal (${cfg().almI} às ${cfg().almF}); preencha só quando a pessoa trabalhou no horário do almoço.</p></div>`:''}
-    ${!edit?`<p class="note" style="color:var(--warn)">⚠️ Este dia só pode ser alterado pela Gestão.</p>`:''}
-    ${L.length?`<div class="tablebox"><table class="tDia"><colgroup><col class="cN"><col class="cH"><col class="cH"><col class="cH"><col class="cH"><col class="cE"></colgroup>
+    ${dia<hoje()&&!edit&&!podeLiberar(dia)?`<p class="note" style="color:var(--warn)">🔒 Somente consulta. Este dia só pode ser alterado pela Gestão.</p>`:''}
+    ${L.length?`<div class="tablebox ${edit?"":"travadoDia"}"><table class="tDia"><colgroup><col class="cN"><col class="cH"><col class="cH"><col class="cH"><col class="cH"><col class="cE"></colgroup>
       <thead><tr>${th('Nome',D.ord.k==='setor'?'setor':'nome',D.ord)}${th('Entrada','ent',D.ord,'c')}${th('Alm. início','almI',D.ord,'c')}${th('Alm. fim','almF',D.ord,'c')}${th('Saída','sai',D.ord,'c')}${th('Extra','extra',D.ord,'c')}</tr></thead>
       <tbody>${linhas.join('')}</tbody></table></div>
       <div class="resumo"><div><small>Lançados</small><b>${tot.lanc} de ${L.length}</b></div><div><small>Sem lançamento</small><b class="${tot.sem?'neg':''}">${tot.sem}</b></div><div><small>Faltas</small><b>${tot.falta}</b></div>${tot.conf?`<div><small>Para conferir</small><b style="color:var(--warn)">⚠ ${tot.conf}</b></div>`:''}<div><small>Horas extras</small><b class="pos">${hm(tot.he)}</b></div><div><small>Horas a menos</small><b class="${tot.menos?'neg':''}">${hm(tot.menos)}</b></div></div>`:''}
@@ -457,15 +461,16 @@ RENDER.reg=telaDia;RENDER.gdia=telaDia;
 /* ações da tela do dia */
 async function acaoDia(a,b){
   const dia=D.dia;
-  if(a==='dPasso'){const n=somaDias(dia,Number(b.dataset.n));if(n>hoje())return;if(perfil==='reg'&&n<somaDias(hoje(),-2))return;D.dia=n;preencherPadrao();render();return}
+  if(a==='dPasso'){const n=somaDias(dia,Number(b.dataset.n));if(n>hoje())return;if(perfil==='reg'&&n<somaDias(hoje(),-2))return;D.dia=n;D.edit=null;preencherPadrao();render();return}
   if(a==='fAbrir'||a==='fSeta'){const k=b.dataset.f==='fazenda'?'fazendas':'setores',O=ops(k==='fazendas'?fazendas():setores());
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:D[k],multi:true,muda:s=>{D[k]=s;renderManter()}});else{setaMulti(D[k],O,Number(b.dataset.n));render()}return}
   if(a==='ord'){ordenar(D.ord,b.dataset.k);render();return}
   if(a==='ordS'){D.ord={k:'setor',d:1};render();return}if(a==='ordN'){D.ord={k:'nome',d:1};render();return}
   if(a==='exp'){exportarDia(b.dataset.v);return}
   if(a==='novoF'){formFunc(null);return}
-  if(!podeEditarDia(dia)){toast('Este dia só pode ser alterado pela Gestão');return}
-  if(perfil==='gest'&&dia<somaDias(hoje(),-2)&&!await liberarEdicao())return;
+  if(a==='edDia'){if(perfil==='gest'&&dia<somaDias(hoje(),-1)&&!await liberarEdicao())return;D.edit=dia;render();return}
+  if(a==='edFim'){D.edit=null;render();return}
+  if(!podeEditarDia(dia)){if(a==='func'){verFuncDia(b.dataset.f,dia);return}if(podeLiberar(dia))toast('Toque em ✏️ Editar este dia para alterar');else toast('Somente consulta: este dia só pode ser alterado pela Gestão');return}
   if(a==='pre'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:k==='ent'?'Entrada de todos':'Saída de todos',valor:D[k],alvo:b,rapidos:rapidos(k),validar:v=>validaOrdem({ent:k==='ent'?'':D.ent,sai:k==='sai'?'':D.sai},k,v),ok:v=>{D[k]=v;render()}});return}
   if(a==='aplicar'){
     if(!D.ent&&!D.sai){toast('Informe a entrada ou a saída');return}
@@ -500,6 +505,12 @@ function editarHora(b){
 }
 /* Voltar: campo anterior (na mesma linha; no começo da linha, última coluna da linha de cima) */
 function anteriorCampo(b){const bs=[...document.querySelectorAll('button.hc[data-a=hora]')];const i=bs.findIndex(x=>x.dataset.f===b.dataset.f&&x.dataset.k===b.dataset.k);return i>0?bs[i-1]:null}
+function verFuncDia(fid,dia){const f=db.funcs[fid],p=ponto(dia,fid)||{},r=calc(ponto(dia,fid),dia);
+  janela(`<h3>${esc(f.nome)}</h3><p class="note">${esc(fz(f))} · ${esc(st(f))} · ${SEMX[dow(dia)]} ${dB(dia)}</p>
+    ${p.sit?`<div class="diaTipo">${SITN[p.sit]}</div>`:''}<div class="g4">${COLK.map(k=>`<div><span class="rot" style="font-size:.66rem">${COLN[k]}</span><div class="campo" style="justify-content:center;padding:6px;cursor:default">${p[k]||'—'}</div></div>`).join('')}</div>
+    ${p.obs?`<p class="note">📝 ${esc(p.obs)}</p>`:''}
+    <div class="calcBox"><div><small>Jornada</small><b>${hm(r.jor)}</b></div><div><small>Trabalhadas</small><b>${r.vazio||r.inc?'—':hm(r.trab)}</b></div><div><small>${r.saldo<0?'A menos':'Extra'}</small><b class="${clsS(r.saldo)}">${r.saldo==null?'—':hmS(r.saldo)}</b></div></div>
+    <p class="note">🔒 Somente consulta.</p>`)}
 function editarFuncDia(fid,dia){
   const f=db.funcs[fid],p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
   const html=()=>{const r=calc(p,dia);return `<h3>${esc(f.nome)}</h3><p class="note">${esc(fz(f))} · ${esc(st(f))} · ${SEMX[dow(dia)]} ${dB(dia)}</p>
@@ -751,7 +762,7 @@ document.addEventListener('click',e=>{
   else if(tela==='gfer')acaoFer(a,b);
   else if(tela==='gcfg')acaoCfg(a,b);
 });
-document.addEventListener('change',e=>{const i=e.target.closest('input[data-a=dEsc]');if(!i||!i.value)return;let v=i.value;if(v>hoje())v=hoje();if(perfil==='reg'&&v<somaDias(hoje(),-2))v=somaDias(hoje(),-2);D.dia=v;preencherPadrao();render()});
+document.addEventListener('change',e=>{const i=e.target.closest('input[data-a=dEsc]');if(!i||!i.value)return;let v=i.value;if(v>hoje())v=hoje();if(perfil==='reg'&&v<somaDias(hoje(),-2))v=somaDias(hoje(),-2);D.dia=v;D.edit=null;preencherPadrao();render()});
 
 /* =====================================================================
    EXPORTAR (PDF, Foto e Excel — mesmo padrão do Tratos)

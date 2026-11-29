@@ -242,3 +242,5 @@ html{-webkit-tap-highlight-color:transparent}
 .linNovo .ordem button{padding:7px 8px;font-size:.82rem}
 .linNovo .ordem>div{display:flex;gap:4px}
 .btsCad{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}.btsCad button{padding:10px 4px;font-size:.9rem;line-height:1.15}
+
+.travadoDia .hc{background:#f6f7f8;color:#7d8790}
