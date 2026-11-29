@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='2';
+const VERSAO='3';
 const API_PADRAO=''; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad'];
@@ -195,12 +195,12 @@ const ENTRAR={},RENDER={};
 const ocupado=()=>!!document.querySelector('.teclado,.fundo,.lista');
 
 /* ---------- janelas (quadro no padrão do sistema) ---------- */
-function janela(html,montar){
+function janela(html,montar,obrig){
   const f=document.createElement('div');f.className='fundo';f.innerHTML=`<div class="janela"><button class="jFechar" aria-label="Fechar">✕</button>${html}</div>`;
   document.body.appendChild(f);document.body.classList.add('travado');
   const fechar=()=>{f.remove();fecharTec();if(!document.querySelector('.fundo'))document.body.classList.remove('travado')};
-  f.querySelector('.jFechar').onclick=fechar;
-  f.addEventListener('click',e=>{if(e.target===f)fechar()});
+  f.querySelector('.jFechar').onclick=fechar;if(obrig)f.querySelector('.jFechar').remove();
+  f.addEventListener('click',e=>{if(e.target===f&&!obrig)fechar()});
   if(montar)montar(f.querySelector('.janela'),fechar);return fechar;
 }
 function perguntar(tit,txt,sim,cor,ok){janela(`<h3>${esc(tit)}</h3>${txt?`<p class="note">${txt}</p>`:''}<div class="jBtns"><button data-j="n" class="verde">Cancelar</button><button data-j="s" style="background:${cor};border-color:${cor};color:#fff">${sim}</button></div>`,
@@ -329,25 +329,29 @@ function pedirSenha(tit,senha){return new Promise(res=>{let v='';
 async function liberarEdicao(){if(edLib)return true;if(await pedirSenha('Senha para editar',cfg().sEdit)){edLib=true;return true}return false}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-entrar]');if(!b)return;const m=b.dataset.entrar;
   if(!disp){identificar(()=>{});return}
-  if(m==='reg'&&await pedirSenha('Senha do Registro de Ponto',cfg().sReg)){perfil='reg';ir('reg')}
-  if(m==='gest'&&await pedirSenha('Senha da Gestão',cfg().sGest)){perfil='gest';ir('gest')}});
+  if(m==='reg'&&await senhaTurno('reg','Senha do Registro de Ponto',cfg().sReg)){perfil='reg';ir('reg')}
+  if(m==='gest'&&await senhaTurno('gest','Senha da Gestão',cfg().sGest)){perfil='gest';ir('gest')}});
+/* senha por turno (igual ao Tratos): neste aparelho pede 1 vez de manhã (até 11:59) e 1 vez à tarde; cada parte tem a sua senha */
+const turnoAtual=()=>hoje()+(new Date().getHours()<12?'M':'T');
+async function senhaTurno(k,tit,senha){let ok=false;try{ok=localStorage.getItem('rp_ok_'+k)===turnoAtual()+'|'+senha}catch(e){}
+  if(ok)return true;if(!await pedirSenha(tit,senha))return false;try{localStorage.setItem('rp_ok_'+k,turnoAtual()+'|'+senha)}catch(e){}return true}
 
 /* ---------- identificação do aparelho (primeiro acesso) ---------- */
 function tipoDetectado(){const ua=navigator.userAgent;if(/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Android/.test(ua)&&!/Mobile/.test(ua)))return 'Tablet';if(/Android|iPhone|iPod|Mobile/.test(ua))return 'Celular';return 'Computador'}
 function identificar(depois){
-  let nome=disp?disp.nome:'',tipo=disp?disp.tipo:tipoDetectado();
-  janela(`<h3>Identificação do aparelho</h3><p class="note">Primeiro acesso neste aparelho. Informe o nome do responsável e o tipo do aparelho; todo registro feito aqui fica com esse nome.</p>
+  let nome=disp?disp.nome:'',tipo=disp?disp.tipo:'';const obrig=!disp;
+  janela(`<h3>Identificação do aparelho</h3><p class="note">Primeiro acesso neste aparelho. Informe o nome do responsável e o tipo do aparelho para liberar o aplicativo. Isso é perguntado só uma vez; todo registro feito aqui fica com esse nome.</p>
     <div><span class="rot">Nome do responsável</span><button class="campo" data-tec="1" id="iNome">${nome?esc(nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
     <div><span class="rot">Tipo do aparelho</span><div class="chips" id="iTipo">${['Celular','Tablet','Computador'].map(t=>`<button data-t="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div>
     <div class="jBtns"><button class="primary" id="iOk">Salvar</button></div>`,(j,fechar)=>{
     const n=j.querySelector('#iNome');
     n.onclick=()=>abrirTec({tipo:'abc',tit:'Nome do responsável',valor:nome,alvo:n,ao:v=>{nome=v;n.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'},ok:v=>{nome=v;n.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'}});
     j.querySelector('#iTipo').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tipo=b.dataset.t;j.querySelectorAll('#iTipo button').forEach(x=>x.classList.toggle('sel',x===b))};
-    j.querySelector('#iOk').onclick=()=>{if(!nome.trim()){toast('Informe o nome do responsável');return}
+    j.querySelector('#iOk').onclick=()=>{if(!nome.trim()){toast('Informe o nome do responsável');return}if(!tipo){toast('Escolha o tipo do aparelho');return}
       const novo=!disp;disp={id:disp?disp.id:uid(),nome:nome.trim(),tipo};gravar(K.disp,disp);
       const a=Object.assign({},db.aparelhos[disp.id]||{},{id:disp.id,nome:disp.nome,tipo,ua:navigator.userAgent.slice(0,180),ultimo:agora()});if(novo||!a.primeiro)a.primeiro=agora();
       salvarReg('aparelhos',a);fechar();mostraDisp();depois&&depois();};
-  });
+  },obrig);
 }
 function mostraDisp(){$('iniDisp').innerHTML=disp?`Aparelho: <b>${esc(disp.nome)}</b> · ${esc(disp.tipo)}`:''}
 function marcaAcesso(){if(!disp)return;const a=db.aparelhos[disp.id];const u=a&&a.ultimo;if(!u||u.slice(0,10)!==agora().slice(0,10)){const r=Object.assign({},a||{id:disp.id,nome:disp.nome,tipo:disp.tipo,primeiro:agora()},{ultimo:agora()});salvarReg('aparelhos',r)}}
