@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='10';
+const VERSAO='11';
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad'];
@@ -415,7 +415,7 @@ function telaDia(){
     ${edit&&L.length?`<div class="quadro"><span class="rot">Preencher todos da lista (só os que estão em branco)</span>
       <div class="preencher"><div><span class="rot">Entrada</span><button class="campo" data-tec="1" data-a="pre" data-k="ent" style="justify-content:center">${D.ent||'<span class="vazio">--:--</span>'}</button></div>
       <div><span class="rot">Saída</span><button class="campo" data-tec="1" data-a="pre" data-k="sai" style="justify-content:center">${D.sai||'<span class="vazio">--:--</span>'}</button></div>
-      <button class="verde bt" data-a="aplicar">✓ Aplicar a todos em branco</button></div>
+      <button class="verde bt" data-a="aplicar">✓ Aplicar a todos em branco</button><button class="vermelho bt" data-a="limparTodos">🗑 Limpar todos do dia</button></div>
       <p class="note">Depois é só tocar no horário de quem foi diferente. Almoço em branco = almoço normal (${cfg().almI} às ${cfg().almF}); preencha só quando a pessoa trabalhou no horário do almoço.</p></div>`:''}
     ${!edit?`<p class="note" style="color:var(--warn)">⚠️ Este dia só pode ser alterado pela Gestão.</p>`:''}
     <button class="verde" data-a="novoF">＋ Novo funcionário</button>
@@ -448,6 +448,10 @@ async function acaoDia(a,b){
     if(!rs.length){toast(pulou?'Nenhum preenchido: os horários ficariam fora de ordem':'Todos já estão preenchidos');return}
     salvarVarios('pontos',rs);const u=ler('rp_ultPre',{}),d=dow(dia);u[d===6?'sab':d===0?'dom':'sem']={ent:D.ent,sai:D.sai};gravar('rp_ultPre',u);
     render();toast(`${rs.length} funcionário(s) preenchido(s)`+(pulou?` · ${pulou} horário(s) não lançado(s) por ficar fora de ordem`:''),pulou?4500:2600);return}
+  if(a==='limparTodos'){const L=listaDia(),ids=L.map(f=>dia+'|'+f.id).filter(id=>db.pontos[id]&&!db.pontos[id].del);
+    if(!ids.length){toast('Não há lançamentos neste dia');return}
+    perguntar('Limpar todos os lançamentos?',`Serão apagados os horários, situações e observações de <b>${ids.length} funcionário(s)</b> em ${SEMX[dow(dia)]} ${dB(dia)}${L.length<ativos().length?' (somente os que estão no filtro)':''}. Esta ação não pode ser desfeita.`,'Limpar todos','#c62828',
+      ()=>{salvarVarios('pontos',ids.map(id=>Object.assign({},db.pontos[id],{del:true})));render();toast(`${ids.length} lançamento(s) apagado(s)`)});return}
   if(a==='hora'){editarHora(b);return}
   if(a==='func'){editarFuncDia(b.dataset.f,dia);return}
 }
