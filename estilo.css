@@ -256,3 +256,12 @@ html{-webkit-tap-highlight-color:transparent}
 /* barra do caminho fixa no topo ao rolar (igual ao Tratos); o cabeçalho sobe e some */
 .gIniBar{position:sticky;top:max(6px,env(safe-area-inset-top,0px));z-index:30;box-shadow:0 0 0 5px var(--bg),0 4px 10px rgba(0,0,0,.18)}
 body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#3b444b;z-index:31}
+/* filtros mais finos */
+.filtros{gap:6px}
+.fCaixa>.campo{min-height:38px!important;padding:3px 10px!important}
+.fLin .gSeta{min-height:38px;padding:0;border-radius:10px}
+.fLbl{border-radius:11px;min-height:38px}
+.fCaixa .dataBox{min-height:38px!important;padding:3px 10px!important}
+.fCaixa>label.campo.dataBox{min-height:38px!important;height:38px;padding:0 10px!important}.fCaixa>label.campo.dataBox b{font-size:.8rem!important;padding:0 7px!important}
+.fLin .fCaixa{display:flex}.fLin .fCaixa>.campo{width:100%;box-sizing:border-box;max-height:38px}
+.fLin{height:38px}.fLin>*{height:38px;min-height:0!important}
