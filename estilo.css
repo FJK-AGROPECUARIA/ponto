@@ -244,3 +244,11 @@ html{-webkit-tap-highlight-color:transparent}
 .btsCad{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}.btsCad button{padding:10px 4px;font-size:.9rem;line-height:1.15}
 
 .travadoDia .hc{background:#f6f7f8;color:#7d8790}
+
+/* linha Novo funcionário | Ordem (metade cada, mais fina) */
+.linNovo{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch}
+.linNovo>button{font-size:.85rem!important;padding:6px 4px!important;min-height:40px;line-height:1.1;white-space:normal}
+.linNovo .ordem{flex-direction:row!important;align-items:center!important;justify-content:space-between;gap:4px!important;padding:3px 4px 3px 8px!important;min-height:40px}
+.linNovo .ordem span{font-size:.62rem!important;text-align:left!important;flex:none}
+.linNovo .ordem>div{display:flex;gap:3px}
+.linNovo .ordem button{padding:5px 7px!important;font-size:.78rem!important;min-height:30px}
