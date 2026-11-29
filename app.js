@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='45';
+const VERSAO='46';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -63,7 +63,13 @@ const cfg=()=>Object.assign({},CFG_PADRAO,db.cfg.cfg||{});
 /* fazendas liberadas para este aparelho (Gestão › Configurações › Aparelhos); sem registro = todas */
 const permDe=id=>{const p=db.cad['perm-'+id];return p&&!p.del&&Array.isArray(p.fazendas)?p.fazendas:null};
 const permitidas=()=>disp?permDe(disp.id):null;
-const liberada=nome=>{const p=permitidas();return !p||p.includes(nome)};
+/* compara fazendas pelo nome curto, sem "Fazenda", acentos e maiúsculas: "Fazenda Paraíso" = "PARAISO" (renomear não tira o acesso) */
+const chaveFz=n=>String(n||'').replace(/^Fazenda\s+/i,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+const liberada=nome=>{const p=permitidas();return !p||p.some(x=>chaveFz(x)===chaveFz(nome))};
+/* aparelho só com o Registro de Ponto (sem o botão da Gestão) */
+const soRegistroDe=id=>{const p=db.cad['perm-'+id];return !!(p&&!p.del&&p.soReg)};
+const soRegistro=()=>!!(disp&&soRegistroDe(disp.id));
+function aplicaSoRegistro(){const b=document.querySelector('[data-entrar="gest"]');if(b)b.hidden=soRegistro()}
 const funcs=()=>vivos('funcs').filter(f=>liberada(f.fazenda||'Sem fazenda')).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
 const ativos=()=>funcs().filter(f=>f.ativo!==false);
 const fz=f=>f.fazenda||'Sem fazenda',st=f=>f.setor||'Sem setor';
@@ -235,7 +241,7 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,nomeFz(f)]);
 function zerarFiltros(t){if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.edSal=false;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
-function render(){guardaOrdem();const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
+function render(){guardaOrdem();aplicaSoRegistro();if(soRegistro()&&tela!=='inicio'&&tela!=='reg'&&TELAS[tela]&&TELAS[tela].pai!=='reg'&&perfil==='gest'){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
 const ocupado=()=>!!document.querySelector('.teclado,.fundo,.lista');
 
@@ -412,6 +418,7 @@ async function liberarEdicao(){if(edLib)return true;if(await pedirSenha('Senha p
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-entrar]');if(!b)return;const m=b.dataset.entrar;
   if(!disp){identificar(()=>{});return}
   if(m==='reg'&&await senhaTurno('reg','Senha do Registro de Ponto',cfg().sReg)){perfil='reg';ir('reg')}
+  if(m==='gest'&&soRegistro()){aviso('Acesso limitado','Este aparelho tem acesso somente ao Registro de Ponto.');return}
   if(m==='gest'&&await senhaTurno('gest','Senha da Gestão',cfg().sGest)){perfil='gest';ir('gest')}});
 /* senha por turno (igual ao Tratos): neste aparelho pede 1 vez de manhã (até 11:59) e 1 vez à tarde; cada parte tem a sua senha */
 const turnoAtual=()=>hoje()+(new Date().getHours()<12?'M':'T');
@@ -947,7 +954,9 @@ function editarCad(tipo,nome){const campo=tipo==='fazenda'?'fazenda':'setor',usa
         if(vivos('cad').some(c=>c.tipo===tipo&&c.nome.toLowerCase()===n.toLowerCase()&&c.nome!==nome)){toast(`Já existe ${tipo==='fazenda'?'uma fazenda':'um setor'} com esse nome`);return}
         vivos('cad').filter(c=>c.tipo===tipo&&c.nome===nome).forEach(c=>salvarReg('cad',Object.assign({},c,{nome:n})));
         if(!vivos('cad').some(c=>c.tipo===tipo&&c.nome===n))salvarReg('cad',{id:uid(),tipo,nome:n});
-        if(usados.length)salvarVarios('funcs',usados.map(f=>Object.assign({},f,{[campo]:n})));fechar();render();return}
+        if(usados.length)salvarVarios('funcs',usados.map(f=>Object.assign({},f,{[campo]:n})));
+        if(tipo==='fazenda'){const ps=vivos('cad').filter(c=>c.tipo==='perm'&&Array.isArray(c.fazendas)&&c.fazendas.some(x=>chaveFz(x)===chaveFz(nome)));if(ps.length)salvarVarios('cad',ps.map(c=>Object.assign({},c,{fazendas:c.fazendas.map(x=>chaveFz(x)===chaveFz(nome)?n:x)})))}
+        fechar();render();return}
       if(k==='e'){if(usados.length){aviso('Não é possível excluir',`${esc(nome)} tem ${usados.length} funcionário(s). Altere ${tipo==='fazenda'?'a fazenda':'o setor'} desses funcionários antes de excluir.`);return}
         confirmarExcluir(`Excluir ${esc(nome)}?`,()=>{vivos('cad').filter(c=>c.tipo===tipo&&c.nome===nome).forEach(c=>excluirReg('cad',c.id));fechar();render()})}
     })})}
@@ -1015,7 +1024,7 @@ RENDER.gcfg=()=>{const c=cfg(),ap=vivos('aparelhos').sort((a,b)=>String(b.ultimo
     <div><span class="rot">Registro de Ponto</span><button class="campo" data-tec="1" data-a="cfgS" data-k="sReg">${esc(c.sReg)}</button></div>
     <div><span class="rot">Gestão (ver)</span><button class="campo" data-tec="1" data-a="cfgS" data-k="sGest">${esc(c.sGest)}</button></div>
     <div><span class="rot">Editar / ajustar</span><button class="campo" data-tec="1" data-a="cfgS" data-k="sEdit">${esc(c.sEdit)}</button></div></div></section>
-   <section class="panel"><h2>Aparelhos</h2><p class="note">Toque num aparelho para editar o nome, o tipo e as fazendas que ele pode acessar.</p>${ap.length?ap.map(a=>{const p=permDe(a.id);return `<div class="itemLista" data-a="perm" data-d="${a.id}"><div><b>${esc(a.nome)}</b> · ${esc(a.tipo||'')}<small>Fazendas: <b>${p?esc(p.join(', ')||'nenhuma'):'todas'}</b></small><small>1º acesso ${a.primeiro?dB(a.primeiro.slice(0,10)):'—'} · último ${a.ultimo?dB(a.ultimo.slice(0,10)):'—'}${disp&&a.id===disp.id?' · <b>este aparelho</b>':''}</small></div><span>✏️</span></div>`}).join(''):'<p class="note">Nenhum aparelho registrado.</p>'}
+   <section class="panel"><h2>Aparelhos</h2><p class="note">Toque num aparelho para editar o nome, o tipo e as fazendas que ele pode acessar.</p>${ap.length?ap.map(a=>{const p=permDe(a.id);return `<div class="itemLista" data-a="perm" data-d="${a.id}"><div><b>${esc(a.nome)}</b> · ${esc(a.tipo||'')}<small>Fazendas: <b>${p?esc(p.join(', ')||'nenhuma'):'todas'}</b> · Acesso: <b>${soRegistroDe(a.id)?'só Registro de Ponto':'Registro e Gestão'}</b></small><small>1º acesso ${a.primeiro?dB(a.primeiro.slice(0,10)):'—'} · último ${a.ultimo?dB(a.ultimo.slice(0,10)):'—'}${disp&&a.id===disp.id?' · <b>este aparelho</b>':''}</small></div><span>✏️</span></div>`}).join(''):'<p class="note">Nenhum aparelho registrado.</p>'}
     <button data-a="meuDisp">✏️ Alterar a identificação deste aparelho</button></section>
    <section class="panel"><h2>Nuvem (Google Script)</h2>
     <div><span class="rot">Link do Google Script (/exec)</span><button class="campo" data-tec="1" data-a="cfgApi" style="font-size:.8rem;word-break:break-all">${apiUrl()?esc(apiUrl()):'<span class="vazio">Toque para colar o link</span>'}</button></div>
@@ -1026,10 +1035,11 @@ async function acaoCfg(a,b){
   if(a==='cfgH'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:'Horário',valor:c[k],alvo:b,validar:v=>k==='saiSab'?(min(v)<=min(c.ent)?'A saída do sábado tem que ser depois da entrada':''):validaOrdem({ent:c.ent,almI:c.almI,almF:c.almF,sai:c.sai,[k]:''},k,v),ok:v=>{if(!v)return;salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='cfgS'){const k=b.dataset.k;abrirTec({tipo:'num',tit:'Nova senha',valor:'',alvo:b,ok:v=>{if(!/^\d{4,8}$/.test(v)){toast('A senha deve ter de 4 a 8 números');return}salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='meuDisp')identificar(()=>render());
-  if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual||todas);let nome=ap.nome||'',tipo=ap.tipo||'';
+  if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual?todas.filter(n=>atual.some(x=>chaveFz(x)===chaveFz(n))):todas);let nome=ap.nome||'',tipo=ap.tipo||'',soReg=soRegistroDe(id);
     const html=()=>`<h3>Editar aparelho</h3>
       <div class="g2"><div><span class="rot">Nome do responsável</span><button class="campo" data-tec="1" data-p="nome">${nome?esc(nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
       <div><span class="rot">Tipo do aparelho</span><div class="chips">${['Celular','Tablet','Computador'].map(t=>`<button data-p="tipo" data-v="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div></div>
+      <div><span class="rot">Acesso</span><div class="chips"><button data-p="acc" data-v="tudo" class="${!soReg?'sel':''}">Registro e Gestão</button><button data-p="acc" data-v="reg" class="${soReg?'sel':''}">Só Registro de Ponto</button></div></div>
       <div class="quadro"><span class="rot">Fazendas liberadas (só vê e lança os funcionários das marcadas)</span>${todas.length>1?`<div class="lsTodos"><button class="on" data-p="todos">Marcar todos</button><button class="off" data-p="nenhum">Desmarcar todos</button></div>`:''}
       <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:none;min-width:0"><div class="lsOps">${todas.map(n=>`<button class="lsOp ${sel.has(n)?'sel':''}" data-p="op" data-v="${esc(n)}"><span class="ck">${sel.has(n)?'✓':''}</span>${esc(n)}</button>`).join('')}</div></div></div>
       <div class="jBtns"><button data-p="c">Cancelar</button><button class="primary" data-p="s">Salvar</button><button class="vermelho" data-p="x">Excluir</button></div>
@@ -1038,13 +1048,14 @@ async function acaoCfg(a,b){
       j.addEventListener('click',e=>{const x=e.target.closest('[data-p]');if(!x)return;const k=x.dataset.p;
         if(k==='nome'){abrirTec({tipo:'abc',tit:'Nome do responsável',valor:nome,alvo:x,ao:v=>nome=v,ok:v=>{nome=v;redes()}});return}
         if(k==='tipo'){tipo=x.dataset.v;redes();return}
+        if(k==='acc'){soReg=x.dataset.v==='reg';redes();return}
         if(k==='todos'){todas.forEach(n=>sel.add(n));redes()}if(k==='nenhum'){sel.clear();redes()}
         if(k==='op'){const v=x.dataset.v;sel.has(v)?sel.delete(v):sel.add(v);redes()}
         if(k==='c')fechar();
         if(k==='x'){confirmarExcluir(`Excluir o aparelho <b>${esc(ap.nome||'')}</b> (${esc(ap.tipo||'')})?${disp&&disp.id===id?' É este aparelho: ele vai pedir a identificação de novo.':''}`,()=>{excluirReg('aparelhos',id);if(db.cad['perm-'+id])excluirReg('cad','perm-'+id);fechar();if(disp&&disp.id===id){disp=null;gravar(K.disp,null);ir('inicio');identificar(()=>{})}else render()});return}
         if(k==='s'){if(!sel.size){toast('Marque pelo menos uma fazenda');return}if(!nome.trim()){toast('Informe o nome do responsável');return}
           if(nome.trim()!==ap.nome||tipo!==ap.tipo){salvarReg('aparelhos',Object.assign({},ap,{nome:nome.trim(),tipo}));if(disp&&disp.id===id){disp=Object.assign({},disp,{nome:nome.trim(),tipo});gravar(K.disp,disp)}}
-          salvarReg('cad',{id:'perm-'+id,tipo:'perm',disp:id,fazendas:sel.size===todas.length?null:[...sel]});fechar();render()}})})}
+          salvarReg('cad',{id:'perm-'+id,tipo:'perm',disp:id,fazendas:sel.size===todas.length?null:[...sel],soReg});fechar();aplicaSoRegistro();render()}})})}
   if(a==='cfgApi'){if(TOUCH&&navigator.clipboard&&navigator.clipboard.readText){try{const t=(await navigator.clipboard.readText()).trim();if(/^https:\/\/script\.google\.com\/.+\/exec$/.test(t)){perguntar('Usar o link copiado?',esc(t),'Usar','#1f8f4e',()=>{gravar(K.api,t);gravar(K.sync,'');render();sincronizar(true)});return}}catch(e){}}
     abrirTec({tipo:'abc',tit:'Link do Google Script',valor:apiUrl(),alvo:b,ok:v=>{gravar(K.api,v.trim());gravar(K.sync,'');render();sincronizar(true)}})}
   if(a==='sinc'){await sincronizar(true);render()}
