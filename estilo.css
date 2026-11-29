@@ -252,3 +252,7 @@ html{-webkit-tap-highlight-color:transparent}
 .linNovo .ordem span{font-size:.62rem!important;text-align:left!important;flex:none}
 .linNovo .ordem>div{display:flex;gap:3px}
 .linNovo .ordem button{padding:5px 7px!important;font-size:.78rem!important;min-height:30px}
+
+/* barra do caminho fixa no topo ao rolar (igual ao Tratos); o cabeçalho sobe e some */
+.gIniBar{position:sticky;top:max(6px,env(safe-area-inset-top,0px));z-index:30;box-shadow:0 0 0 5px var(--bg),0 4px 10px rgba(0,0,0,.18)}
+body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#3b444b;z-index:31}
