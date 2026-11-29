@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='51';
+const VERSAO='53';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -146,7 +146,7 @@ function calc(p,dia){
   const r={jor,esp,trab:0,alm:0,saldo:null,heU:0,heE:0,menos:0,vazio:false,inc:false,falta:false,abono:false};
   if(!p||(!p.ent&&!p.sai&&!p.sit)){r.vazio=true;return r}
   if(p.sit==='feriado'){jor=0;esp=true;r.jor=0;r.esp=true}
-  if(p.sit==='falta'){r.falta=true;r.saldo=-jor;r.menos=jor;return r}
+  if(p.sit==='falta'){r.falta=true;return r} // falta desconta 1 dia inteiro do salário (no acerto), não horas
   if(['folga','atestado','ferias'].includes(p.sit)&&!(p.ent&&p.sai)){r.abono=true;r.saldo=0;r.jor=0;return r}
   if(!p.ent||!p.sai){r.inc=true;return r}
   const e=min(p.ent);let s=min(p.sai);if(s<=e)s+=1440;
@@ -169,14 +169,15 @@ function inicioFunc(fid){const f=db.funcs[fid]||{};let i=f.criado||'9999';for(co
 const HORA_FALTA=18; // às 18h do próprio dia
 const faltaAuto=dia=>cfg().brancoFalta!==false&&(dia<hoje()||(dia===hoje()&&new Date().getHours()>=HORA_FALTA));
 function resumoMes(fid,mes){
-  const t={dias:0,faltas:0,abono:0,semReg:0,inc:0,jor:0,trab:0,heU:0,heE:0,menos:0,saldo:0,linhas:[]};const hj=hoje(),ini=inicioFunc(fid);t.ini=ini;
+  const t={dias:0,faltas:0,dsr:0,abono:0,semReg:0,inc:0,jor:0,trab:0,heU:0,heE:0,menos:0,saldo:0,linhas:[]};const hj=hoje(),ini=inicioFunc(fid),sem=new Set();t.ini=ini;
   diasDoMes(mes).forEach(dia=>{const p=ponto(dia,fid),r=calc(p,dia);t.linhas.push({dia,p,r});
     r.antes=dia<ini&&r.vazio;if(dia>hj||r.antes)return;
     t.jor+=r.vazio?0:r.jor;
-    if(r.vazio){if(r.jor>0){if(faltaAuto(dia)){t.faltas++;r.autoF=true}else t.semReg++}return}
+    if(r.vazio){if(r.jor>0){if(faltaAuto(dia)){t.faltas++;r.autoF=true;sem.add(somaDias(dia,-dow(dia)))}else t.semReg++}return}
     if(r.inc){t.inc++;return}
-    if(r.falta)t.faltas++;else if(r.abono)t.abono++;else t.dias++;
+    if(r.falta){t.faltas++;sem.add(somaDias(dia,-dow(dia)))}else if(r.abono)t.abono++;else t.dias++;
     t.trab+=r.trab;t.heU+=r.heU;t.heE+=r.heE;t.menos+=r.menos;t.saldo+=r.saldo||0;});
+  t.dsr=sem.size; // Lei 605/49: falta sem justificativa tira o descanso semanal remunerado daquela semana (1 por semana)
   return t;
 }
 
@@ -502,7 +503,7 @@ function telaDia(){
     const sit=p&&p.sit&&!(p.ent&&p.sai);
     linhas.push(`<tr class="${r.vazio?'semReg ':''}${r.vazio||r.inc||r.conf?'lnPend':'lnOk'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}${p&&p.obs?`<small>📝 ${esc(p.obs)}</small>`:''}${f.ativo===false?'<small>(inativo)</small>':''}</td>
       ${sit?`<td colspan="4"><span class="sitTag sit-${p.sit}" data-a="func" data-f="${f.id}">${SITN[p.sit].toUpperCase()}</span></td>`:cel('ent')+cel('almI')+cel('almF')+cel('sai')}
-      <td class="c ${clsS(r.saldo)}">${r.saldo==null?(r.inc?'<small style="color:var(--warn)">falta saída</small>':autoF?'<small class="neg"><b>FALTA</b></small>':''):r.conf?`<span class="conf" data-a="func" data-f="${f.id}">⚠ ${hmS(r.saldo)}</span>`:hmS(r.saldo)}</td></tr>`)});
+      <td class="c ${clsS(r.saldo)}">${r.saldo==null?(r.inc?'<small style="color:var(--warn)">falta saída</small>':autoF?'<small class="neg"><b>FALTA</b><br>−1 dia</small>':r.falta?'<small class="neg">−1 dia</small>':''):r.conf?`<span class="conf" data-a="func" data-f="${f.id}">⚠ ${hmS(r.saldo)}</span>`:hmS(r.saldo)}</td></tr>`)});
   const minD=reg?somaDias(hoje(),-DIAS_VER):null,maxD=hoje();
   return `<section class="panel">
     <div class="filtros">${navData('d',dia,'Data',minD,maxD)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(D.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(D.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(D.funcs,diaFOps(),'Funcionário'))}</div>
@@ -639,7 +640,7 @@ RENDER.gfolha=()=>{
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Entrada</th><th class="c">Alm.<br>início</th><th class="c">Alm.<br>fim</th><th class="c">Saída</th><th class="c">Trab.</th><th class="c">Extra</th><th>Obs.</th></tr></thead><tbody>
     ${t.linhas.map(({dia,p,r})=>{const c=cfg(),sit=p&&p.sit,fut=dia>hoje();const al=(k,d)=>p&&p[k]?p[k]:(almPad(p)?`<span style="color:#9aa4ab;font-style:italic">${d}</span>`:'');
       const obs=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',sit?SITN[sit]:'',p&&p.obs||'',!fut&&!r.antes&&r.vazio&&r.jor>0?(r.autoF?'<span class="neg"><b>Falta</b> (dia em branco)</span>':'<span class="neg">sem lançamento</span>'):'',r.inc?'<span style="color:var(--warn)">falta horário</span>':'',r.conf?'<span style="color:var(--warn)">⚠ conferir almoço/saída</span>':''].filter(Boolean).join(' · ');
-      return `<tr data-a="fDia" data-d="${dia}" style="cursor:pointer;${especial(dia)?'background:#f6f3fb':''}"><td class="c"><b>${dia.slice(8)}</b> <small>${SEM[dow(dia)]}</small></td><td class="c">${p&&p.ent||''}</td><td class="c">${al('almI',c.almI)}</td><td class="c">${al('almF',c.almF)}</td><td class="c">${p&&p.sai||''}</td><td class="c">${r.vazio||r.inc||r.abono?'':hm(r.trab)}</td><td class="c ${clsS(r.saldo)}">${r.saldo==null||r.abono?'':hmS(r.saldo)}</td><td class="obs">${obs}</td></tr>`}).join('')}
+      return `<tr data-a="fDia" data-d="${dia}" style="cursor:pointer;${especial(dia)?'background:#f6f3fb':''}"><td class="c"><b>${dia.slice(8)}</b> <small>${SEM[dow(dia)]}</small></td><td class="c">${p&&p.ent||''}</td><td class="c">${al('almI',c.almI)}</td><td class="c">${al('almF',c.almF)}</td><td class="c">${p&&p.sai||''}</td><td class="c">${r.vazio||r.inc||r.abono?'':hm(r.trab)}</td><td class="c ${clsS(r.saldo)}">${r.falta||r.autoF?'<span class="neg">−1 dia</span>':r.saldo==null||r.abono?'':hmS(r.saldo)}</td><td class="obs">${obs}</td></tr>`}).join('')}
     </tbody></table></div></div>
     ${quadroTotais(t)}
     <p class="note">Toque num dia para corrigir (pede a senha de edição).</p></section>`;
@@ -875,8 +876,8 @@ const acFOps=()=>funcs().filter(f=>AC.fazendas.has(fz(f))&&AC.setores.has(st(f))
 ENTRAR.gacerto=()=>{filtroSet(AC,'fazendas',fazendas());filtroSet(AC,'setores',setores());filtroSet(AC,'funcs',funcs().map(f=>f.id))};
 function acertoDe(f,mes){const t=resumoMes(f.id,mes),sal=f.sal||0,vh=sal/HORAS_MES,ini=t.ini,d1=mes+'-01',ult=diasDoMes(mes).slice(-1)[0];
   if(ini>ult)return null;
-  const antes=ini>d1?Math.min(30,Math.round((dt(ini)-dt(d1))/864e5)):0,dias=Math.max(0,30-antes-t.faltas);
-  const salMes=sal/30*dias,he=t.heU+t.heE,valHE=he/60*vh,vales=valesDe(f.id,mes).reduce((s,v)=>s+(v.valor||0),0);
+  const antes=ini>d1?Math.min(30,Math.round((dt(ini)-dt(d1))/864e5)):0,dias=Math.max(0,30-antes-t.faltas-t.dsr);
+  const salMes=sal/30*dias,he=t.heU+t.heE-t.menos,valHE=he/60*vh,vales=valesDe(f.id,mes).reduce((s,v)=>s+(v.valor||0),0);
   return {f,t,sal,vh,antes,dias,salMes,he,valHE,vales,receber:salMes+valHE-vales}}
 function linhasAc(){ENTRAR.gacerto();const L=funcs().filter(f=>AC.fazendas.has(fz(f))&&AC.setores.has(st(f))&&AC.funcs.has(f.id)).map(f=>acertoDe(f,AC.mes)).filter(x=>x&&(x.f.ativo!==false||x.t.dias||x.vales));
   const o=AC.ord,v=x=>o.k==='nome'?x.f.nome:o.k==='setor'?st(x.f)+x.f.nome:x[o.k];
@@ -887,16 +888,16 @@ RENDER.gacerto=()=>{
     ${semSal?`<div class="alertaBr">⚠ ${semSal} funcionário(s) sem salário cadastrado (Gestão › Funcionários).</div>`:''}
     ${br?`<div class="alertaBr">⚠ ${br} dia(s) útil(eis) em branco no mês: não são descontados. Confira em Conferência.</div>`:''}
     ${L.length?`<div><div class="relCab">Acerto mensal · ${mesNome(AC.mes)}<small>Registro de Ponto · FJK${AC.mes===mesDe(hoje())?' · mês em andamento (horas até hoje)':''}</small></div><div class="tablebox"><table class="tFa"><thead><tr>${th('Nome','nome',AC.ord)}${th('Salário','salMes',AC.ord,'c')}${th('Extras','valHE',AC.ord,'c')}${th('Vales','vales',AC.ord,'c')}${th('A receber','receber',AC.ord,'c')}</tr></thead><tbody>
-      ${L.map(x=>`<tr data-a="acVer" data-f="${x.f.id}" style="cursor:pointer"><td><b>${esc(curto[x.f.id])}</b><small>${esc(st(x.f))}</small></td><td class="c">${x.sal?brl(x.salMes):'<span class="neg">sem salário</span>'}<small>${x.dias} dia(s)</small></td><td class="c pos">${brl(x.valHE)}<small>${hm(x.he)} h</small></td><td class="c ${x.vales?'neg':''}">${x.vales?brl(x.vales):''}</td><td class="c"><b class="${x.receber<0?'neg':''}">${brl(x.receber)}</b></td></tr>`).join('')}
+      ${L.map(x=>`<tr data-a="acVer" data-f="${x.f.id}" style="cursor:pointer"><td><b>${esc(curto[x.f.id])}</b><small>${esc(st(x.f))}</small></td><td class="c">${x.sal?brl(x.salMes):'<span class="neg">sem salário</span>'}<small>${x.dias} dia(s)</small></td><td class="c ${x.valHE<0?'neg':'pos'}">${brl(x.valHE)}<small>${hmS(x.he)} h</small></td><td class="c ${x.vales?'neg':''}">${x.vales?brl(x.vales):''}</td><td class="c"><b class="${x.receber<0?'neg':''}">${brl(x.receber)}</b></td></tr>`).join('')}
       <tr class="tot"><td>TOTAL</td><td class="c">${brl(T.salMes)}</td><td class="c">${brl(T.valHE)}</td><td class="c">${brl(T.vales)}</td><td class="c">${brl(T.receber)}</td></tr></tbody></table></div></div>
-      <p class="note">Valores em R$. Valor da hora = salário líquido ÷ ${HORAS_MES} h por mês. Salário do mês = salário ÷ 30 × dias pagos (30 − faltas − dias antes do início do controle). Horas extras sem acréscimo (dias úteis, domingos e feriados) × valor da hora. Desconta os vales do mês. Horas a menos e dias em branco não são descontados. Toque num funcionário para ver o detalhe.</p>`:'<div class="vazioMsg">Nenhum funcionário neste filtro.</div>'}</section>`;
+      <p class="note">Valores em R$. Valor da hora = salário líquido ÷ ${HORAS_MES} h por mês. Salário do mês = salário ÷ 30 × dias pagos (30 − faltas − descanso semanal perdido − dias antes do início do controle): cada falta desconta 1 dia inteiro (inclusive no sábado) e, pela Lei 605/49, também o descanso semanal remunerado daquela semana (1 por semana, mesmo com mais de uma falta na semana). Saldo de horas = horas extras (dias úteis, domingos e feriados) − horas a menos, × valor da hora, sem acréscimo. Desconta os vales do mês. Dia útil todo em branco vira falta às 18h (Configurações › Horários). Toque num funcionário para ver o detalhe.</p>`:'<div class="vazioMsg">Nenhum funcionário neste filtro.</div>'}</section>`;
 };
 function verAcerto(fid){const x=acertoDe(db.funcs[fid],AC.mes);if(!x)return;const f=x.f,V=valesDe(fid,AC.mes).sort((a,b)=>a.data.localeCompare(b.data));
   const li=(t,v,c)=>`<div class="acLin"><span>${t}</span><b class="${c||''}">${v}</b></div>`;
   janela(`<h3>${esc(f.nome)}</h3><p class="note">${esc(fz(f))} · ${esc(st(f))} · Acerto de ${mesNome(AC.mes)}</p>
     <div class="quadro">${li('Salário líquido',x.sal?rs(x.sal):'<span class="neg">não cadastrado</span>')}${li('Valor da hora (÷ '+HORAS_MES+' h)',rs(x.vh))}
-    ${li('Faltas',String(x.t.faltas),x.t.faltas?'neg':'')}${x.antes?li('Dias antes do início do controle',String(x.antes)):''}${li('Dias pagos (de 30)',String(x.dias))}${li('Salário do mês',rs(x.salMes))}</div>
-    <div class="quadro">${li('Horas extras dias úteis',hm(x.t.heU)+' h')}${li('Horas extras dom./feriados',hm(x.t.heE)+' h')}${li('Valor das horas extras (sem acréscimo)',rs(x.valHE),'pos')}</div>
+    ${li('Faltas',String(x.t.faltas),x.t.faltas?'neg':'')}${x.t.dsr?li('Descanso semanal perdido (semanas com falta)',String(x.t.dsr),'neg'):''}${x.antes?li('Dias antes do início do controle',String(x.antes)):''}${x.t.faltas?li(`Desconto: ${x.t.faltas+x.t.dsr} dia(s) × ${rs(x.sal/30)}`,'− '+rs(x.sal/30*(x.t.faltas+x.t.dsr)),'neg'):''}${li('Dias pagos (de 30)',String(x.dias))}${li('Salário do mês',rs(x.salMes))}</div>
+    <div class="quadro">${li('Horas extras dias úteis',hm(x.t.heU)+' h')}${li('Horas extras dom./feriados',hm(x.t.heE)+' h')}${li('Horas a menos (abatem nas extras)','− '+hm(x.t.menos)+' h',x.t.menos?'neg':'')}${li('Saldo de horas',hmS(x.he)+' h',x.he<0?'neg':'pos')}${li('Valor do saldo de horas (sem acréscimo)',rs(x.valHE),x.valHE<0?'neg':'pos')}</div>
     <div class="quadro">${li('Vales do mês',x.vales?'− '+rs(x.vales):rs(0),x.vales?'neg':'')}${V.map(v=>`<div class="acLin" style="font-size:.85rem;color:#5c6770"><span>${dB(v.data).slice(0,5)} · ${FORMAN[v.forma||'pix']}${v.obs?' · '+esc(v.obs):''}</span><span>${rs(v.valor)}</span></div>`).join('')}</div>
     <div class="acTot"><span>A receber</span><b>${rs(x.receber)}</b></div>
     ${x.t.semReg?`<p class="note" style="color:var(--warn)">⚠ ${x.t.semReg} dia(s) útil(eis) em branco no mês (não descontados).</p>`:''}
@@ -912,12 +913,12 @@ function acaoAc(a,b){
 }
 function exportarAc(tipo){const L=linhasAc();if(!L.length){toast('Nada neste filtro');return}const nome=`Acerto mensal ${mesTxt(AC.mes).replace('/','-')}`;
   const T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));
-  if(tipo==='xls')return gExcel(nome,[['Acerto',['Nome','Fazenda','Setor','Salário líquido','Valor da hora','Faltas','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Valor extras','Vales','A receber'],
-    [...L.map(x=>[{v:x.f.nome},{v:fzC(x.f)},{v:st(x.f)},{v:x.sal,s:20},{v:x.vh,s:20},{v:x.t.faltas,s:4},{v:x.dias,s:4},{v:x.salMes,s:20},{v:x.t.heU/1440,s:16},{v:x.t.heE/1440,s:16},{v:x.valHE,s:20},{v:x.vales,s:20},{v:x.receber,s:20}]),
-     [{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.salMes,s:20},{v:'',s:9},{v:'',s:9},{v:T.valHE,s:20},{v:T.vales,s:20},{v:T.receber,s:20}]],[28,16,16,14,12,8,10,14,12,14,14,12,14]]]);
-  enviarImg(`Acerto mensal · ${mesNome(AC.mes)}`,[{cab:`Valores em R$ · hora = salário ÷ ${HORAS_MES} h · extras sem acréscimo`,cols:[['Nome',280,'l'],['Salário líq.',150,'c'],['Faltas',90,'c'],['Dias pagos',110,'c'],['Salário mês',150,'c'],['Extras (h)',120,'c'],['Valor extras',150,'c'],['Vales',130,'c'],['A receber',160,'c']],
-    linhas:L.map(x=>[x.f.nome,brl(x.sal),String(x.t.faltas),String(x.dias),brl(x.salMes),hm(x.he),brl(x.valHE),x.vales?brl(x.vales):'',brl(x.receber)]),
-    cores:L.map(x=>[null,x.sal?null:'#c62828',x.t.faltas?'#c62828':null,null,null,null,'#2e7d32',x.vales?'#c62828':null,null]),total:['TOTAL','','','',brl(T.salMes),'',brl(T.valHE),brl(T.vales),brl(T.receber)]}],nome,tipo==='pdf')}
+  if(tipo==='xls')return gExcel(nome,[['Acerto',['Nome','Fazenda','Setor','Salário líquido','Valor da hora','Faltas','DSR perdido','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Horas a menos (h)','Valor saldo de horas','Vales','A receber'],
+    [...L.map(x=>[{v:x.f.nome},{v:fzC(x.f)},{v:st(x.f)},{v:x.sal,s:20},{v:x.vh,s:20},{v:x.t.faltas,s:4},{v:x.t.dsr,s:4},{v:x.dias,s:4},{v:x.salMes,s:20},{v:x.t.heU/1440,s:16},{v:x.t.heE/1440,s:16},{v:x.t.menos/1440,s:16},{v:x.valHE,s:20},{v:x.vales,s:20},{v:x.receber,s:20}]),
+     [{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.salMes,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.valHE,s:20},{v:T.vales,s:20},{v:T.receber,s:20}]],[28,16,16,14,12,8,10,10,14,12,14,14,14,12,14]]]);
+  enviarImg(`Acerto mensal · ${mesNome(AC.mes)}`,[{cab:`Valores em R$ · hora = salário ÷ ${HORAS_MES} h · falta = 1 dia + DSR da semana · horas sem acréscimo`,cols:[['Nome',280,'l'],['Salário líq.',150,'c'],['Faltas',90,'c'],['DSR',80,'c'],['Dias pagos',110,'c'],['Salário mês',150,'c'],['Saldo (h)',120,'c'],['Valor horas',150,'c'],['Vales',130,'c'],['A receber',160,'c']],
+    linhas:L.map(x=>[x.f.nome,brl(x.sal),String(x.t.faltas),String(x.t.dsr),String(x.dias),brl(x.salMes),hmS(x.he),brl(x.valHE),x.vales?brl(x.vales):'',brl(x.receber)]),
+    cores:L.map(x=>[null,x.sal?null:'#c62828',x.t.faltas?'#c62828':null,x.t.dsr?'#c62828':null,null,null,null,x.valHE<0?'#c62828':'#2e7d32',x.vales?'#c62828':null,null]),total:['TOTAL','','','','',brl(T.salMes),'',brl(T.valHE),brl(T.vales),brl(T.receber)]}],nome,tipo==='pdf')}
 /* redesenha sem fechar a lista aberta (filtros que aplicam sozinhos) */
 function renderManter(){const ab=document.querySelector('.lista');const f=ab&&ab.closest('.fCaixa')&&ab.closest('.fCaixa').dataset.f;const sc=ab&&ab.querySelector('.lsOps')&&ab.querySelector('.lsOps').scrollTop;
   render();if(f){const b=document.querySelector(`.fCaixa[data-f="${f}"] [data-a=fAbrir]`);if(b){b.click();const n=document.querySelector('.lista .lsOps');if(n)n.scrollTop=sc||0}}}
