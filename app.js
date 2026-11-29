@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='35';
+const VERSAO='36';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -380,8 +380,8 @@ function txtMulti(sel,ops,nome){const n=ops.filter(o=>sel.has(o[0])).length;if(n
 function setaMulti(sel,ops,n){const vs=ops.map(o=>o[0]);let i=sel.size===1?vs.indexOf([...sel][0]):-1;i+=n;sel.clear();if(i<0||i>=vs.length){vs.forEach(v=>sel.add(v));if(i<-1)return}else sel.add(vs[i])}
 /* filtro de data: ◀ caixa ▶ */
 function navData(id,dia,rot,minD,maxD){const hj=hoje(),tag=dia===hj?'Hoje':dia===somaDias(hj,-1)?'Ontem':'';
-  return `<div class="fLin"><span class="fLbl">${rot||'Data'}</span><button class="gSeta" data-a="dPasso" data-n="-1" ${minD&&dia<=minD?'disabled':''}>◀</button><div class="fCaixa"><label class="campo dataBox"><span>${tag?`<b style="background:var(--lima);border-radius:99px;padding:1px 8px;font-size:.85rem">${tag}</b>`:SEM[dow(dia)]} ${dB(dia).slice(0,6)+dB(dia).slice(8)}</span><input type="date" data-a="dEsc" value="${dia}" ${minD?`min="${minD}"`:''} ${maxD?`max="${maxD}"`:''}></label></div><button class="gSeta" data-a="dPasso" data-n="1" ${maxD&&dia>=maxD?'disabled':''}>▶</button></div>`}
-function navMes(mes){return `<div class="fLin"><span class="fLbl">Mês</span><button class="gSeta" data-a="mPasso" data-n="-1">◀</button><div class="fCaixa"><div class="campo" style="justify-content:center"><span>${mesNome(mes)}</span></div></div><button class="gSeta" data-a="mPasso" data-n="1">▶</button></div>`}
+  return `${dia!==hj?`<div class="volHoje"><button data-a="dHoje">↺ Voltar para hoje</button></div>`:''}<div class="fLin"><span class="fLbl">${rot||'Data'}</span><button class="gSeta" data-a="dPasso" data-n="-1" ${minD&&dia<=minD?'disabled':''}>◀</button><div class="fCaixa"><label class="campo dataBox"><span>${tag?`<b style="background:var(--lima);border-radius:99px;padding:1px 8px;font-size:.85rem">${tag}</b>`:SEM[dow(dia)]} ${dB(dia).slice(0,6)+dB(dia).slice(8)}</span><input type="date" data-a="dEsc" value="${dia}" ${minD?`min="${minD}"`:''} ${maxD?`max="${maxD}"`:''}></label></div><button class="gSeta" data-a="dPasso" data-n="1" ${maxD&&dia>=maxD?'disabled':''}>▶</button></div>`}
+function navMes(mes){return `${mes!==mesDe(hoje())?`<div class="volHoje"><button data-a="mHoje">↺ Voltar para o mês atual</button></div>`:''}<div class="fLin"><span class="fLbl">Mês</span><button class="gSeta" data-a="mPasso" data-n="-1">◀</button><div class="fCaixa"><div class="campo" style="justify-content:center"><span>${mesNome(mes)}</span></div></div><button class="gSeta" data-a="mPasso" data-n="1">▶</button></div>`}
 const botoesExp=()=>`<div class="compart"><button class="verde" data-a="exp" data-v="pdf">📄 PDF</button><button class="verde" data-a="exp" data-v="img">🖼 Foto</button><button class="xls" data-a="exp" data-v="xls"><span class="icoX">X</span>Excel</button></div>`;
 const th=(t,k,ord,c)=>`<th class="${c||''} ${ord&&ord.k===k?'ord':''}" data-a="ord" data-k="${k}"><span class="sa">${ord&&ord.k===k?(ord.d>0?'▲':'▼'):'⇅'}</span>${t}</th>`;
 function ordenar(ord,k){if(ord.k===k)ord.d=-ord.d;else{ord.k=k;ord.d=1}}
@@ -490,6 +490,7 @@ RENDER.reg=telaDia;RENDER.gdia=telaDia;
 /* ações da tela do dia */
 async function acaoDia(a,b){
   const dia=D.dia;
+  if(a==='dHoje'){D.dia=hoje();D.edit=null;preencherPadrao();render();return}
   if(a==='dPasso'){const n=somaDias(dia,Number(b.dataset.n));if(n>hoje())return;if(perfil==='reg'&&n<somaDias(hoje(),-DIAS_VER)){toast(`No Registro dá para ver só os últimos ${DIAS_VER} dias. Datas anteriores: pela Gestão.`,4500);return}D.dia=n;D.edit=null;preencherPadrao();render();return}
   if(a==='fAbrir'||a==='fSeta'){const k=b.dataset.f==='fazenda'?'fazendas':b.dataset.f==='func'?'funcs':'setores',O=k==='funcs'?diaFOps():ops(k==='fazendas'?fazendas():setores());
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:D[k],multi:true,muda:s=>{D[k]=s;renderManter()}});else{setaMulti(D[k],O,Number(b.dataset.n));render()}return}
@@ -1014,6 +1015,7 @@ document.addEventListener('click',e=>{
   const ir_=e.target.closest('[data-ir]');if(ir_&&!e.target.closest('.janela')){ir(ir_.dataset.ir);return}
   const b=e.target.closest('[data-a]');if(!b||e.target.closest('.janela')||e.target.closest('.lista')||e.target.closest('.teclado'))return;
   const a=b.dataset.a;if(a==='dEsc')return;
+  if(a==='mHoje'){const o={gfolha:FO,grel:RE,gedit:ED,gfaltas:FA,gvales:VA,gacerto:AC}[tela];if(o){o.mes=mesDe(hoje());if(o===FA)FA.dia='';if(o===ED){ED.aps=null;ED.aps_v=null}render()}return}
   if(tela==='reg'||tela==='gdia')acaoDia(a,b);
   else if(tela==='gfolha')acaoFolha(a,b);
   else if(tela==='grel')acaoRel(a,b);

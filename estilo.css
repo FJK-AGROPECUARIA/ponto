@@ -303,3 +303,5 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .acLin{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}.acLin:last-child{border-bottom:0}
 .acTot{display:flex;justify-content:space-between;align-items:center;background:#1f2a33;color:#fff;border-radius:10px;padding:10px 14px;font-weight:800;font-size:1.1rem}
 .acLin b{white-space:nowrap}
+.volHoje{display:flex;justify-content:flex-end;margin-bottom:-4px}
+.volHoje button{min-height:0!important;height:auto;padding:4px 12px!important;font-size:.8rem;font-weight:800;border-radius:99px;background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7;width:auto}
