@@ -265,3 +265,10 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .fCaixa>label.campo.dataBox{min-height:38px!important;height:38px;padding:0 10px!important}.fCaixa>label.campo.dataBox b{font-size:.8rem!important;padding:0 7px!important}
 .fLin .fCaixa{display:flex}.fLin .fCaixa>.campo{width:100%;box-sizing:border-box;max-height:38px}
 .fLin{height:38px}.fLin>*{height:38px;min-height:0!important}
+
+/* linha completa = verde claro; falta completar = vermelho claro */
+.tDia tr.lnOk td{background:#e6f4e8}
+.tDia tr.lnPend td{background:#fdeaea}
+.tDia tr.lnOk td.nm,.tDia tr.lnPend td.nm{color:var(--fg)}
+.tDia tr.lnOk .hc,.tDia tr.lnPend .hc{background:#fff}
+.tDia tr.grp td{background:#eef1f3}
