@@ -130,7 +130,7 @@ tr.semReg td.nm{color:#8a949b}
 .ordem button{padding:4px 10px;font-size:.82rem}.ordem button.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
 /* exportar */
 .compart{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.compart button{padding:12px 4px;white-space:nowrap;font-size:1rem}
+.compart button{padding:7px 4px;white-space:nowrap;font-size:.95rem;min-height:0}
 button.xls{background:#1565c0;border-color:#1565c0;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px}
 .icoX{display:inline-flex;width:20px;height:20px;border-radius:4px;background:#1d6f42;color:#fff;font-size:.72rem;font-weight:900;align-items:center;justify-content:center;font-family:Arial,sans-serif}
 /* cabeçalho da prévia do relatório */

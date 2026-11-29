@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='20';
+const VERSAO='22';
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad'];
@@ -199,7 +199,9 @@ function ir(t){
 function voltar(){if(tela==='inicio')return;ir(TELAS[tela].pai)}
 $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
-function zerarFiltros(t){if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}}
+/* funcionários da fazenda/setor filtrados (filtros encadeados) */
+const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,f.nome]);
+function zerarFiltros(t){if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 function render(){guardaOrdem();const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
@@ -416,7 +418,7 @@ ENTRAR.gdia=()=>{D.edit=null;preencherPadrao()};
 function preencherPadrao(){const c=cfg(),u=ler('rp_ultPre',{}),d=dow(D.dia),k=d===6?'sab':d===0?'dom':'sem';
   D.ent=(u[k]&&u[k].ent)||(d===0?'':c.ent);D.sai=(u[k]&&u[k].sai)||(d===0?'':d===6?c.saiSab:c.sai)}
 function listaDia(){
-  const FZ=filtroSet(D,'fazendas',fazendas()),SE=filtroSet(D,'setores',setores()),ok=f=>FZ.has(fz(f))&&SE.has(st(f));
+  const FZ=filtroSet(D,'fazendas',fazendas()),SE=filtroSet(D,'setores',setores()),FN=filtroSet(D,'funcs',funcs().map(f=>f.id)),ok=f=>FZ.has(fz(f))&&SE.has(st(f))&&FN.has(f.id);
   let L=ativos().filter(ok);
   // quem saiu da lista (inativo) mas tem registro no dia continua aparecendo
   funcs().filter(f=>f.ativo===false&&ponto(D.dia,f.id)&&ok(f)).forEach(f=>L.push(f));
@@ -439,7 +441,7 @@ function telaDia(){
       <td class="c ${clsS(r.saldo)}">${r.saldo==null?(r.inc?'<small style="color:var(--warn)">falta saída</small>':''):r.conf?`<span class="conf" data-a="func" data-f="${f.id}">⚠ ${hmS(r.saldo)}</span>`:hmS(r.saldo)}</td></tr>`)});
   const minD=reg?somaDias(hoje(),-2):null,maxD=hoje();
   return `<section class="panel">
-    <div class="filtros">${navData('d',dia,'Data',minD,maxD)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(D.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(D.setores,ops(setores()),'Setor'))}</div>
+    <div class="filtros">${navData('d',dia,'Data',minD,maxD)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(D.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(D.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(D.funcs,diaFOps(),'Funcionário'))}</div>
     ${botoesExp()}
     <div class="diaTipo ${td.esp?'esp':''}">${esc(td.txt)}</div>
     ${dia<hoje()&&podeLiberar(dia)?(edit?`<button class="vermelho" data-a="edFim">🔒 Concluir edição</button>`:`<button class="primary" data-a="edDia">✏️ Editar este dia</button>`):''}
@@ -462,7 +464,7 @@ RENDER.reg=telaDia;RENDER.gdia=telaDia;
 async function acaoDia(a,b){
   const dia=D.dia;
   if(a==='dPasso'){const n=somaDias(dia,Number(b.dataset.n));if(n>hoje())return;if(perfil==='reg'&&n<somaDias(hoje(),-2))return;D.dia=n;D.edit=null;preencherPadrao();render();return}
-  if(a==='fAbrir'||a==='fSeta'){const k=b.dataset.f==='fazenda'?'fazendas':'setores',O=ops(k==='fazendas'?fazendas():setores());
+  if(a==='fAbrir'||a==='fSeta'){const k=b.dataset.f==='fazenda'?'fazendas':b.dataset.f==='func'?'funcs':'setores',O=k==='funcs'?diaFOps():ops(k==='fazendas'?fazendas():setores());
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:D[k],multi:true,muda:s=>{D[k]=s;renderManter()}});else{setaMulti(D[k],O,Number(b.dataset.n));render()}return}
   if(a==='ord'){ordenar(D.ord,b.dataset.k);render();return}
   if(a==='ordS'){D.ord={k:'setor',d:1};render();return}if(a==='ordN'){D.ord={k:'nome',d:1};render();return}
@@ -552,12 +554,12 @@ function nomesCurtos(L){const r={},p=f=>f.nome.trim().split(/\s+/);const c={};L.
 /* ---------- Folha do mês (um funcionário) ---------- */
 const FO={mes:mesDe(hoje()),fid:null};
 ENTRAR.gfolha=()=>{const a=ativos();if(!FO.fid||!db.funcs[FO.fid])FO.fid=a[0]?a[0].id:(funcs()[0]||{}).id||null};
-function opsFuncs(){return funcs().map(f=>[f.id,f.nome+(f.ativo===false?' (inativo)':'')])}
+function opsFuncs(){filtroSet(FO,'fazendas',fazendas());filtroSet(FO,'setores',setores());return funcs().filter(f=>FO.fazendas.has(fz(f))&&FO.setores.has(st(f))).map(f=>[f.id,f.nome+(f.ativo===false?' (inativo)':'')])}
 RENDER.gfolha=()=>{
-  const f=db.funcs[FO.fid];
-  if(!f)return `<section class="panel"><div class="vazioMsg">Nenhum funcionário cadastrado.</div></section>`;
+  const fo=opsFuncs();if(fo.length&&!fo.some(x=>x[0]===FO.fid))FO.fid=fo[0][0];const f=fo.length?db.funcs[FO.fid]:null;const filtF=`${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FO.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(FO.setores,ops(setores()),'Setor'))}`;
+  if(!f)return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}</div><div class="vazioMsg">Nenhum funcionário neste filtro.</div></section>`;
   const t=resumoMes(f.id,FO.mes);
-  return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtroHtml('func','Funcionário',esc(f.nome))}</div>${botoesExp()}
+  return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',esc(f.nome))}</div>${botoesExp()}
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · Folha de ponto</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Entrada</th><th class="c">Alm.<br>início</th><th class="c">Alm.<br>fim</th><th class="c">Saída</th><th class="c">Trab.</th><th class="c">Extra</th><th>Obs.</th></tr></thead><tbody>
     ${t.linhas.map(({dia,p,r})=>{const c=cfg(),sit=p&&p.sit,fut=dia>hoje();const al=(k,d)=>p&&p[k]?p[k]:(p&&p.ent&&p.sai&&!sit?`<span style="color:#9aa4ab;font-style:italic">${d}</span>`:'');
@@ -572,6 +574,8 @@ const quadroTotais=t=>`<div class="resumo"><div><small>Dias trabalhados</small><
   <div><small>Horas a menos</small><b class="${t.menos?'neg':''}">${hm(t.menos)}</b></div><div><small>Saldo do mês</small><b class="${clsS(t.saldo)}">${hmS(t.saldo)}</b></div></div>`;
 async function acaoFolha(a,b){
   if(a==='mPasso'){FO.mes=somaMes(FO.mes,Number(b.dataset.n));render();return}
+  if((a==='fAbrir'||a==='fSeta')&&b.dataset.f!=='func'){const k=b.dataset.f==='fazenda'?'fazendas':'setores',O=ops(k==='fazendas'?fazendas():setores());
+    if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:FO[k],multi:true,muda:s=>{FO[k]=s;renderManter()}});else{setaMulti(FO[k],O,Number(b.dataset.n));render()}return}
   if(a==='fAbrir'){abrirLista({alvo:b.closest('.fCaixa'),ops:opsFuncs(),sel:FO.fid,muda:v=>{FO.fid=v;render()}});return}
   if(a==='fSeta'){const o=opsFuncs().map(x=>x[0]);let i=o.indexOf(FO.fid)+Number(b.dataset.n);if(i<0)i=o.length-1;if(i>=o.length)i=0;FO.fid=o[i];render();return}
   if(a==='exp'){exportarFolha(b.dataset.v);return}
