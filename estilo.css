@@ -305,3 +305,15 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .acLin b{white-space:nowrap}
 .volHoje{display:flex;justify-content:flex-end;margin-bottom:-4px}
 .volHoje button{min-height:0!important;height:auto;padding:4px 12px!important;font-size:.8rem;font-weight:800;border-radius:99px;background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7;width:auto}
+.jCompacta{display:flex;flex-direction:column;gap:8px}
+.jCompacta .rot{font-size:.68rem;margin-bottom:2px}
+.jCompacta .campo{min-height:40px!important;height:40px;padding:4px 10px!important;font-size:.95rem}
+.jCompacta .chips button{padding:6px 12px!important;min-height:36px!important;font-size:.9rem}
+.jCompacta .jBtns button{min-height:42px!important;padding:8px!important}
+.chFaz{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}
+.chFaz button{width:100%;font-weight:800}
+/* botões das janelas, padrão: Excluir (vermelho) · Cancelar (branco) · Salvar (verde) */
+.jBtns button.primary,.jBtns [data-j=s]{order:1}
+.jBtns button.primary{background:var(--verde);border-color:var(--verde);color:#fff}
+.jBtns button.btCancelar,.jBtns [data-j=c],.jBtns [data-p=c],.jBtns [data-x=c],.jBtns [data-j=n]{background:#fff!important;border-color:var(--line)!important;color:var(--fg)!important;order:0}
+.jBtns button.vermelho{order:-1}

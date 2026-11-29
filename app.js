@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='38';
+const VERSAO='40';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -95,7 +95,7 @@ function registrarEd(L,quando){L.forEach(e=>{const f=db.funcs[e.func]||{};
 function excluirReg(tab,id){const r=Object.assign({},db[tab][id]||{id},{del:true});salvarReg(tab,r)}
 
 /* feriados nacionais (e do Pará) já cadastrados; a Gestão pode alterar */
-function cadIniciais(){let m=false;[['faz-jk','Fazenda JK'],['faz-paraiso','Fazenda Paraíso']].forEach(([id,n])=>{if(!db.cad[id]){db.cad[id]={id,tipo:'fazenda',nome:n,alt:'2000-01-01T00:00:00.000Z'};m=true}});if(m)gravar(K.db,db)}
+function cadIniciais(){let m=false;[['faz-jk','Fazenda JK'],['faz-paraiso','Fazenda Paraíso'],['faz-jurema','Fazenda Jurema']].forEach(([id,n])=>{if(!db.cad[id]){db.cad[id]={id,tipo:'fazenda',nome:n,alt:'2000-01-01T00:00:00.000Z'};m=true}});if(m)gravar(K.db,db)}
 function feriadosIniciais(){
   const F={'2026-11-02':'Finados','2026-11-15':'Proclamação da República','2026-11-20':'Consciência Negra','2026-12-25':'Natal',
     '2027-01-01':'Confraternização Universal','2027-03-26':'Sexta-feira Santa','2027-04-21':'Tiradentes','2027-05-01':'Dia do Trabalho','2027-08-15':'Adesão do Pará',
@@ -245,7 +245,7 @@ function janela(html,montar,obrig){
   f.addEventListener('click',e=>{if(e.target===f&&desceuFundo&&!obrig)fechar();desceuFundo=false});
   if(montar)montar(f.querySelector('.janela'),fechar);return fechar;
 }
-function perguntar(tit,txt,sim,cor,ok){janela(`<h3>${esc(tit)}</h3>${txt?`<p class="note">${txt}</p>`:''}<div class="jBtns"><button data-j="n" class="verde">Cancelar</button><button data-j="s" style="background:${cor};border-color:${cor};color:#fff">${sim}</button></div>`,
+function perguntar(tit,txt,sim,cor,ok){janela(`<h3>${esc(tit)}</h3>${txt?`<p class="note">${txt}</p>`:''}<div class="jBtns"><button data-j="n" class="btCancelar">Cancelar</button><button data-j="s" class="${cor==='#c62828'?'vermelho':'verde'}" style="background:${cor};border-color:${cor};color:#fff">${sim}</button></div>`,
   (j,fechar)=>{j.querySelector('[data-j=n]').onclick=fechar;j.querySelector('[data-j=s]').onclick=()=>{fechar();ok()}})}
 const confirmarExcluir=(txt,ok)=>perguntar('Confirmar exclusão',txt,'Excluir','#c62828',ok);
 function aviso(tit,txt){janela(`<h3>${esc(tit)}</h3><p class="note">${txt}</p><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,f)=>j.querySelector('[data-j=ok]').onclick=f)}
@@ -775,24 +775,27 @@ RENDER.gvales=()=>{
 };
 function formVale(id){
   const u=ler('rp_ultVale',{}),v=Object.assign({id:uid(),data:u.data&&u.data<=hoje()?u.data:hoje(),func:'',valor:0,forma:u.forma||'pix',obs:''},id?db.vales[id]:{});
-  const html=()=>{const f=db.funcs[v.func];return `<h3>${id?'Editar vale':'Novo vale'}</h3>
+  const ORDF=['Fazenda JK','Fazenda Paraíso','Fazenda Jurema'],FZS=fazendas().filter(n=>n!=='Sem fazenda').sort((x,y)=>((ORDF.indexOf(x)+1)||99)-((ORDF.indexOf(y)+1)||99)||ordPt(x,y));let faz=id&&db.funcs[v.func]?fz(db.funcs[v.func]):(FZS.includes(u.faz)?u.faz:(FZS.length===1?FZS[0]:''));
+  const html=()=>{const f=db.funcs[v.func];return `<h3>${id?'Editar vale':'Novo vale'}</h3><div class="jCompacta">
     <div class="g2"><div><span class="rot">Data</span><label class="campo dataBox" style="justify-content:center"><span>${SEM[dow(v.data)]} ${dB(v.data)}</span><input type="date" data-j="data" value="${v.data}" max="${hoje()}"></label></div>
     <div><span class="rot">Valor</span><button class="campo" data-tec="1" data-j="valor" style="justify-content:center">${v.valor?`<b>${rs(v.valor)}</b>`:'<span class="vazio">R$ 0,00</span>'}</button></div></div>
+    ${FZS.length>1?`<div><span class="rot">Fazenda</span><div class="chips chFaz">${FZS.map(n=>`<button data-j="faz" data-v="${esc(n)}" class="${faz===n?'sel':''}">${esc(fzC({fazenda:n}).toUpperCase())}</button>`).join('')}</div></div>`:''}
     <div><span class="rot">Funcionário</span><div class="fCaixa" data-f="jFunc"><button class="campo" data-j="func">${f?esc(f.nome):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div>
     <div><span class="rot">Pagamento</span><div class="chips">${FORMAS.map(([k,t])=>`<button data-j="forma" data-v="${k}" class="${v.forma===k?'sel':''}">${k==='pix'?'⚡ ':'💵 '}${t}</button>`).join('')}</div></div>
     <div><span class="rot">Observação</span><button class="campo" data-tec="1" data-j="obs">${v.obs?esc(v.obs):'<span class="vazio">Toque para digitar</span>'}</button></div>
-    <div class="jBtns"><button data-j="c">Cancelar</button><button class="primary" data-j="s">Salvar</button>${id?'<button class="vermelho" data-j="x">Excluir</button>':''}</div>`};
+    <div class="jBtns"><button data-j="c">Cancelar</button><button class="primary" data-j="s">Salvar</button>${id?'<button class="vermelho" data-j="x">Excluir</button>':''}</div></div>`};
   janela(html(),(j,fechar)=>{
     const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
     j.addEventListener('change',e=>{const i=e.target.closest('[data-j=data]');if(i&&i.value){v.data=i.value>hoje()?hoje():i.value;redes()}});
     j.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(!b||e.target.closest('.lista'))return;const k=b.dataset.j;
       if(k==='valor'){abrirTec({tipo:'num',moeda:true,tit:'Valor do vale (R$)',valor:v.valor||0,alvo:b,ok:x=>{v.valor=x;redes()}});return}
-      if(k==='func'){abrirLista({alvo:b.closest('.fCaixa'),ops:ativos().map(f=>[f.id,nomeFz(f)]),sel:v.func,muda:x=>{v.func=x;redes()}});return}
+      if(k==='faz'){faz=faz===b.dataset.v?'':b.dataset.v;if(faz&&v.func&&db.funcs[v.func]&&fz(db.funcs[v.func])!==faz)v.func='';redes();return}
+      if(k==='func'){const L=ativos().filter(f=>!faz||fz(f)===faz);if(!L.length){toast('Nenhum funcionário nesta fazenda');return}abrirLista({alvo:b.closest('.fCaixa'),ops:L.map(f=>[f.id,nomeFz(f)]),sel:v.func,muda:x=>{v.func=x;redes()}});return}
       if(k==='forma'){v.forma=b.dataset.v;redes();return}
       if(k==='obs'){abrirTec({tipo:'abc',tit:'Observação',valor:v.obs||'',alvo:b,ao:x=>{v.obs=x},ok:x=>{v.obs=x;redes()}});return}
       if(k==='c'){fechar();return}
       if(k==='s'){if(!v.func){toast('Escolha o funcionário');return}if(!(v.valor>0)){toast('Informe o valor');return}
-        salvarReg('vales',v);gravar('rp_ultVale',{data:v.data,forma:v.forma});if(VA.funcs)VA.funcs.add(v.func);VA.mes=mesDe(v.data);fechar();render();return}
+        salvarReg('vales',v);gravar('rp_ultVale',{data:v.data,forma:v.forma,faz});if(VA.funcs)VA.funcs.add(v.func);VA.mes=mesDe(v.data);fechar();render();return}
       if(k==='x'){confirmarExcluir(`Excluir o vale de ${esc(db.funcs[v.func]?db.funcs[v.func].nome:'')} (${rs(v.valor)} em ${dB(v.data)})?`,()=>{excluirReg('vales',v.id);fechar();render()})}
     });
   });
