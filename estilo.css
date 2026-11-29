@@ -277,3 +277,17 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .preencher{gap:6px}
 .preencher .campo{min-height:38px!important;height:38px;padding:2px 10px!important}
 .btsDia button{min-height:38px!important;padding:5px 4px!important}
+
+/* conferência */
+.tEd td small{display:block;font-size:.7rem;color:#7d8790;font-weight:600}
+.tEd td small.neg{color:#c62828}
+.tEd tr.edAtr td{background:#fdeaea}
+.edAntes{color:#8a949b;text-decoration:line-through}
+.sit-branco{background:#fff0e0;color:#b25500}
+.alertaBr{background:#fff4e5;border:1px solid #f0b46a;color:#8a4b00;border-radius:10px;padding:9px 12px;font-weight:700;font-size:.9rem}
+.tEd td,.tFa td{white-space:normal}
+.tEd td small,.tFa td small{display:block;font-size:.7rem;color:#7d8790;font-weight:600}
+.tFa th,.tFa td{padding-left:5px!important;padding-right:5px!important}
+.tFa th{font-size:.62rem!important;letter-spacing:0!important}
+.tFa{min-width:0!important;width:100%}
+.tFa th,.tFa td{padding-left:3px!important;padding-right:3px!important}.tFa td{font-size:.85rem}
