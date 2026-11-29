@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='50';
+const VERSAO='51';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -165,12 +165,15 @@ function calc(p,dia){
 /* resumo do mês de um funcionário */
 /* início do controle do funcionário: data do cadastro ou o primeiro registro, o que vier antes */
 function inicioFunc(fid){const f=db.funcs[fid]||{};let i=f.criado||'9999';for(const p of Object.values(db.pontos))if(p.func===fid&&!p.del&&p.data<i)i=p.data;return i}
+/* dia útil passado com tudo em branco (sem entrada, saída, almoço e situação) conta como falta (Configurações › Horários) */
+const HORA_FALTA=18; // às 18h do próprio dia
+const faltaAuto=dia=>cfg().brancoFalta!==false&&(dia<hoje()||(dia===hoje()&&new Date().getHours()>=HORA_FALTA));
 function resumoMes(fid,mes){
   const t={dias:0,faltas:0,abono:0,semReg:0,inc:0,jor:0,trab:0,heU:0,heE:0,menos:0,saldo:0,linhas:[]};const hj=hoje(),ini=inicioFunc(fid);t.ini=ini;
   diasDoMes(mes).forEach(dia=>{const p=ponto(dia,fid),r=calc(p,dia);t.linhas.push({dia,p,r});
     r.antes=dia<ini&&r.vazio;if(dia>hj||r.antes)return;
     t.jor+=r.vazio?0:r.jor;
-    if(r.vazio){if(r.jor>0)t.semReg++;return}
+    if(r.vazio){if(r.jor>0){if(faltaAuto(dia)){t.faltas++;r.autoF=true}else t.semReg++}return}
     if(r.inc){t.inc++;return}
     if(r.falta)t.faltas++;else if(r.abono)t.abono++;else t.dias++;
     t.trab+=r.trab;t.heU+=r.heU;t.heE+=r.heE;t.menos+=r.menos;t.saldo+=r.saldo||0;});
@@ -490,7 +493,8 @@ function telaDia(){
   let tot={lanc:0,sem:0,he:0,menos:0,falta:0,conf:0};
   const linhas=[];let grp=null;const curto=nomesCurtos(L);
   L.forEach((f,i)=>{const p=ponto(dia,f.id),r=calc(p,dia);
-    if(r.vazio)tot.sem++;else tot.lanc++;if(r.conf)tot.conf++;if(r.falta)tot.falta++;tot.he+=r.heU+r.heE;tot.menos+=r.menos;
+    const autoF=r.vazio&&r.jor>0&&faltaAuto(D.dia)&&D.dia>=inicioFunc(f.id);
+    if(r.vazio)tot.sem++;else tot.lanc++;if(r.conf)tot.conf++;if(r.falta||autoF)tot.falta++;tot.he+=r.heU+r.heE;tot.menos+=r.menos;
     const gk=fz(f)+' › '+st(f);if(D.ord.k==='setor'&&gk!==grp){grp=gk;linhas.push(`<tr class="grp"><td colspan="6">${esc(gk)} · ${L.filter(x=>fz(x)+' › '+st(x)===gk).length}</td></tr>`)}
     const c=cfg(),cel=(k)=>{const v=p&&p[k];let cls='hc',txt=v==='-'?'sem':v||'—';if(v==='-')cls='hc pad';
       if(!v){cls+=' vz';if((k==='almI'||k==='almF')&&almPad(p)){cls='hc pad';txt=k==='almI'?c.almI:c.almF}}
@@ -498,7 +502,7 @@ function telaDia(){
     const sit=p&&p.sit&&!(p.ent&&p.sai);
     linhas.push(`<tr class="${r.vazio?'semReg ':''}${r.vazio||r.inc||r.conf?'lnPend':'lnOk'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}${p&&p.obs?`<small>📝 ${esc(p.obs)}</small>`:''}${f.ativo===false?'<small>(inativo)</small>':''}</td>
       ${sit?`<td colspan="4"><span class="sitTag sit-${p.sit}" data-a="func" data-f="${f.id}">${SITN[p.sit].toUpperCase()}</span></td>`:cel('ent')+cel('almI')+cel('almF')+cel('sai')}
-      <td class="c ${clsS(r.saldo)}">${r.saldo==null?(r.inc?'<small style="color:var(--warn)">falta saída</small>':''):r.conf?`<span class="conf" data-a="func" data-f="${f.id}">⚠ ${hmS(r.saldo)}</span>`:hmS(r.saldo)}</td></tr>`)});
+      <td class="c ${clsS(r.saldo)}">${r.saldo==null?(r.inc?'<small style="color:var(--warn)">falta saída</small>':autoF?'<small class="neg"><b>FALTA</b></small>':''):r.conf?`<span class="conf" data-a="func" data-f="${f.id}">⚠ ${hmS(r.saldo)}</span>`:hmS(r.saldo)}</td></tr>`)});
   const minD=reg?somaDias(hoje(),-DIAS_VER):null,maxD=hoje();
   return `<section class="panel">
     <div class="filtros">${navData('d',dia,'Data',minD,maxD)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(D.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(D.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(D.funcs,diaFOps(),'Funcionário'))}</div>
@@ -634,7 +638,7 @@ RENDER.gfolha=()=>{
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · Folha de ponto</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Entrada</th><th class="c">Alm.<br>início</th><th class="c">Alm.<br>fim</th><th class="c">Saída</th><th class="c">Trab.</th><th class="c">Extra</th><th>Obs.</th></tr></thead><tbody>
     ${t.linhas.map(({dia,p,r})=>{const c=cfg(),sit=p&&p.sit,fut=dia>hoje();const al=(k,d)=>p&&p[k]?p[k]:(almPad(p)?`<span style="color:#9aa4ab;font-style:italic">${d}</span>`:'');
-      const obs=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',sit?SITN[sit]:'',p&&p.obs||'',!fut&&!r.antes&&r.vazio&&r.jor>0?'<span class="neg">sem lançamento</span>':'',r.inc?'<span style="color:var(--warn)">falta horário</span>':'',r.conf?'<span style="color:var(--warn)">⚠ conferir almoço/saída</span>':''].filter(Boolean).join(' · ');
+      const obs=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',sit?SITN[sit]:'',p&&p.obs||'',!fut&&!r.antes&&r.vazio&&r.jor>0?(r.autoF?'<span class="neg"><b>Falta</b> (dia em branco)</span>':'<span class="neg">sem lançamento</span>'):'',r.inc?'<span style="color:var(--warn)">falta horário</span>':'',r.conf?'<span style="color:var(--warn)">⚠ conferir almoço/saída</span>':''].filter(Boolean).join(' · ');
       return `<tr data-a="fDia" data-d="${dia}" style="cursor:pointer;${especial(dia)?'background:#f6f3fb':''}"><td class="c"><b>${dia.slice(8)}</b> <small>${SEM[dow(dia)]}</small></td><td class="c">${p&&p.ent||''}</td><td class="c">${al('almI',c.almI)}</td><td class="c">${al('almF',c.almF)}</td><td class="c">${p&&p.sai||''}</td><td class="c">${r.vazio||r.inc||r.abono?'':hm(r.trab)}</td><td class="c ${clsS(r.saldo)}">${r.saldo==null||r.abono?'':hmS(r.saldo)}</td><td class="obs">${obs}</td></tr>`}).join('')}
     </tbody></table></div></div>
     ${quadroTotais(t)}
@@ -739,16 +743,16 @@ ENTRAR.gfaltas=()=>{filtroSet(FA,'fazendas',fazendas());filtroSet(FA,'setores',s
 /* em branco = dia útil (segunda a sábado, fora domingo e feriado), já passado, sem situação e sem entrada ou sem saída; almoço não conta */
 function linhasFa(){ENTRAR.gfaltas();const hj=hoje(),R=[];
   funcs().filter(f=>FA.fazendas.has(fz(f))&&FA.setores.has(st(f))&&FA.funcs.has(f.id)).forEach(f=>{const ini=inicioFunc(f.id);
-    diasDoMes(FA.mes).forEach(dia=>{if(dia>=hj)return;const p=ponto(dia,f.id);let k=null;
+    diasDoMes(FA.mes).forEach(dia=>{if(dia>hj)return;const p=ponto(dia,f.id);let k=null;
       if(FA.dia&&dia!==FA.dia)return;
       if(p&&p.sit){if(p.sit!=='feriado'&&!(p.ent&&p.sai))k=p.sit}
-      else if(f.ativo!==false&&dia>=ini&&dow(dia)!==0&&!feriado(dia)&&(!p||!p.ent||!p.sai))k='branco';
-      const c=k&&confDia(dia,f.id);if(k&&FA.sits.has(k)&&FA.confs.has(c?'ok':'pend'))R.push({f,dia,k,p,c})})});
+      else if(f.ativo!==false&&dia>=ini&&dow(dia)!==0&&!feriado(dia)&&(!p||!p.ent||!p.sai))k=(!p||(!p.ent&&!p.sai&&!(p.almI&&p.almI!=='-')&&!(p.almF&&p.almF!=='-')))&&faltaAuto(dia)?'falta':'branco';
+      if(dia===hj&&k==='branco')k=null;const c=k&&confDia(dia,f.id);if(k&&FA.sits.has(k)&&FA.confs.has(c?'ok':'pend'))R.push({f,dia,k,p,c})})});
   return R.sort((a,b)=>a.dia.localeCompare(b.dia)||ordPt(a.f.nome,b.f.nome))}
 function resumoFa(R){const m={};R.forEach(x=>{const t=m[x.f.id]=m[x.f.id]||{f:x.f,falta:0,atestado:0,ferias:0,folga:0,branco:0,tot:0};t[x.k]++;t.tot++});
   const L=Object.values(m),o=FA.ord,v=t=>o.k==='nome'?t.f.nome:o.k==='setor'?st(t.f)+t.f.nome:t[o.k];
   return L.sort((a,b)=>{const p=v(a),q=v(b);return (typeof p==='number'?p-q||ordPt(a.f.nome,b.f.nome):ordPt(String(p),String(q)))*o.d})}
-const faltaObs=x=>x.k==='branco'?(!x.p||(!x.p.ent&&!x.p.sai)?'sem entrada e saída':!x.p.ent?'sem entrada':'sem saída'):(x.p&&x.p.obs||'');
+const faltaObs=x=>x.k==='falta'&&!(x.p&&x.p.sit)?'automática (dia todo em branco)':x.k==='branco'?(!x.p||(!x.p.ent&&!x.p.sai)?'sem entrada e saída':!x.p.ent?'sem entrada':'sem saída'):(x.p&&x.p.obs||'');
 RENDER.gfaltas=()=>{
   ENTRAR.gfaltas();const R=linhasFa(),S=resumoFa(R),T={falta:0,atestado:0,ferias:0,folga:0,branco:0,tot:0};S.forEach(t=>Object.keys(T).forEach(k=>T[k]+=t[k]));
   const vis=SITF.filter(([k])=>FA.sits.has(k)),curto=nomesCurtos(S.map(t=>t.f)),pend=R.filter(x=>!x.c).length,pendBr=R.filter(x=>!x.c&&x.k==='branco').length;
@@ -1043,7 +1047,9 @@ RENDER.gcfg=()=>{const np=pendentes().length;return `<div class="gTiles">
 RENDER.ghor=()=>{const c=cfg(),hc=(k,t)=>`<div><span class="rot">${t}</span><button class="campo" style="justify-content:center" data-tec="1" data-a="cfgH" data-k="${k}">${c[k]}</button></div>`;
   return `<section class="panel"><h2>Horário da fazenda</h2>
     <div class="g2">${hc('ent','Entrada')}${hc('sai','Saída (seg a sex)')}${hc('almI','Almoço início')}${hc('almF','Almoço fim')}${hc('saiSab','Saída no sábado')}</div>
-    <p class="note">Jornada: seg a sex ${hm(jornada('2026-11-23'))} · sábado ${hm(jornada('2026-11-28'))} · domingo e feriado sem jornada.</p></section>`};
+    <p class="note">Jornada: seg a sex ${hm(jornada('2026-11-23'))} · sábado ${hm(jornada('2026-11-28'))} · domingo e feriado sem jornada.</p></section>
+   <section class="panel"><h2>Dia em branco</h2><div class="chips"><button data-a="cfgBF" data-v="1" class="${c.brancoFalta!==false?'sel':''}">Vira falta</button><button data-a="cfgBF" data-v="0" class="${c.brancoFalta===false?'sel':''}">Fica em branco</button></div>
+    <p class="note">Vira falta: o dia útil (segunda a sábado, fora feriado) que passar com tudo em branco, sem entrada, saída, almoço nem situação, conta como falta automática na folha, nas horas extras, no acerto e na conferência. O dia de hoje vira falta às 18h, se até lá não tiver nada preenchido. Depois disso ainda dá para lançar: pelo Registro de Ponto no mesmo dia ou no dia seguinte, e pela Gestão a qualquer momento; lançando, a falta automática some. Se tiver só a entrada ou só a saída, continua como dia em branco para conferir.</p></section>`};
 RENDER.gsen=()=>{const c=cfg();return `<section class="panel"><h2>Senhas</h2><div class="g2">
     <div><span class="rot">Registro de Ponto</span><button class="campo" data-tec="1" data-a="cfgS" data-k="sReg">${esc(c.sReg)}</button></div>
     <div><span class="rot">Gestão (ver)</span><button class="campo" data-tec="1" data-a="cfgS" data-k="sGest">${esc(c.sGest)}</button></div>
@@ -1062,6 +1068,7 @@ RENDER.gusu=()=>{const ap=vivos('aparelhos').sort((x,y)=>{const px=pendentes().i
     <button data-a="meuDisp">✏️ Alterar a identificação deste aparelho</button></section>`};
 async function acaoCfg(a,b){
   if(!await liberarEdicao())return;const c=cfg();
+  if(a==='cfgBF'){salvarReg('cfg',Object.assign(c,{brancoFalta:b.dataset.v==='1'}));render();return}
   if(a==='cfgH'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:'Horário',valor:c[k],alvo:b,validar:v=>k==='saiSab'?(min(v)<=min(c.ent)?'A saída do sábado tem que ser depois da entrada':''):validaOrdem({ent:c.ent,almI:c.almI,almF:c.almF,sai:c.sai,[k]:''},k,v),ok:v=>{if(!v)return;salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='cfgS'){const k=b.dataset.k;abrirTec({tipo:'num',tit:'Nova senha',valor:'',alvo:b,ok:v=>{if(!/^\d{4,8}$/.test(v)){toast('A senha deve ter de 4 a 8 números');return}salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='meuDisp')identificar(()=>render());
