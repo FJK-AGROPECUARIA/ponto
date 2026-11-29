@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='53';
+const VERSAO='54';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -1009,8 +1009,14 @@ function formFunc(id){
       if(k==='s'){f.nome=f.nome.trim();if(!f.nome){toast('Informe o nome');return}
         if(funcs().some(x=>x.id!==f.id&&x.nome.toLowerCase()===f.nome.toLowerCase())){toast('Já existe um funcionário com esse nome');return}
         gravar('rp_ultSetor',f.setor);gravar('rp_ultFaz',f.fazenda);salvarReg('funcs',f);[D,RE,FU].forEach(o=>{if(o.setores)o.setores.add(st(f));if(o.fazendas)o.fazendas.add(fz(f))});if(RE.funcs)RE.funcs.add(f.id);fechar();render()}
-      if(k==='x'){const tem=vivos('pontos').some(p=>p.func===f.id);
-        confirmarExcluir(tem?`${f.nome} tem registros de ponto. Ao excluir, os registros deixam de aparecer nos relatórios. Para só tirar da lista do dia, use "Inativo".`:`Excluir ${f.nome}?`,()=>{excluirReg('funcs',f.id);fechar();render()})}
+      if(k==='x'){const P=vivos('pontos').filter(p=>p.func===f.id),V=vivos('vales').filter(v=>v.func===f.id),C=vivos('cad').filter(c=>c.tipo==='conf'&&c.func===f.id);
+        const qt=[P.length?`${P.length} registro(s) de ponto`:'',V.length?`${V.length} vale(s)`:''].filter(Boolean).join(' e ');
+        confirmarExcluir(`Excluir <b>${esc(f.nome)}</b>?${qt?` Ele tem ${qt}.`:''} Para só tirar da lista do dia, use "Inativo".`,()=>{
+          /* segunda confirmação: apaga o funcionário e todos os dados dele */
+          perguntar('Excluir mesmo?',`Esta ação exclui <b>${esc(f.nome)}</b> e <b>todos os dados dele</b>${qt?` (${qt})`:''}: pontos, vales e conferências. Não dá para desfazer.`,'Sim, excluir tudo','#c62828',()=>{
+            const ag=agora(),apaga=L=>L.map(r=>Object.assign({},r,{del:true}));
+            if(P.length)salvarVarios('pontos',apaga(P));if(V.length)salvarVarios('vales',apaga(V));if(C.length)salvarVarios('cad',apaga(C));
+            excluirReg('funcs',f.id);fechar();render()})})}
     });
   });
 }
