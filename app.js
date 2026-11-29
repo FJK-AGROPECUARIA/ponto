@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='9';
+const VERSAO='10';
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad'];
@@ -282,6 +282,7 @@ function tecOk(adiar){
   const op=TEC.op;let v=TEC.buf;
   if(op.tipo==='hora'){if(!v&&!TEC.limpo&&TOUCH)v=(op.valor||'').replace(':','');v=horaValida(v.replace(/\D/g,''));if(v===null){toast('Hora inválida');return false}}
   else v=v.trim();
+  if(op.validar){const er=op.validar(v);if(er){toast(er,3500);return false}}
   const f=op.ok;fecharTec(adiar);if(f)f(v);return true;
 }
 function tecCancelar(){const f=TEC.op.cancelar;fecharTec();if(f)f()}
@@ -438,23 +439,28 @@ async function acaoDia(a,b){
   if(a==='novoF'){formFunc(null);return}
   if(!podeEditarDia(dia)){toast('Este dia só pode ser alterado pela Gestão');return}
   if(perfil==='gest'&&dia<somaDias(hoje(),-1)&&!await liberarEdicao())return;
-  if(a==='pre'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:k==='ent'?'Entrada de todos':'Saída de todos',valor:D[k],alvo:b,rapidos:rapidos(k),ok:v=>{D[k]=v;render()}});return}
+  if(a==='pre'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:k==='ent'?'Entrada de todos':'Saída de todos',valor:D[k],alvo:b,rapidos:rapidos(k),validar:v=>validaOrdem({ent:k==='ent'?'':D.ent,sai:k==='sai'?'':D.sai},k,v),ok:v=>{D[k]=v;render()}});return}
   if(a==='aplicar'){
     if(!D.ent&&!D.sai){toast('Informe a entrada ou a saída');return}
     const L=listaDia().filter(f=>f.ativo!==false),rs=[];
-    L.forEach(f=>{const p=Object.assign({id:dia+'|'+f.id,data:dia,func:f.id},ponto(dia,f.id)||{});delete p.del;if(p.sit)return;let m=false;
-      if(D.ent&&!p.ent){p.ent=D.ent;m=true}if(D.sai&&!p.sai){p.sai=D.sai;m=true}if(m)rs.push(p)});
-    if(!rs.length){toast('Todos já estão preenchidos');return}
+    let pulou=0;L.forEach(f=>{const p=Object.assign({id:dia+'|'+f.id,data:dia,func:f.id},ponto(dia,f.id)||{});delete p.del;if(p.sit)return;let m=false;
+      if(D.ent&&!p.ent){if(validaOrdem(p,'ent',D.ent))pulou++;else{p.ent=D.ent;m=true}}if(D.sai&&!p.sai){if(validaOrdem(p,'sai',D.sai))pulou++;else{p.sai=D.sai;m=true}}if(m)rs.push(p)});
+    if(!rs.length){toast(pulou?'Nenhum preenchido: os horários ficariam fora de ordem':'Todos já estão preenchidos');return}
     salvarVarios('pontos',rs);const u=ler('rp_ultPre',{}),d=dow(dia);u[d===6?'sab':d===0?'dom':'sem']={ent:D.ent,sai:D.sai};gravar('rp_ultPre',u);
-    render();toast(`${rs.length} funcionário(s) preenchido(s)`);return}
+    render();toast(`${rs.length} funcionário(s) preenchido(s)`+(pulou?` · ${pulou} horário(s) não lançado(s) por ficar fora de ordem`:''),pulou?4500:2600);return}
   if(a==='hora'){editarHora(b);return}
   if(a==='func'){editarFuncDia(b.dataset.f,dia);return}
 }
 const rapidos=k=>{const c=cfg();return k==='ent'?['05:00','06:00',c.ent,'08:00']:k==='almI'?['11:30','12:00','12:30',c.almI]:k==='almF'?['12:00','12:30','13:00',c.almF].filter((x,i,a)=>a.indexOf(x)===i).concat(['12:15']).slice(0,4):[c.saiSab,'16:00',c.sai,'18:00']};
 const COLK=['ent','almI','almF','sai'],COLN={ent:'Entrada',almI:'Almoço início',almF:'Almoço fim',sai:'Saída'};
+/* ordem dos horários: entrada < almoço início < almoço fim < saída (cada um depois dos anteriores e antes dos seguintes) */
+function validaOrdem(p,k,v){if(!v)return '';const i=COLK.indexOf(k),m=min(v);
+  for(let j=0;j<i;j++){const x=p[COLK[j]];if(x&&m<=min(x))return `${COLN[k]} (${v}) tem que ser depois de ${COLN[COLK[j]]} (${x})`}
+  for(let j=i+1;j<COLK.length;j++){const x=p[COLK[j]];if(x&&m>=min(x))return `${COLN[k]} (${v}) tem que ser antes de ${COLN[COLK[j]]} (${x})`}
+  return ''}
 function editarHora(b){
   const fid=b.dataset.f,k=b.dataset.k,dia=D.dia,f=db.funcs[fid];const p0=ponto(dia,fid)||{};
-  abrirTec({tipo:'hora',tit:`${f.nome.split(' ')[0]} · ${COLN[k]}`,valor:p0[k]||'',alvo:b,rapidos:rapidos(k),
+  abrirTec({tipo:'hora',tit:`${f.nome.split(' ')[0]} · ${COLN[k]}`,valor:p0[k]||'',alvo:b,rapidos:rapidos(k),validar:v=>validaOrdem(ponto(dia,fid)||{},k,v),
     ok:v=>{const p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
       if((p[k]||'')===v)return;p[k]=v;if(v&&p.sit&&p.sit!=='feriado')p.sit='';
       if(!p.ent&&!p.sai&&!p.almI&&!p.almF&&!p.sit&&!p.obs)p.del=true;
@@ -478,7 +484,7 @@ function editarFuncDia(fid,dia){
     const redes=()=>{const sc=j.scrollTop;j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar;j.scrollTop=sc};
     j.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('jFechar'))return;
       if(b.dataset.s!=null){p.sit=b.dataset.s;if(['falta','folga','atestado','ferias'].includes(p.sit)){delete p.ent;delete p.sai;delete p.almI;delete p.almF}redes();return}
-      if(b.dataset.jk){const k=b.dataset.jk;abrirTec({tipo:'hora',tit:COLN[k],valor:p[k]||'',alvo:b,rapidos:rapidos(k),ok:v=>{p[k]=v;if(v&&p.sit&&p.sit!=='feriado')p.sit='';redes()}});return}
+      if(b.dataset.jk){const k=b.dataset.jk;abrirTec({tipo:'hora',tit:COLN[k],valor:p[k]||'',alvo:b,rapidos:rapidos(k),validar:v=>validaOrdem(p,k,v),ok:v=>{p[k]=v;if(v&&p.sit&&p.sit!=='feriado')p.sit='';redes()}});return}
       if(b.id==='jObs'){abrirTec({tipo:'abc',tit:'Observação',valor:p.obs||'',alvo:b,ao:v=>{p.obs=v},ok:v=>{p.obs=v;redes()}});return}
       if(b.dataset.j==='c'){fechar();return}
       if(b.dataset.j==='s'){if(!p.ent&&!p.sai&&!p.sit&&!p.obs&&!p.almI&&!p.almF)p.del=true;salvarReg('pontos',p);fechar();render();return}
@@ -676,7 +682,7 @@ RENDER.gcfg=()=>{const c=cfg(),ap=vivos('aparelhos').sort((a,b)=>String(b.ultimo
     <div class="row"><button data-a="sinc">⟳ Sincronizar agora</button><button data-a="backup">💾 Backup manual</button></div></section>`;};
 async function acaoCfg(a,b){
   if(!await liberarEdicao())return;const c=cfg();
-  if(a==='cfgH'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:'Horário',valor:c[k],alvo:b,ok:v=>{if(!v)return;salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
+  if(a==='cfgH'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:'Horário',valor:c[k],alvo:b,validar:v=>k==='saiSab'?(min(v)<=min(c.ent)?'A saída do sábado tem que ser depois da entrada':''):validaOrdem({ent:c.ent,almI:c.almI,almF:c.almF,sai:c.sai,[k]:''},k,v),ok:v=>{if(!v)return;salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='cfgS'){const k=b.dataset.k;abrirTec({tipo:'num',tit:'Nova senha',valor:'',alvo:b,ok:v=>{if(!/^\d{4,8}$/.test(v)){toast('A senha deve ter de 4 a 8 números');return}salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='meuDisp')identificar(()=>render());
   if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual||todas);
