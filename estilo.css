@@ -331,3 +331,4 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .tagAc{display:inline-block;margin:2px;padding:3px 8px;border-radius:99px;font-size:.75rem;font-weight:800;background:#f1f3f5;color:#9aa4ab;white-space:nowrap}
 .tagAc.on{background:#e6f4e8;color:#2e7d32}
 .bdg{display:inline-block;background:#c62828;color:#fff;border-radius:99px;padding:0 8px;font-style:normal;font-size:.85rem;margin-left:4px}
+.tecRap .tecSemAlm{grid-column:1/-1;background:#fdeaea!important;color:#c62828!important;border-color:#f3b4b4!important;font-weight:800}

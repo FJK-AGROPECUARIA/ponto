@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='47';
+const VERSAO='48';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -137,7 +137,8 @@ function tipoDia(dia){const f=feriado(dia),d=dow(dia);
 function almPad(p){if(!p||!p.ent||!p.sai||p.sit||p.almI||p.almF)return false;const c=cfg(),e=min(p.ent);let s=min(p.sai);if(s<=e)s+=1440;return s>min(c.almI)&&e<min(c.almF)}
 /* grava um horário: limpar um campo apaga só ele; limpar o almoço (mesmo o automático) marca "sem almoço" */
 function poeHora(p,k,v){const alm=k==='almI'||k==='almF',o=k==='almI'?'almF':'almI';
-  if(alm&&!v){if(p[k]&&p[k]!=='-'&&p[o]&&p[o]!=='-'){p[k]=''}else{p.almI='-';p.almF='-'}return}
+  if(alm&&v==='-'){p.almI='-';p.almF='-';return}                 // botão "Sem almoço"
+  if(alm&&!v){p[k]='';if(p[o]==='-')p[o]='';return}               // Limpar: volta ao automático (almoço padrão)
   if(alm&&p[o]==='-')p[o]='';p[k]=v}
 /* resultado de um funcionário num dia */
 function calc(p,dia){
@@ -317,7 +318,7 @@ function desenhaTec(){
   const {el,op}=TEC;el.classList.remove('tecLet');const vz=!TEC.buf&&(op.tipo!=='hora'||TEC.limpo||!op.valor);
   if(!TOUCH){ // computador: digita no teclado do computador
     el.innerHTML=`<div class="tecTopo"><span>${esc(op.tit)}</span></div><div class="tecPc"><input type="text" id="tecPc" value="${esc(op.tipo==='hora'?(op.valor||''):TEC.buf)}" placeholder="${op.tipo==='hora'?'07:00':''}"><button class="verde" data-k="ok">OK</button><button data-k="can">Cancelar</button></div>
-      ${op.tipo==='hora'&&op.rapidos?`<div class="tecRap" style="margin-top:6px">${op.rapidos.map(r=>`<button data-k="r" data-v="${r}">${r}</button>`).join('')}</div>`:''}`;
+      ${op.tipo==='hora'&&op.rapidos?`<div class="tecRap" style="margin-top:6px">${op.rapidos.map(r=>`<button data-k="r" data-v="${r}">${r}</button>`).join('')}${op.semAlm?'<button data-k="semAlm" class="tecSemAlm">🚫 Sem almoço</button>':''}</div>`:''}`;
     const i=el.querySelector('#tecPc');if(op.tipo==='hora')TEC.buf=(op.valor||'').replace(/\D/g,'');setTimeout(()=>{i.focus();i.select()},30);
     i.oninput=()=>{TEC.buf=op.tipo==='hora'?i.value.replace(/\D/g,'').slice(0,4):i.value;if(op.ao)op.ao(TEC.buf)};
     i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tecOk()}if(e.key==='Escape')tecCancelar()};
@@ -326,7 +327,7 @@ function desenhaTec(){
   const topo=`<div class="tecTopo"><span>${esc(op.tit)}</span><b class="${vz?'vz':''}">${esc(mostra())}</b></div>`;
   const acoes=`<div class="tecAcoes"><button class="tecCan" data-k="can">✕ Cancelar</button><button class="tecVol" data-k="volta">↰ Voltar</button><button class="tecOk" data-k="ok">✓ OK</button></div>`;
   if(TEC.modo==='num'){
-    el.innerHTML=topo+(op.tipo==='hora'&&op.rapidos?`<div class="tecRap">${op.rapidos.map(r=>`<button data-k="r" data-v="${r}">${r}</button>`).join('')}</div>`:'')+
+    el.innerHTML=topo+(op.tipo==='hora'&&op.rapidos?`<div class="tecRap">${op.rapidos.map(r=>`<button data-k="r" data-v="${r}">${r}</button>`).join('')}${op.semAlm?'<button data-k="semAlm" class="tecSemAlm">🚫 Sem almoço</button>':''}</div>`:'')+
       `<div class="tecGrade">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="d" data-v="${n}">${n}</button>`).join('')}
       <button class="tecSec" data-k="limpar">Limpar</button><button data-k="d" data-v="0">0</button><button class="tecSec" data-k="del">⌫</button>
       ${op.tipo!=='hora'&&!op.moeda?`<button class="tecSec" data-k="abc" style="grid-column:1/-1">ABC · letras</button>`:''}</div>`+acoes;alturaTec();return;
@@ -351,6 +352,7 @@ function tecTecla(b){
   else if(k==='limpar'){TEC.buf='';TEC.limpo=true}
   else if(k==='abc'){if(TOUCH){const o=Object.assign({},op,{tipo:'abc',valor:TEC.buf});fecharTec();abrirTexto(o);return}TEC.modo='abc';TEC.pg='L'}else if(k==='num'){TEC.modo='num'}else if(k==='pgA'){TEC.pg=TEC.pg==='A'?'L':'A'}else if(k==='pgL'){TEC.pg='L'}else if(k==='n123'){if(op.tipo==='num')TEC.modo='num';else TEC.pg='S'}
   else if(k==='r'){TEC.buf=b.dataset.v.replace(':','');return tecOk()}
+  else if(k==='semAlm'){const f=op.ok;fecharTec();if(f)f('-');return}
   else if(k==='ok')return tecOk();else if(k==='can')return tecCancelar();
   else if(k==='volta'){const v=op.voltar;if(v){if(!tecOk(true))return;v()}else tecCancelar();return}
   if(op.ao)op.ao(TEC.buf);desenhaTec();
@@ -553,9 +555,9 @@ function validaOrdem(p,k,v){if(!v)return '';const i=COLK.indexOf(k),m=min(v);
   return ''}
 function editarHora(b){
   const fid=b.dataset.f,k=b.dataset.k,dia=D.dia,f=db.funcs[fid];const p0=ponto(dia,fid)||{};
-  abrirTec({tipo:'hora',tit:`${f.nome.split(' ')[0]} · ${COLN[k]}`,valor:p0[k]&&p0[k]!=='-'?p0[k]:'',alvo:b,rapidos:rapidos(k),validar:v=>validaOrdem(ponto(dia,fid)||{},k,v),
+  abrirTec({tipo:'hora',tit:`${f.nome.split(' ')[0]} · ${COLN[k]}`,valor:p0[k]&&p0[k]!=='-'?p0[k]:'',alvo:b,rapidos:rapidos(k),semAlm:k==='almI'||k==='almF',validar:v=>validaOrdem(ponto(dia,fid)||{},k,v),
     ok:v=>{const p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
-      if((p[k]||'')===v&&!(v===''&&almPad(p)&&(k==='almI'||k==='almF')))return;poeHora(p,k,v);if(v&&p.sit&&p.sit!=='feriado')p.sit='';
+      if((p[k]||'')===v&&!(v===''&&almPad(p)&&(k==='almI'||k==='almF')))return;poeHora(p,k,v);if(v&&v!=='-'&&p.sit&&p.sit!=='feriado')p.sit='';
       if(!p.ent&&!p.sai&&(!p.almI||p.almI==='-')&&(!p.almF||p.almF==='-')&&!p.sit&&!p.obs)p.del=true;
       salvarReg('pontos',p);render();},
     voltar:()=>{const ant=anteriorCampo(b);if(ant)ant.click()}});
@@ -583,7 +585,7 @@ function editarFuncDia(fid,dia){
     const redes=()=>{const sc=j.scrollTop;j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar;j.scrollTop=sc};
     j.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.classList.contains('jFechar'))return;
       if(b.dataset.s!=null){p.sit=b.dataset.s;if(['falta','folga','atestado','ferias'].includes(p.sit)){delete p.ent;delete p.sai;delete p.almI;delete p.almF}redes();return}
-      if(b.dataset.jk){const k=b.dataset.jk;abrirTec({tipo:'hora',tit:COLN[k],valor:p[k]||'',alvo:b,rapidos:rapidos(k),validar:v=>validaOrdem(p,k,v),ok:v=>{poeHora(p,k,v);if(v&&p.sit&&p.sit!=='feriado')p.sit='';redes()}});return}
+      if(b.dataset.jk){const k=b.dataset.jk;abrirTec({tipo:'hora',tit:COLN[k],valor:p[k]&&p[k]!=='-'?p[k]:'',alvo:b,rapidos:rapidos(k),semAlm:k==='almI'||k==='almF',validar:v=>validaOrdem(p,k,v),ok:v=>{poeHora(p,k,v);if(v&&v!=='-'&&p.sit&&p.sit!=='feriado')p.sit='';redes()}});return}
       if(b.id==='jObs'){abrirTec({tipo:'abc',tit:'Observação',valor:p.obs||'',alvo:b,ao:v=>{p.obs=v},ok:v=>{p.obs=v;redes()}});return}
       if(b.dataset.j==='c'){fechar();return}
       if(b.dataset.j==='s'){if(!p.ent&&!p.sai&&!p.sit&&!p.obs&&!p.almI&&!p.almF)p.del=true;salvarReg('pontos',p);fechar();render();return}
