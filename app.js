@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='26';
+const VERSAO='27';
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad'];
@@ -454,7 +454,7 @@ function telaDia(){
     ${dia<hoje()&&podeLiberar(dia)?(edit?`<button class="vermelho" data-a="edFim">🔒 Concluir edição</button>`:`<button class="primary" data-a="edDia">✏️ Editar este dia</button>`):''}
     ${!ativos().length?`<div class="vazioMsg">Nenhum funcionário cadastrado. Toque em ＋ Novo funcionário.</div>`:''}
     <div class="linNovo"><button class="verde" data-a="novoF">＋ Novo funcionário</button><div class="ordem"><span>Ordem</span><div><button class="${D.ord.k!=='setor'?'sel':''}" data-a="ordN">Nome</button><button class="${D.ord.k==='setor'?'sel':''}" data-a="ordS">Setor</button></div></div></div>
-    ${edit&&L.length?`<div class="quadro"><span class="rot">Preencher todos da lista (só os que estão em branco)</span>
+    ${edit&&L.length?`<div class="quadro"><span class="rot">Preencher os campos que estão em branco</span>
       <div class="preencher"><div><span class="rot">Entrada</span><button class="campo" data-tec="1" data-a="pre" data-k="ent" style="justify-content:center">${D.ent||'<span class="vazio">--:--</span>'}</button></div>
       <div><span class="rot">Saída</span><button class="campo" data-tec="1" data-a="pre" data-k="sai" style="justify-content:center">${D.sai||'<span class="vazio">--:--</span>'}</button></div>
       <div class="btsDia"><button class="verde" data-a="aplicar">✓ Aplicar em branco</button><button class="vermelho" data-a="limparTodos">🗑 Limpar o dia</button></div></div>

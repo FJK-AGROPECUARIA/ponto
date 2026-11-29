@@ -272,3 +272,8 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .tDia tr.lnOk td.nm,.tDia tr.lnPend td.nm{color:var(--fg)}
 .tDia tr.lnOk .hc,.tDia tr.lnPend .hc{background:#fff}
 .tDia tr.grp td{background:#eef1f3}
+
+/* quadro Preencher: campos e botões mais baixos */
+.preencher{gap:6px}
+.preencher .campo{min-height:38px!important;height:38px;padding:2px 10px!important}
+.btsDia button{min-height:38px!important;padding:5px 4px!important}
