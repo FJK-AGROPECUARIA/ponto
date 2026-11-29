@@ -205,8 +205,11 @@ button.xls{background:#1565c0;border-color:#1565c0;color:#fff;display:flex;align
 
 /* com o teclado aberto, a janela sobe e fica toda visível acima dele */
 /* celular/tablet: a janela fica sempre parada, no centro da área acima do teclado (abrindo ou fechando o teclado, ela não se mexe) */
-body.toque .fundo{align-items:center;padding:10px 0 calc(var(--resTec,360px) + 6px)}
-body.toque .janela{width:calc(100% - 16px);border-radius:18px;max-height:calc(100dvh - var(--resTec,360px) - 22px);padding-bottom:16px}
+body.toque .fundo{align-items:center;padding:max(10px,env(safe-area-inset-top,0px)) 0 calc(10px + env(safe-area-inset-bottom,0px))}
+body.toque .janela{width:calc(100% - 16px);border-radius:18px;max-height:calc(100dvh - 30px - env(safe-area-inset-bottom,0px));padding-bottom:16px}
+/* com teclado aberto, a janela fica acima da área do teclado */
+body.toque.comteclado .fundo,html.txOn body.toque .fundo{padding-bottom:calc(var(--resTec,360px) + 6px)}
+body.toque.comteclado .janela,html.txOn body.toque .janela{max-height:calc(100dvh - var(--resTec,360px) - 22px)}
 
 th{vertical-align:bottom}
 .tDia td.nm{font-size:.9rem}

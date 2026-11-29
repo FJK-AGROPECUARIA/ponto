@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='33';
+const VERSAO='35';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -251,7 +251,7 @@ function fecharTudo(){document.querySelectorAll('.fundo,.lista').forEach(x=>x.re
 
 /* ---------- teclado próprio (celular/tablet); no computador, teclado do computador ---------- */
 let TEC=null;
-function fecharTec(adiar){if(TEC){if(TEC.modo==='txt'){const i=TEC.el.querySelector('.txIn');TEC.el.remove();document.documentElement.classList.remove('txOn');if(TEC.alvo)TEC.alvo.classList.remove('ativo');TEC=null;if(i)i.blur();return}TEC.el.remove();if(TEC.alvo)TEC.alvo.classList.remove('ativo');TEC=null;
+function fecharTec(adiar){if(TEC){if(TEC.modo==='txt'){const i=TEC.el.querySelector('.txIn');TEC.el.remove();if(adiar)setTimeout(()=>{if(!TEC||TEC.modo!=='txt')document.documentElement.classList.remove('txOn')},450);else document.documentElement.classList.remove('txOn');if(TEC.alvo)TEC.alvo.classList.remove('ativo');TEC=null;if(i)i.blur();return}TEC.el.remove();if(TEC.alvo)TEC.alvo.classList.remove('ativo');TEC=null;
   // fechando por um toque fora: a tela só volta ao lugar depois do toque (senão o toque cai em outro lugar)
   if(adiar)setTimeout(()=>{if(!TEC)document.body.classList.remove('comteclado')},450);else document.body.classList.remove('comteclado')}}
 const fmtHora=b=>{if(!b)return '';if(b.length<=2)return b+':00';const h=b.slice(0,b.length-2),m=b.slice(-2);return h+':'+m};
@@ -490,7 +490,7 @@ RENDER.reg=telaDia;RENDER.gdia=telaDia;
 /* ações da tela do dia */
 async function acaoDia(a,b){
   const dia=D.dia;
-  if(a==='dPasso'){const n=somaDias(dia,Number(b.dataset.n));if(n>hoje())return;if(perfil==='reg'&&n<somaDias(hoje(),-DIAS_VER))return;D.dia=n;D.edit=null;preencherPadrao();render();return}
+  if(a==='dPasso'){const n=somaDias(dia,Number(b.dataset.n));if(n>hoje())return;if(perfil==='reg'&&n<somaDias(hoje(),-DIAS_VER)){toast(`No Registro dá para ver só os últimos ${DIAS_VER} dias. Datas anteriores: pela Gestão.`,4500);return}D.dia=n;D.edit=null;preencherPadrao();render();return}
   if(a==='fAbrir'||a==='fSeta'){const k=b.dataset.f==='fazenda'?'fazendas':b.dataset.f==='func'?'funcs':'setores',O=k==='funcs'?diaFOps():ops(k==='fazendas'?fazendas():setores());
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:D[k],multi:true,muda:s=>{D[k]=s;renderManter()}});else{setaMulti(D[k],O,Number(b.dataset.n));render()}return}
   if(a==='ord'){if(b.dataset.k==='nome'||b.dataset.k==='setor')ordenar(D.ord,b.dataset.k);render();return}
@@ -1025,7 +1025,7 @@ document.addEventListener('click',e=>{
   else if(tela==='gacerto')acaoAc(a,b);
   else if(tela==='gfaltas')acaoFa(a,b);
 });
-document.addEventListener('change',e=>{const i=e.target.closest('input[data-a=dEsc]');if(!i||!i.value)return;let v=i.value;if(v>hoje())v=hoje();if(perfil==='reg'&&v<somaDias(hoje(),-DIAS_VER))v=somaDias(hoje(),-DIAS_VER);D.dia=v;D.edit=null;preencherPadrao();render()});
+document.addEventListener('change',e=>{const i=e.target.closest('input[data-a=dEsc]');if(!i||!i.value)return;let v=i.value;if(v>hoje())v=hoje();if(perfil==='reg'&&v<somaDias(hoje(),-DIAS_VER)){v=somaDias(hoje(),-DIAS_VER);toast(`No Registro dá para ver só os últimos ${DIAS_VER} dias (até ${dB(v)}). Datas anteriores: pela Gestão.`,4500)}D.dia=v;D.edit=null;preencherPadrao();render()});
 
 /* =====================================================================
    EXPORTAR (PDF, Foto e Excel — mesmo padrão do Tratos)
