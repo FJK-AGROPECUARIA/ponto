@@ -99,15 +99,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
 th{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:800;padding:8px 4px;border-bottom:2px solid var(--line);text-align:left;white-space:nowrap;cursor:pointer;user-select:none}
 th.c,td.c{text-align:center}
-th .sa{opacity:.45;font-size:.8em;margin-left:2px}th.ord .sa{opacity:1;color:var(--fg)}
+th{position:relative;padding-top:20px!important}th .sa{position:absolute;top:5px;left:0;right:0;text-align:inherit;opacity:.45;font-size:.85em;line-height:1;font-family:Arial,sans-serif}th:not(.c) .sa{left:6px}th.ord .sa{opacity:1;color:var(--fg)}
 td{padding:6px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
 tr.grp td{background:#eef1f3;font-weight:800;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:#3b444b;padding:6px 8px}
 tr.tot td{background:#1f2a33;color:#fff;font-weight:800}
 .pos{color:var(--ok);font-weight:800}.neg{color:var(--bad);font-weight:800}
 /* tabela do dia */
 .tDia{table-layout:fixed;min-width:340px}
-.tDia col.cN{width:auto}.tDia col.cH{width:50px}.tDia col.cE{width:58px}
-.tDia th{white-space:normal;line-height:1.1;font-size:.6rem;padding:6px 1px;letter-spacing:0;text-align:center;vertical-align:bottom}.tDia th:first-child{text-align:left;padding-left:6px}.tDia td{padding:5px 2px}.tDia td.c{font-size:.84rem}
+.tDia col.cN{width:auto}.tDia col.cH{width:50px}.tDia col.cE{width:64px}
+.tDia th{white-space:normal;line-height:1.15;font-size:.62rem;padding:6px 1px;letter-spacing:0;text-align:center;vertical-align:bottom}.tDia th:first-child{text-align:left;padding-left:6px}.tDia td{padding:5px 2px}.tDia td.c{font-size:.84rem}
 @media (min-width:700px){.tDia col.cH{width:90px}.tDia col.cE{width:80px}}
 .tDia td.nm{white-space:normal;line-height:1.15;cursor:pointer;font-weight:700;font-size:.86rem;padding-left:6px}
 .tDia td.nm small{display:block;font-weight:500;color:var(--muted);font-size:.7rem}
@@ -204,5 +204,12 @@ button.xls{background:#1565c0;border-color:#1565c0;color:#fff;display:flex;align
 .tecAcoes .tecOk{background:#2e7d32!important;border-color:#2e7d32!important;color:#fff!important}
 
 /* com o teclado aberto, a janela sobe e fica toda visível acima dele */
-body.comteclado .fundo{align-items:flex-start}
-body.comteclado .janela{max-height:calc(100dvh - var(--tecH,330px) - 8px);border-radius:0 0 18px 18px}
+/* celular/tablet: a janela fica sempre parada, no centro da área acima do teclado (abrindo ou fechando o teclado, ela não se mexe) */
+body.toque .fundo{align-items:center;padding:10px 0 calc(var(--resTec,360px) + 6px)}
+body.toque .janela{width:calc(100% - 16px);border-radius:18px;max-height:calc(100dvh - var(--resTec,360px) - 22px);padding-bottom:16px}
+
+th{vertical-align:bottom}
+.tDia td.nm{font-size:.9rem}
+
+.conf{color:var(--warn);font-weight:800;font-size:.8rem;white-space:nowrap;cursor:pointer}
+.conf{font-size:.74rem}
