@@ -317,3 +317,5 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .jBtns button.primary{background:var(--verde);border-color:var(--verde);color:#fff}
 .jBtns button.btCancelar,.jBtns [data-j=c],.jBtns [data-p=c],.jBtns [data-x=c],.jBtns [data-j=n]{background:#fff!important;border-color:var(--line)!important;color:var(--fg)!important;order:0}
 .jBtns button.vermelho{order:-1}
+.btsFunc{display:flex;gap:8px}.btsFunc button{flex:0 0 auto;min-height:38px!important;padding:6px 16px!important;font-size:.9rem}
+.salEd{min-height:32px!important;height:32px;padding:2px 8px!important;justify-content:center;font-weight:700;width:100%}

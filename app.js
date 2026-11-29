@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='40';
+const VERSAO='42';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -95,7 +95,8 @@ function registrarEd(L,quando){L.forEach(e=>{const f=db.funcs[e.func]||{};
 function excluirReg(tab,id){const r=Object.assign({},db[tab][id]||{id},{del:true});salvarReg(tab,r)}
 
 /* feriados nacionais (e do Pará) já cadastrados; a Gestão pode alterar */
-function cadIniciais(){let m=false;[['faz-jk','Fazenda JK'],['faz-paraiso','Fazenda Paraíso'],['faz-jurema','Fazenda Jurema']].forEach(([id,n])=>{if(!db.cad[id]){db.cad[id]={id,tipo:'fazenda',nome:n,alt:'2000-01-01T00:00:00.000Z'};m=true}});if(m)gravar(K.db,db)}
+function cadIniciais(){let m=false;const jr=db.cad['faz-jurema'];if(jr&&jr.alt==='2000-01-01T00:00:00.000Z'){delete db.cad['faz-jurema'];m=true} // criada por engano na v39/v40 (a Jurema já existe cadastrada)
+  [['faz-jk','Fazenda JK'],['faz-paraiso','Fazenda Paraíso']].forEach(([id,n])=>{if(!db.cad[id]){db.cad[id]={id,tipo:'fazenda',nome:n,alt:'2000-01-01T00:00:00.000Z'};m=true}});if(m)gravar(K.db,db)}
 function feriadosIniciais(){
   const F={'2026-11-02':'Finados','2026-11-15':'Proclamação da República','2026-11-20':'Consciência Negra','2026-12-25':'Natal',
     '2027-01-01':'Confraternização Universal','2027-03-26':'Sexta-feira Santa','2027-04-21':'Tiradentes','2027-05-01':'Dia do Trabalho','2027-08-15':'Adesão do Pará',
@@ -205,8 +206,9 @@ const TELAS={
   gdia:{tit:'Pontos do dia',ic:'📅',pai:'gest'},
   gfolha:{tit:'Pontos do mês',ic:'🗓',pai:'gest'},
   grel:{tit:'Horas extras do mês',ic:'📈',pai:'gest'},
-  gfunc:{tit:'Funcionários',ic:'👥',pai:'gest'},
-  gfer:{tit:'Feriados',ic:'🎉',pai:'gest'},
+  gcad:{tit:'Cadastros',ic:'🗂',pai:'gest'},
+  gfunc:{tit:'Funcionários',ic:'👥',pai:'gcad'},
+  gfer:{tit:'Feriados',ic:'🎉',pai:'gcad'},
   gcfg:{tit:'Configurações',ic:'⚙️',pai:'gest'},
   gconf:{tit:'Conferência',ic:'🔎',pai:'gest'},
   gvales:{tit:'Vales',ic:'💵',pai:'gest'},
@@ -229,7 +231,7 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,nomeFz(f)]);
-function zerarFiltros(t){if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
+function zerarFiltros(t){if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.edSal=false;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 function render(){guardaOrdem();const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
@@ -576,10 +578,14 @@ RENDER.gest=()=>`<div class="gTiles">
   <button data-ir="grel" style="--c:#1f8f4e"><span class="gIc">📈</span><span>Horas extras do mês</span></button>
   <button data-ir="gacerto" style="--c:#2e7d32"><span class="gIc">🧾</span><span>Acerto mensal</span></button>
   <button data-ir="gvales" style="--c:#0e7c86"><span class="gIc">💵</span><span>Vales</span></button>
-  <button data-ir="gfunc" style="--c:#7b5e3b"><span class="gIc">👥</span><span>Funcionários</span></button>
-  <button data-ir="gfer" style="--c:#6a4fa3"><span class="gIc">🎉</span><span>Feriados</span></button>
+  <button data-ir="gcad" style="--c:#7b5e3b"><span class="gIc">🗂</span><span>Cadastros</span></button>
   <button data-ir="gconf" style="--c:#b3261e"><span class="gIc">🔎</span><span>Conferência</span></button>
   <button data-ir="gcfg" style="--c:#3b444b"><span class="gIc">⚙️</span><span>Configurações</span></button></div>`;
+RENDER.gcad=()=>`<div class="gTiles">
+  <button data-a="cadFS" data-t="fazenda" style="--c:#2e7d32"><span class="gIc">🏡</span><span>Fazendas</span></button>
+  <button data-a="cadFS" data-t="setor" style="--c:#c25e00"><span class="gIc">🏷</span><span>Setores</span></button>
+  <button data-ir="gfunc" style="--c:#7b5e3b"><span class="gIc">👥</span><span>Funcionários</span></button>
+  <button data-ir="gfer" style="--c:#6a4fa3"><span class="gIc">🎉</span><span>Feriados</span></button></div>`;
 RENDER.gconf=()=>`<div class="gTiles">
   <button data-ir="gedit" style="--c:#c25e00"><span class="gIc">✏️</span><span>Edições</span></button>
   <button data-ir="gfaltas" style="--c:#b3261e"><span class="gIc">🚫</span><span>Faltas e dias em branco</span></button></div>`;
@@ -775,7 +781,7 @@ RENDER.gvales=()=>{
 };
 function formVale(id){
   const u=ler('rp_ultVale',{}),v=Object.assign({id:uid(),data:u.data&&u.data<=hoje()?u.data:hoje(),func:'',valor:0,forma:u.forma||'pix',obs:''},id?db.vales[id]:{});
-  const ORDF=['Fazenda JK','Fazenda Paraíso','Fazenda Jurema'],FZS=fazendas().filter(n=>n!=='Sem fazenda').sort((x,y)=>((ORDF.indexOf(x)+1)||99)-((ORDF.indexOf(y)+1)||99)||ordPt(x,y));let faz=id&&db.funcs[v.func]?fz(db.funcs[v.func]):(FZS.includes(u.faz)?u.faz:(FZS.length===1?FZS[0]:''));
+  const ORDF=['JK','PARAISO','JUREMA'],kF=n=>(ORDF.indexOf(fzC({fazenda:n}).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''))+1)||99,FZS=fazendas().filter(n=>n!=='Sem fazenda').sort((x,y)=>kF(x)-kF(y)||ordPt(x,y));let faz=id&&db.funcs[v.func]?fz(db.funcs[v.func]):(FZS.includes(u.faz)?u.faz:(FZS.length===1?FZS[0]:''));
   const html=()=>{const f=db.funcs[v.func];return `<h3>${id?'Editar vale':'Novo vale'}</h3><div class="jCompacta">
     <div class="g2"><div><span class="rot">Data</span><label class="campo dataBox" style="justify-content:center"><span>${SEM[dow(v.data)]} ${dB(v.data)}</span><input type="date" data-j="data" value="${v.data}" max="${hoje()}"></label></div>
     <div><span class="rot">Valor</span><button class="campo" data-tec="1" data-j="valor" style="justify-content:center">${v.valor?`<b>${rs(v.valor)}</b>`:'<span class="vazio">R$ 0,00</span>'}</button></div></div>
@@ -879,9 +885,10 @@ RENDER.gfunc=()=>{
   const L=funcs().filter(f=>FZ.has(fz(f))&&SE.has(st(f))&&FU.status.has(f.ativo===false?'inativo':'ativo'));
   const o=FU.ord,v=f=>o.k==='setor'?st(f)+f.nome:o.k==='fazenda'?fz(f)+st(f)+f.nome:f.nome;L.sort((a,b)=>(o.k==='sal'?(a.sal||0)-(b.sal||0)||ordPt(a.nome,b.nome):ordPt(v(a),v(b)))*o.d);const vFz=fazendas().length>1;
   return `<section class="panel"><div class="filtros">${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FZ,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(SE,ops(setores()),'Setor'))}${filtroHtml('status','Situação',txtMulti(FU.status,stOps,'Situação'))}</div>
-    <div class="btsCad"><button class="verde" data-a="novoF">＋ Novo funcionário</button><button data-a="cadFS" data-t="fazenda">🏡 Fazendas</button><button data-a="cadFS" data-t="setor">🏷 Setores</button></div>
+    <div class="btsFunc"><button class="verde" data-a="novoF">＋ Novo</button>${FU.edSal?`<button class="vermelho" data-a="salFim">🔒 Concluir salários</button>`:`<button data-a="salEd">✏️ Editar salários</button>`}</div>
+    ${FU.edSal?`<p class="note" style="color:var(--warn);font-weight:700">Edição de salários liberada: toque no salário de cada funcionário; ao confirmar, já abre o próximo.</p>`:''}
     ${L.length?`<div class="tablebox"><table class="tFa"><thead><tr>${th('Nome','nome',FU.ord)}${th('Setor','setor',FU.ord)}${th('Salário líq. (R$)','sal',FU.ord,'c')}<th class="c">Situação</th></tr></thead><tbody>
-    ${L.map(f=>`<tr data-a="edF" data-f="${f.id}" style="cursor:pointer"><td><b>${esc(f.nome)}</b>${vFz?`<small>${esc(fzC(f))}</small>`:''}</td><td>${esc(st(f))}</td><td class="c">${f.sal?brl(f.sal):'<span style="color:#9aa4ab">—</span>'}</td><td class="c">${f.ativo===false?'<span class="neg">Inativo</span>':'Ativo'}</td></tr>`).join('')}</tbody></table></div>
+    ${L.map(f=>`<tr data-a="edF" data-f="${f.id}" style="cursor:pointer"><td><b>${esc(f.nome)}</b>${vFz?`<small>${esc(fzC(f))}</small>`:''}</td><td>${esc(st(f))}</td><td class="c">${FU.edSal?`<button class="campo salEd" data-tec="1" data-a="salF" data-f="${f.id}">${f.sal?brl(f.sal):'<span class="vazio">0,00</span>'}</button>`:f.sal?brl(f.sal):'<span style="color:#9aa4ab">—</span>'}</td><td class="c">${f.ativo===false?'<span class="neg">Inativo</span>':'Ativo'}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">${L.length} funcionário(s) · salários líquidos: <b>${rs(L.filter(f=>f.ativo!==false).reduce((s,f)=>s+(f.sal||0),0))}</b>. Toque para editar.</p>`:'<div class="vazioMsg">Nenhum funcionário neste filtro.</div>'}</section>`;
 };
 async function acaoFunc(a,b){
@@ -889,8 +896,10 @@ async function acaoFunc(a,b){
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:FU[k],multi:true,muda:s=>{FU[k]=s;renderManter()}});else{setaMulti(FU[k],O,Number(b.dataset.n));render()}return}
   if(a==='ord'){ordenar(FU.ord,b.dataset.k);render();return}
   if(a==='novoF'){formFunc(null);return}
-  if(a==='cadFS'){telaCad(b.dataset.t);return}
-  if(a==='edF'){if(!await liberarEdicao())return;formFunc(b.dataset.f)}
+  if(a==='salEd'){if(!await liberarEdicao())return;FU.edSal=true;render();return}
+  if(a==='salFim'){FU.edSal=false;render();return}
+  if(a==='salF'){const fid=b.dataset.f,f=db.funcs[fid];abrirTec({tipo:'num',moeda:true,tit:`${f.nome.split(' ')[0]} · Salário líquido (R$)`,valor:f.sal||0,alvo:b,ok:v=>{if(v!==(f.sal||0))salvarReg('funcs',Object.assign({},f,{sal:v}));const ids=[...document.querySelectorAll('[data-a=salF]')].map(x=>x.dataset.f),i=ids.indexOf(fid);const y=window.scrollY;render();window.scrollTo(0,y);const nx=ids[i+1]&&document.querySelector(`[data-a=salF][data-f="${ids[i+1]}"]`);if(nx)nx.click()}});return}
+  if(a==='edF'){if(FU.edSal)return;if(!await liberarEdicao())return;formFunc(b.dataset.f)}
 }
 /* ---------- cadastro de fazendas e setores ---------- */
 function novoCad(tipo,depois){abrirTec({tipo:'abc',tit:tipo==='fazenda'?'Nome da nova fazenda':'Nome do novo setor',valor:'',ok:n=>{n=(n||'').trim();if(!n)return;
@@ -1025,6 +1034,7 @@ document.addEventListener('click',e=>{
   else if(tela==='gfolha')acaoFolha(a,b);
   else if(tela==='grel')acaoRel(a,b);
   else if(tela==='gfunc')acaoFunc(a,b);
+  else if(tela==='gcad'){if(a==='cadFS')telaCad(b.dataset.t)}
   else if(tela==='gfer')acaoFer(a,b);
   else if(tela==='gcfg')acaoCfg(a,b);
   else if(tela==='gedit')acaoEd(a,b);
