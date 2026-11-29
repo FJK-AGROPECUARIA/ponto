@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='37';
+const VERSAO='38';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -67,7 +67,8 @@ const liberada=nome=>{const p=permitidas();return !p||p.includes(nome)};
 const funcs=()=>vivos('funcs').filter(f=>liberada(f.fazenda||'Sem fazenda')).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
 const ativos=()=>funcs().filter(f=>f.ativo!==false);
 const fz=f=>f.fazenda||'Sem fazenda',st=f=>f.setor||'Sem setor';
-const fzC=f=>fz(f).replace(/^Fazenda\s+/i,''); // nome curto (Paraíso) nas tabelas: a coluna já diz Fazenda
+const fzC=f=>fz(f).replace(/^Fazenda\s+/i,'');
+const nomeFz=f=>f.nome+(f.fazenda?' - '+fzC(f).toUpperCase():''); // listas de funcionários: CÉLIO - PARAÍSO // nome curto (Paraíso) nas tabelas: a coluna já diz Fazenda
 const cadNomes=t=>vivos('cad').filter(c=>c.tipo===t).map(c=>c.nome);
 const todasFazendas=()=>[...new Set(cadNomes('fazenda').concat(vivos('funcs').map(fz)))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 const ordPt=(a,b)=>a.localeCompare(b,'pt-BR');
@@ -227,7 +228,7 @@ function voltar(){if(tela==='inicio')return;ir(TELAS[tela].pai)}
 $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
-const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,f.nome]);
+const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,nomeFz(f)]);
 function zerarFiltros(t){if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 function render(){guardaOrdem();const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
@@ -589,7 +590,7 @@ function nomesCurtos(L){const r={},p=f=>f.nome.trim().split(/\s+/);const c={};L.
 /* ---------- Folha do mês (um funcionário) ---------- */
 const FO={mes:mesDe(hoje()),fid:null};
 ENTRAR.gfolha=()=>{const a=ativos();if(!FO.fid||!db.funcs[FO.fid])FO.fid=a[0]?a[0].id:(funcs()[0]||{}).id||null};
-function opsFuncs(){filtroSet(FO,'fazendas',fazendas());filtroSet(FO,'setores',setores());return funcs().filter(f=>FO.fazendas.has(fz(f))&&FO.setores.has(st(f))).map(f=>[f.id,f.nome+(f.ativo===false?' (inativo)':'')])}
+function opsFuncs(){filtroSet(FO,'fazendas',fazendas());filtroSet(FO,'setores',setores());return funcs().filter(f=>FO.fazendas.has(fz(f))&&FO.setores.has(st(f))).map(f=>[f.id,nomeFz(f)+(f.ativo===false?' (inativo)':'')])}
 RENDER.gfolha=()=>{
   const fo=opsFuncs();if(fo.length&&!fo.some(x=>x[0]===FO.fid))FO.fid=fo[0][0];const f=fo.length?db.funcs[FO.fid]:null;const filtF=`${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FO.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(FO.setores,ops(setores()),'Setor'))}`;
   if(!f)return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}</div><div class="vazioMsg">Nenhum funcionário neste filtro.</div></section>`;
@@ -621,7 +622,7 @@ async function acaoFolha(a,b){
 const RE={mes:mesDe(hoje()),setores:null,funcs:null,ord:{k:'nome',d:1}};
 ENTRAR.grel=()=>{filtroSet(RE,'fazendas',fazendas());filtroSet(RE,'setores',setores());filtroSet(RE,'funcs',funcs().map(f=>f.id))};
 const relFiltro=f=>RE.fazendas.has(fz(f))&&RE.setores.has(st(f));
-const relFOps=()=>funcs().filter(relFiltro).map(f=>[f.id,f.nome]);
+const relFOps=()=>funcs().filter(relFiltro).map(f=>[f.id,nomeFz(f)]);
 function linhasRel(){
   ENTRAR.grel();const L=funcs().filter(f=>relFiltro(f)&&RE.funcs.has(f.id)).map(f=>({f,t:resumoMes(f.id,RE.mes)}))
     .filter(x=>x.f.ativo!==false||x.t.dias||x.t.faltas);
@@ -659,7 +660,7 @@ const prazoK=e=>String(Math.min(2,prazoEd(e)));
 const ED={mes:mesDe(hoje()),ord:{k:'quando',d:-1}};
 const edMes=()=>vivos('edicoes').filter(e=>mesDe(chave(new Date(e.quando)))===ED.mes&&db.funcs[e.func]&&liberada(fz(db.funcs[e.func])));
 const edAps=()=>[...new Set(edMes().map(e=>e.disp||'(sem nome)'))].sort(ordPt);
-const edFOps=()=>funcs().filter(f=>ED.fazendas.has(fz(f))&&ED.setores.has(st(f))).map(f=>[f.id,f.nome]);
+const edFOps=()=>funcs().filter(f=>ED.fazendas.has(fz(f))&&ED.setores.has(st(f))).map(f=>[f.id,nomeFz(f)]);
 ENTRAR.gedit=()=>{filtroSet(ED,'fazendas',fazendas());filtroSet(ED,'setores',setores());filtroSet(ED,'funcs',funcs().map(f=>f.id));filtroSet(ED,'aps',edAps());filtroSet(ED,'tipos',TIPOED.map(x=>x[0]));filtroSet(ED,'prazos',PRAZOS.map(x=>x[0]))};
 function linhasEd(){ENTRAR.gedit();
   const L=edMes().filter(e=>{const f=db.funcs[e.func];return ED.fazendas.has(fz(f))&&ED.setores.has(st(f))&&ED.funcs.has(f.id)&&ED.aps.has(e.disp||'(sem nome)')&&ED.tipos.has(e.tipo)&&ED.prazos.has(prazoK(e))});
@@ -698,7 +699,7 @@ const CONFS=[['pend','Pendentes'],['ok','Conferidos']];
 const confDia=(dia,fid)=>{const c=db.cad['conf-'+dia+'|'+fid];return c&&!c.del?c:null};
 const confTxt=c=>{const d=new Date(c.alt);return `${c.por||''} · ${pad(d.getDate())}/${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const faDiaOps=()=>[['','Mês todo'],...diasDoMes(FA.mes).filter(d=>d<hoje()).map(d=>[d,`${SEM[dow(d)]} ${d.slice(8)}/${d.slice(5,7)}`])];
-const faFOps=()=>funcs().filter(f=>FA.fazendas.has(fz(f))&&FA.setores.has(st(f))).map(f=>[f.id,f.nome]);
+const faFOps=()=>funcs().filter(f=>FA.fazendas.has(fz(f))&&FA.setores.has(st(f))).map(f=>[f.id,nomeFz(f)]);
 ENTRAR.gfaltas=()=>{filtroSet(FA,'fazendas',fazendas());filtroSet(FA,'setores',setores());filtroSet(FA,'funcs',funcs().map(f=>f.id));filtroSet(FA,'sits',SITF.map(x=>x[0]));filtroSet(FA,'confs',CONFS.map(x=>x[0]))};
 /* em branco = dia útil (segunda a sábado, fora domingo e feriado), já passado, sem situação e sem entrada ou sem saída; almoço não conta */
 function linhasFa(){ENTRAR.gfaltas();const hj=hoje(),R=[];
@@ -755,7 +756,7 @@ function exportarFa(tipo){const R=linhasFa(),S=resumoFa(R);if(!R.length){toast('
    ===================================================================== */
 const FORMAS=[['pix','Pix'],['dinheiro','Dinheiro']],FORMAN=Object.fromEntries(FORMAS);
 const VA={mes:mesDe(hoje()),ord:{k:'data',d:-1}};
-const vaFOps=()=>funcs().filter(f=>VA.fazendas.has(fz(f))&&VA.setores.has(st(f))).map(f=>[f.id,f.nome]);
+const vaFOps=()=>funcs().filter(f=>VA.fazendas.has(fz(f))&&VA.setores.has(st(f))).map(f=>[f.id,nomeFz(f)]);
 ENTRAR.gvales=()=>{filtroSet(VA,'fazendas',fazendas());filtroSet(VA,'setores',setores());filtroSet(VA,'funcs',funcs().map(f=>f.id));filtroSet(VA,'formas',FORMAS.map(x=>x[0]))};
 const valesDe=(fid,mes)=>vivos('vales').filter(v=>v.func===fid&&mesDe(v.data)===mes);
 function linhasVa(){ENTRAR.gvales();
@@ -786,7 +787,7 @@ function formVale(id){
     j.addEventListener('change',e=>{const i=e.target.closest('[data-j=data]');if(i&&i.value){v.data=i.value>hoje()?hoje():i.value;redes()}});
     j.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(!b||e.target.closest('.lista'))return;const k=b.dataset.j;
       if(k==='valor'){abrirTec({tipo:'num',moeda:true,tit:'Valor do vale (R$)',valor:v.valor||0,alvo:b,ok:x=>{v.valor=x;redes()}});return}
-      if(k==='func'){abrirLista({alvo:b.closest('.fCaixa'),ops:ativos().map(f=>[f.id,f.nome]),sel:v.func,muda:x=>{v.func=x;redes()}});return}
+      if(k==='func'){abrirLista({alvo:b.closest('.fCaixa'),ops:ativos().map(f=>[f.id,nomeFz(f)]),sel:v.func,muda:x=>{v.func=x;redes()}});return}
       if(k==='forma'){v.forma=b.dataset.v;redes();return}
       if(k==='obs'){abrirTec({tipo:'abc',tit:'Observação',valor:v.obs||'',alvo:b,ao:x=>{v.obs=x},ok:x=>{v.obs=x;redes()}});return}
       if(k==='c'){fechar();return}
@@ -816,7 +817,7 @@ function exportarVa(tipo){const L=linhasVa();if(!L.length){toast('Nada neste fil
    horas extras pagas sem acréscimo (valor da hora × horas) · menos os vales do mês */
 const HORAS_MES=220;
 const AC={mes:mesDe(hoje()),ord:{k:'nome',d:1}};
-const acFOps=()=>funcs().filter(f=>AC.fazendas.has(fz(f))&&AC.setores.has(st(f))).map(f=>[f.id,f.nome]);
+const acFOps=()=>funcs().filter(f=>AC.fazendas.has(fz(f))&&AC.setores.has(st(f))).map(f=>[f.id,nomeFz(f)]);
 ENTRAR.gacerto=()=>{filtroSet(AC,'fazendas',fazendas());filtroSet(AC,'setores',setores());filtroSet(AC,'funcs',funcs().map(f=>f.id))};
 function acertoDe(f,mes){const t=resumoMes(f.id,mes),sal=f.sal||0,vh=sal/HORAS_MES,ini=t.ini,d1=mes+'-01',ult=diasDoMes(mes).slice(-1)[0];
   if(ini>ult)return null;
