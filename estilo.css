@@ -232,3 +232,12 @@ th{vertical-align:bottom}
 .tecTexto .tecAcoes{max-width:520px;margin:0 auto}
 html.txOn,html.txOn body{overscroll-behavior:none}
 html{-webkit-tap-highlight-color:transparent}
+
+.btsDia{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btsDia button{font-size:.84rem;padding:8px 4px;white-space:normal;line-height:1.15;min-height:46px}
+.linNovo{display:flex;gap:8px;align-items:stretch}
+.linNovo>button{flex:1;min-width:0;white-space:normal;line-height:1.15;font-size:.86rem;padding:6px 4px}
+.linNovo .ordem{flex:none;display:flex;flex-direction:column;align-items:stretch;gap:2px;border:2px solid var(--line);border-radius:10px;padding:3px 6px;background:#fff}
+.linNovo .ordem span{font-size:.58rem;text-align:center;text-transform:uppercase;letter-spacing:.04em}
+.linNovo .ordem button{padding:7px 8px;font-size:.82rem}
+.linNovo .ordem>div{display:flex;gap:4px}
