@@ -338,3 +338,4 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .sit-folgab{background:#ede7f6;color:#4527a0}
 .chHoras{margin:8px 0 4px}
 .chHoras button{flex:1 1 45%}
+.chH3{display:flex;gap:6px;margin:8px 0 4px}.chH3 button{flex:1 1 0;padding:8px 4px;font-size:.85rem}
