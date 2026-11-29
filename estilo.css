@@ -213,3 +213,22 @@ th{vertical-align:bottom}
 
 .conf{color:var(--warn);font-weight:800;font-size:.8rem;white-space:nowrap;cursor:pointer}
 .conf{font-size:.74rem}
+
+/* ---- teclado numérico e senha no mesmo formato do Tratos ---- */
+.teclado:not(.tecLet):not(.tecTexto){max-width:none;width:auto;left:50%;right:auto;transform:translateX(-50%);padding:6px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+.teclado:not(.tecLet):not(.tecTexto) .tecTopo{width:276px;max-width:100%;margin:0 auto;padding:0 2px 4px}
+.teclado:not(.tecLet):not(.tecTexto) .tecGrade{grid-template-columns:repeat(3,88px);justify-content:center;gap:6px}
+.teclado:not(.tecLet):not(.tecTexto) .tecGrade button{height:60px;min-height:60px;padding:0;font-size:26px}
+.teclado:not(.tecLet):not(.tecTexto) .tecGrade button.tecSec{font-size:1rem}
+.teclado:not(.tecLet):not(.tecTexto) .tecRap,.teclado:not(.tecLet):not(.tecTexto) .tecAcoes,.teclado .tecAcoes1{width:276px;max-width:100%;margin-left:auto;margin-right:auto}
+.tecAcoes1{margin-top:6px;display:grid}
+.tecAcoes1 button.tecOk{background:#1f8f4e;border-color:#1f8f4e;color:#fff;font-size:1.25rem;font-weight:800;min-height:52px}
+.senhaFundo{position:fixed;inset:0;z-index:54;background:rgba(17,37,61,.6)}
+.tecSenha{z-index:56}
+.tecSenha .tecTopo b{letter-spacing:.25em;font-size:1.5rem}
+/* ---- campo de letras com o teclado do aparelho ---- */
+.teclado.tecTexto{top:var(--vvt,0px);bottom:auto;left:0;right:0;transform:none;max-width:none;width:auto;border-radius:0 0 16px 16px;border-top:0;border-bottom:3px solid var(--lima);padding:10px 12px;z-index:57;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.tecTexto .txIn{width:100%;font:inherit;font-size:18px;font-weight:600;border:2px solid var(--accent);border-radius:10px;padding:10px 12px;min-height:48px;background:#fff;margin:4px 0 8px}
+.tecTexto .tecAcoes{max-width:520px;margin:0 auto}
+html.txOn,html.txOn body{overscroll-behavior:none}
+html{-webkit-tap-highlight-color:transparent}
