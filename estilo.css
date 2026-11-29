@@ -185,3 +185,24 @@ button.xls{background:#1565c0;border-color:#1565c0;color:#fff;display:flex;align
 .fCaixa>.campo{font-size:.95rem}
 .tFolha{font-size:.82rem}.tFolha th{white-space:normal;line-height:1.1;vertical-align:bottom;padding:6px 3px}.tFolha td{padding:5px 3px}
 .tFolha td.obs{white-space:normal;font-size:.76rem;min-width:130px;line-height:1.2}
+
+/* teclado de letras: igual ao sistema Gestão Geral (padrão iPhone) */
+.teclado.tecLet{background:#d1d4da;border-top-color:#d1d4da;padding-left:3px;padding-right:3px;max-width:560px}
+.tnL{padding:2px 0 4px}
+.tnL .kr{display:flex;gap:6px;margin:0 0 11px}
+.tnL .kr.r2{padding:0 calc((100% - 54px) / 20)}
+.teclado .tnL button{flex:1 1 0;min-width:0;height:44px;min-height:44px;padding:0;border:0;border-radius:6px;background:#fff;box-shadow:0 1px 0 #898a8d;font-size:24px;font-weight:400;color:#000}
+.teclado .tnL button.kc{background:#abb0ba;font-size:17px}.teclado .tnL button.kc.on{background:#fff}
+.teclado .tnL button.kw{flex:1.45 1 0}.teclado .tnL button.kx{flex:2.6 1 0}.teclado .tnL button.ksp{flex:5.6 1 0;font-size:16px}
+.teclado .tnL .r3s button:not(.kw){flex:1.5 1 0}
+.teclado .tnL button:active{background:#abb0ba}
+.tecLet .tecTopo{margin:0 8px}
+.tecAcoes{grid-template-columns:repeat(3,1fr)!important}
+.tecAcoes button{font-size:15px!important;font-weight:800!important;height:48px;white-space:nowrap;padding:0 4px}
+.tecAcoes .tecCan{background:#c62828!important;border-color:#c62828!important;color:#fff!important}
+.tecAcoes .tecVol{background:#eceff1;color:#455a64}
+.tecAcoes .tecOk{background:#2e7d32!important;border-color:#2e7d32!important;color:#fff!important}
+
+/* com o teclado aberto, a janela sobe e fica toda visível acima dele */
+body.comteclado .fundo{align-items:flex-start}
+body.comteclado .janela{max-height:calc(100dvh - var(--tecH,330px) - 8px);border-radius:0 0 18px 18px}
