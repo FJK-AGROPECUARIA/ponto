@@ -22,7 +22,7 @@
 const PASTA = 'FJK - REGISTRO DE PONTO';
 const SITE = 'https://fjk-agropecuaria.github.io/ponto/';
 const ARQS_CODIGO = ['index.html', 'app.js', 'estilo.css', 'sw.js', 'manifest.json', 'versao.json'];
-const ABAS = { funcs: 'Funcionários', pontos: 'Pontos', feriados: 'Feriados', aparelhos: 'Aparelhos', cfg: 'Configurações', cad: 'Fazendas e setores', edicoes: 'Edições' };
+const ABAS = { funcs: 'Funcionários', pontos: 'Pontos', feriados: 'Feriados', aparelhos: 'Aparelhos', cfg: 'Configurações', cad: 'Fazendas e setores', edicoes: 'Edições', vales: 'Vales' };
 const SITN = { '': '', falta: 'Falta', folga: 'Folga', atestado: 'Atestado', ferias: 'Férias', feriado: 'Feriado' };
 
 const CAMPN = { ent: 'Entrada', almI: 'Almoço início', almF: 'Almoço fim', sai: 'Saída', sit: 'Situação', obs: 'Observação' };
@@ -31,13 +31,14 @@ function vEd(k, v) { return !v ? '' : v === '-' ? 'sem almoço' : k === 'sit' ? 
 function br(k) { if (!k) return ''; const p = String(k).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : k; }
 /* colunas legíveis de cada aba (o registro completo fica na coluna "json") */
 const COLS = {
-  funcs: [['Nome', 'nome'], ['Fazenda', 'fazenda'], ['Setor', 'setor'], ['Situação', r => r.ativo === false ? 'Inativo' : 'Ativo']],
+  funcs: [['Nome', 'nome'], ['Fazenda', 'fazenda'], ['Setor', 'setor'], ['Situação', r => r.ativo === false ? 'Inativo' : 'Ativo'], ['Salário líquido', r => r.sal || '']],
   pontos: [['Data', r => br(r.data)], ['Funcionário', r => r._nome || r.func], ['Entrada', 'ent'], ['Almoço início', 'almI'], ['Almoço fim', 'almF'], ['Saída', 'sai'], ['Situação', r => SITN[r.sit || ''] || ''], ['Obs', 'obs'], ['Lançado por', 'por']],
   feriados: [['Data', r => br(r.data)], ['Feriado', 'nome']],
   aparelhos: [['Responsável', 'nome'], ['Tipo', 'tipo'], ['Primeiro acesso', r => br(r.primeiro)], ['Último acesso', r => br(r.ultimo)]],
   cad: [['Tipo', r => r.tipo === 'fazenda' ? 'Fazenda' : r.tipo === 'setor' ? 'Setor' : r.tipo === 'conf' ? 'Dia em branco conferido' : 'Acesso do aparelho'], ['Nome', r => r.tipo === 'conf' ? br(r.data) + ' · ' + (r._nome || r.func) + ' · por ' + (r.por || '') : (r.nome || '')], ['Fazendas liberadas', r => r.tipo === 'perm' ? (r.fazendas ? r.fazendas.join(', ') : 'todas') : '']],
   edicoes: [['Editado em', r => r.quando ? Utilities.formatDate(new Date(r.quando), 'America/Belem', 'dd/MM/yyyy HH:mm') : ''], ['Aparelho', 'disp'], ['Tipo do aparelho', 'dtipo'], ['Perfil', 'perfil'], ['Funcionário', 'nome'], ['Dia', r => br(r.data)],
     ['Campo', r => CAMPN[r.campo] || r.campo], ['Tipo', r => TIPN[r.tipo] || r.tipo], ['Antes', r => vEd(r.campo, r.antes)], ['Depois', r => vEd(r.campo, r.depois)]],
+  vales: [['Data', r => br(r.data)], ['Funcionário', r => r._nome || r.func], ['Valor', r => r.valor || 0], ['Pagamento', r => r.forma === 'dinheiro' ? 'Dinheiro' : 'Pix'], ['Observação', 'obs'], ['Lançado por', 'por']],
   cfg: [['Entrada', 'ent'], ['Almoço início', 'almI'], ['Almoço fim', 'almF'], ['Saída', 'sai'], ['Saída sábado', 'saiSab']]
 };
 function saida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -71,6 +72,8 @@ function aba(ss, tab) {
     const padrao = ss.getSheetByName('Página1') || ss.getSheetByName('Sheet1');
     if (padrao && ss.getSheets().length > 1) ss.deleteSheet(padrao);
   }
+  const cab = ['id', 'alterado', 'recebido', 'json'].concat(COLS[tab].map(c => c[0]));
+  if (sh.getLastColumn() < cab.length) sh.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight('bold').setBackground('#4b555d').setFontColor('#ffffff').setHorizontalAlignment('center');
   return sh;
 }
 function linhaDe(tab, r, rec) {
@@ -124,10 +127,10 @@ function doPost(e) {
     let nomes = null;
     Object.keys(porTab).forEach(t => {
       const sh = aba(ss, t), idx = indice(sh), novas = [];
-      if (t === 'pontos' && !nomes) { nomes = {}; const sf = ss.getSheetByName(ABAS.funcs); if (sf && sf.getLastRow() > 1) sf.getRange(2, 4, sf.getLastRow() - 1, 1).getValues().forEach(l => { try { const f = JSON.parse(l[0]); nomes[f.id] = f.nome; } catch (x) { } }); porTab.funcs && porTab.funcs.forEach(f => nomes[f.id] = f.nome); }
+      if ((t === 'pontos' || t === 'vales') && !nomes) { nomes = {}; const sf = ss.getSheetByName(ABAS.funcs); if (sf && sf.getLastRow() > 1) sf.getRange(2, 4, sf.getLastRow() - 1, 1).getValues().forEach(l => { try { const f = JSON.parse(l[0]); nomes[f.id] = f.nome; } catch (x) { } }); porTab.funcs && porTab.funcs.forEach(f => nomes[f.id] = f.nome); }
       porTab[t].forEach(r => {
         if (!r || !r.id) return;
-        if (t === 'pontos') r._nome = nomes[r.func] || '';
+        if (t === 'pontos' || t === 'vales') r._nome = nomes[r.func] || '';
         const a = idx[r.id];
         if (a && String(r.alt || '') < a.alt) return; // já existe uma alteração mais nova
         const v = linhaDe(t, r, rec);

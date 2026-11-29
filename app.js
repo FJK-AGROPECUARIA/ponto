@@ -10,11 +10,11 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='32';
+const VERSAO='33';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
-const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad','edicoes'];
+const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad','edicoes','vales'];
 const SEM=['dom','seg','ter','qua','qui','sex','sáb'];
 const SEMX=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -34,6 +34,8 @@ let toastT;function toast(t,ms){const el=$('toast');el.textContent=t;el.hidden=f
 
 /* ---------- datas e horas ---------- */
 const pad=n=>String(n).padStart(2,'0');
+const brl=n=>(Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const rs=n=>'R$ '+brl(n);
 const chave=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const hoje=()=>chave(new Date());
 const dt=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
@@ -205,6 +207,8 @@ const TELAS={
   gfer:{tit:'Feriados',ic:'🎉',pai:'gest'},
   gcfg:{tit:'Configurações',ic:'⚙️',pai:'gest'},
   gconf:{tit:'Conferência',ic:'🔎',pai:'gest'},
+  gvales:{tit:'Vales',ic:'💵',pai:'gest'},
+  gacerto:{tit:'Acerto mensal',ic:'🧾',pai:'gest'},
   gedit:{tit:'Edições',ic:'✏️',pai:'gconf'},
   gfaltas:{tit:'Faltas e dias em branco',ic:'🚫',pai:'gconf'},
 };
@@ -223,7 +227,7 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,f.nome]);
-function zerarFiltros(t){if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
+function zerarFiltros(t){if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 function render(){guardaOrdem();const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
@@ -257,7 +261,7 @@ function abrirTec(op){
   fecharTec();
   if(op.tipo==='abc'&&TOUCH)return abrirTexto(op);
   const el=document.createElement('div');el.className='teclado';document.body.appendChild(el);document.body.classList.add('comteclado');
-  TEC={el,op,buf:op.tipo==='hora'?'':(op.valor||''),limpo:false,modo:op.tipo==='abc'?'abc':'num',ac:false,alvo:op.alvo};
+  TEC={el,op,buf:op.tipo==='hora'?'':op.moeda?(TOUCH?(op.valor?String(Math.round(op.valor*100)):''):(op.valor?brl(op.valor):'')):(op.valor||''),limpo:false,modo:op.tipo==='abc'?'abc':'num',ac:false,alvo:op.alvo};
   if(op.alvo){op.alvo.classList.add('ativo');setTimeout(()=>{const r=op.alvo.getBoundingClientRect(),th=el.getBoundingClientRect().top;if(r.bottom>th-8)window.scrollBy({top:r.bottom-th+40,behavior:'smooth'})},30)}
   desenhaTec();
 }
@@ -283,7 +287,7 @@ let resTec=360;
 function alturaTec(){if(!TEC)return;const h=TEC.el.offsetHeight;document.documentElement.style.setProperty('--tecH',h+'px');
   // espaço reservado para o teclado: só aumenta (assim a janela não fica pulando)
   if(h>resTec){resTec=h;document.documentElement.style.setProperty('--resTec',h+'px');gravar('rp_resTec',h)}}
-function mostra(){const o=TEC.op;if(o.tipo==='hora')return TEC.buf?fmtHora(TEC.buf):(!TEC.limpo&&o.valor)?o.valor:'--:--';return TEC.buf||' '}
+function mostra(){const o=TEC.op;if(o.moeda)return 'R$ '+brl(Number(TEC.buf||0)/100);if(o.tipo==='hora')return TEC.buf?fmtHora(TEC.buf):(!TEC.limpo&&o.valor)?o.valor:'--:--';return TEC.buf||' '}
 function desenhaTec(){
   const {el,op}=TEC;el.classList.remove('tecLet');const vz=!TEC.buf&&(op.tipo!=='hora'||TEC.limpo||!op.valor);
   if(!TOUCH){ // computador: digita no teclado do computador
@@ -300,7 +304,7 @@ function desenhaTec(){
     el.innerHTML=topo+(op.tipo==='hora'&&op.rapidos?`<div class="tecRap">${op.rapidos.map(r=>`<button data-k="r" data-v="${r}">${r}</button>`).join('')}</div>`:'')+
       `<div class="tecGrade">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="d" data-v="${n}">${n}</button>`).join('')}
       <button class="tecSec" data-k="limpar">Limpar</button><button data-k="d" data-v="0">0</button><button class="tecSec" data-k="del">⌫</button>
-      ${op.tipo!=='hora'?`<button class="tecSec" data-k="abc" style="grid-column:1/-1">ABC · letras</button>`:''}</div>`+acoes;alturaTec();return;
+      ${op.tipo!=='hora'&&!op.moeda?`<button class="tecSec" data-k="abc" style="grid-column:1/-1">ABC · letras</button>`:''}</div>`+acoes;alturaTec();return;
   }else{
     // letras: mesmo teclado do sistema Gestão Geral (padrão iPhone)
     const K=(arr)=>arr.map(l=>`<button data-k="c" data-v="${esc(l)}"${l==='C'?' data-lp="Ç"':''}>${esc(l)}</button>`).join('');
@@ -329,6 +333,7 @@ function tecTecla(b){
 function tecOk(adiar){
   const op=TEC.op;let v=TEC.buf;
   if(op.tipo==='hora'){if(!v&&!TEC.limpo&&TOUCH)v=(op.valor||'').replace(':','');v=horaValida(v.replace(/\D/g,''));if(v===null){toast('Hora inválida');return false}}
+  else if(op.moeda){v=TOUCH?Number(v.replace(/\D/g,''))/100:Number(String(v).replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));if(isNaN(v)){toast('Valor inválido');return false}v=Math.round(v*100)/100}
   else v=v.trim();
   if(op.validar){const er=op.validar(v);if(er){toast(er,3500);return false}}
   const f=op.ok;fecharTec(adiar);if(f)f(v);return true;
@@ -568,6 +573,8 @@ RENDER.gest=()=>`<div class="gTiles">
   <button data-ir="grel" style="--c:#1f8f4e"><span class="gIc">📈</span><span>Horas extras do mês</span></button>
   <button data-ir="gfunc" style="--c:#7b5e3b"><span class="gIc">👥</span><span>Funcionários</span></button>
   <button data-ir="gfer" style="--c:#6a4fa3"><span class="gIc">🎉</span><span>Feriados</span></button>
+  <button data-ir="gvales" style="--c:#0e7c86"><span class="gIc">💵</span><span>Vales</span></button>
+  <button data-ir="gacerto" style="--c:#2e7d32"><span class="gIc">🧾</span><span>Acerto mensal</span></button>
   <button data-ir="gconf" style="--c:#b3261e"><span class="gIc">🔎</span><span>Conferência</span></button>
   <button data-ir="gcfg" style="--c:#3b444b"><span class="gIc">⚙️</span><span>Configurações</span></button></div>`;
 RENDER.gconf=()=>`<div class="gTiles">
@@ -740,6 +747,120 @@ function exportarFa(tipo){const R=linhasFa(),S=resumoFa(R);if(!R.length){toast('
     cores:S.map(t=>[null,null,...vis.map(([k])=>t[k]&&(k==='falta'||k==='branco')?'#c62828':null),null]),total:['TOTAL','',...vis.map(([k])=>String(T[k])),String(T.tot)]};
   const det={cab:'Dia a dia',cols:[['Dia',150,'c'],['Funcionário',280,'l'],['Situação',160,'c'],['Obs.',240,'l'],['Conferido',260,'l']],linhas:R.map(x=>[`${dB(x.dia).slice(0,5)} ${SEM[dow(x.dia)]}`,x.f.nome,SITFN[x.k],faltaObs(x),x.c?'✓ '+confTxt(x.c):'']),cores:R.map(x=>[null,null,x.k==='falta'||x.k==='branco'?'#c62828':null,null,'#2e7d32'])};
   enviarImg(`Faltas e dias em branco · ${FA.dia?dB(FA.dia):mesNome(FA.mes)}`,tipo==='img'&&!FA.dia?[res]:[res,det],nome,tipo==='pdf')}
+
+/* =====================================================================
+   VALES (adiantamentos) e ACERTO MENSAL
+   ===================================================================== */
+const FORMAS=[['pix','Pix'],['dinheiro','Dinheiro']],FORMAN=Object.fromEntries(FORMAS);
+const VA={mes:mesDe(hoje()),ord:{k:'data',d:-1}};
+const vaFOps=()=>funcs().filter(f=>VA.fazendas.has(fz(f))&&VA.setores.has(st(f))).map(f=>[f.id,f.nome]);
+ENTRAR.gvales=()=>{filtroSet(VA,'fazendas',fazendas());filtroSet(VA,'setores',setores());filtroSet(VA,'funcs',funcs().map(f=>f.id));filtroSet(VA,'formas',FORMAS.map(x=>x[0]))};
+const valesDe=(fid,mes)=>vivos('vales').filter(v=>v.func===fid&&mesDe(v.data)===mes);
+function linhasVa(){ENTRAR.gvales();
+  const L=vivos('vales').filter(v=>{const f=db.funcs[v.func];return f&&mesDe(v.data)===VA.mes&&liberada(fz(f))&&VA.fazendas.has(fz(f))&&VA.setores.has(st(f))&&VA.funcs.has(f.id)&&VA.formas.has(v.forma||'pix')});
+  const o=VA.ord,k=v=>o.k==='nome'?db.funcs[v.func].nome+v.data:o.k==='valor'?v.valor:o.k==='forma'?(v.forma||'')+v.data:v.data+(v.alt||'');
+  return L.sort((a,b)=>{const p=k(a),q=k(b);return (typeof p==='number'?p-q:String(p).localeCompare(String(q),'pt-BR'))*o.d})}
+RENDER.gvales=()=>{
+  ENTRAR.gvales();const L=linhasVa(),tot=L.reduce((s,v)=>s+(v.valor||0),0),curto=nomesCurtos([...new Set(L.map(v=>db.funcs[v.func]))]);
+  const porF=FORMAS.map(([k,t])=>[t,L.filter(v=>(v.forma||'pix')===k).reduce((s,v)=>s+(v.valor||0),0)]);
+  return `<section class="panel"><div class="filtros">${navMes(VA.mes)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(VA.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(VA.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(VA.funcs,vaFOps(),'Funcionário'))}${filtroHtml('formas','Pagamento',txtMulti(VA.formas,FORMAS,'Pagamento'))}</div>${botoesExp()}
+    <button class="verde" data-a="novoVale">＋ Novo vale</button>
+    ${L.length?`<div><div class="relCab">Vales · ${mesNome(VA.mes)}<small>Registro de Ponto · FJK · ${L.length} vale(s) · ${porF.map(([t,v])=>`${t} ${rs(v)}`).join(' · ')}</small></div><div class="tablebox"><table class="tFa"><thead><tr>${th('Data','data',VA.ord,'c')}${th('Nome','nome',VA.ord)}${th('Valor','valor',VA.ord,'c')}${th('Pagto.','forma',VA.ord,'c')}</tr></thead><tbody>
+      ${L.map(v=>`<tr data-a="edVale" data-id="${v.id}" style="cursor:pointer"><td class="c"><b>${dB(v.data).slice(0,5)}</b><small>${SEM[dow(v.data)]}</small></td><td><b>${esc(curto[v.func])}</b>${v.obs?`<small>📝 ${esc(v.obs)}</small>`:''}</td><td class="c"><b>${rs(v.valor)}</b></td><td class="c"><span class="tagPg pg-${v.forma||'pix'}">${FORMAN[v.forma||'pix']}</span></td></tr>`).join('')}
+      <tr class="tot"><td>TOTAL</td><td></td><td class="c">${rs(tot)}</td><td></td></tr></tbody></table></div></div>
+      <p class="note">Toque num vale para editar ou excluir (pede a senha de edição). Os vales do mês são descontados no Acerto mensal.</p>`:'<div class="vazioMsg">Nenhum vale neste filtro.</div>'}</section>`;
+};
+function formVale(id){
+  const u=ler('rp_ultVale',{}),v=Object.assign({id:uid(),data:u.data&&u.data<=hoje()?u.data:hoje(),func:'',valor:0,forma:u.forma||'pix',obs:''},id?db.vales[id]:{});
+  const html=()=>{const f=db.funcs[v.func];return `<h3>${id?'Editar vale':'Novo vale'}</h3>
+    <div class="g2"><div><span class="rot">Data</span><label class="campo dataBox" style="justify-content:center"><span>${SEM[dow(v.data)]} ${dB(v.data)}</span><input type="date" data-j="data" value="${v.data}" max="${hoje()}"></label></div>
+    <div><span class="rot">Valor</span><button class="campo" data-tec="1" data-j="valor" style="justify-content:center">${v.valor?`<b>${rs(v.valor)}</b>`:'<span class="vazio">R$ 0,00</span>'}</button></div></div>
+    <div><span class="rot">Funcionário</span><div class="fCaixa" data-f="jFunc"><button class="campo" data-j="func">${f?esc(f.nome):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div>
+    <div><span class="rot">Pagamento</span><div class="chips">${FORMAS.map(([k,t])=>`<button data-j="forma" data-v="${k}" class="${v.forma===k?'sel':''}">${k==='pix'?'⚡ ':'💵 '}${t}</button>`).join('')}</div></div>
+    <div><span class="rot">Observação</span><button class="campo" data-tec="1" data-j="obs">${v.obs?esc(v.obs):'<span class="vazio">Toque para digitar</span>'}</button></div>
+    <div class="jBtns"><button data-j="c">Cancelar</button><button class="primary" data-j="s">Salvar</button>${id?'<button class="vermelho" data-j="x">Excluir</button>':''}</div>`};
+  janela(html(),(j,fechar)=>{
+    const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
+    j.addEventListener('change',e=>{const i=e.target.closest('[data-j=data]');if(i&&i.value){v.data=i.value>hoje()?hoje():i.value;redes()}});
+    j.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(!b||e.target.closest('.lista'))return;const k=b.dataset.j;
+      if(k==='valor'){abrirTec({tipo:'num',moeda:true,tit:'Valor do vale (R$)',valor:v.valor||0,alvo:b,ok:x=>{v.valor=x;redes()}});return}
+      if(k==='func'){abrirLista({alvo:b.closest('.fCaixa'),ops:ativos().map(f=>[f.id,f.nome]),sel:v.func,muda:x=>{v.func=x;redes()}});return}
+      if(k==='forma'){v.forma=b.dataset.v;redes();return}
+      if(k==='obs'){abrirTec({tipo:'abc',tit:'Observação',valor:v.obs||'',alvo:b,ao:x=>{v.obs=x},ok:x=>{v.obs=x;redes()}});return}
+      if(k==='c'){fechar();return}
+      if(k==='s'){if(!v.func){toast('Escolha o funcionário');return}if(!(v.valor>0)){toast('Informe o valor');return}
+        salvarReg('vales',v);gravar('rp_ultVale',{data:v.data,forma:v.forma});if(VA.funcs)VA.funcs.add(v.func);VA.mes=mesDe(v.data);fechar();render();return}
+      if(k==='x'){confirmarExcluir(`Excluir o vale de ${esc(db.funcs[v.func]?db.funcs[v.func].nome:'')} (${rs(v.valor)} em ${dB(v.data)})?`,()=>{excluirReg('vales',v.id);fechar();render()})}
+    });
+  });
+}
+async function acaoVa(a,b){
+  if(a==='mPasso'){VA.mes=somaMes(VA.mes,Number(b.dataset.n));render();return}
+  if(a==='fAbrir'||a==='fSeta'){const id=b.dataset.f,k={fazenda:'fazendas',setor:'setores',func:'funcs'}[id]||id;
+    const O=k==='fazendas'?ops(fazendas()):k==='setores'?ops(setores()):k==='funcs'?vaFOps():FORMAS;
+    if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:VA[k],multi:true,muda:s=>{VA[k]=s;renderManter()}});else{setaMulti(VA[k],O,Number(b.dataset.n));render()}return}
+  if(a==='ord'){ordenar(VA.ord,b.dataset.k);render();return}
+  if(a==='exp'){exportarVa(b.dataset.v);return}
+  if(a==='novoVale'){formVale(null);return}
+  if(a==='edVale'){if(!await liberarEdicao())return;formVale(b.dataset.id)}
+}
+function exportarVa(tipo){const L=linhasVa();if(!L.length){toast('Nada neste filtro');return}const nome=`Vales ${mesTxt(VA.mes).replace('/','-')}`,tot=L.reduce((s,v)=>s+(v.valor||0),0);
+  if(tipo==='xls')return gExcel(nome,[['Vales',['Data','Funcionário','Fazenda','Setor','Valor','Pagamento','Observação','Lançado por'],[...L.map(v=>{const f=db.funcs[v.func];return [{v:dB(v.data),s:5},{v:f.nome},{v:fz(f)},{v:st(f)},{v:v.valor,s:20},{v:FORMAN[v.forma||'pix'],s:5},{v:v.obs||''},{v:v.por||''}]}),[{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:tot,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9}]],[12,30,18,18,14,12,30,18]]]);
+  enviarImg(`Vales · ${mesNome(VA.mes)}`,[{cab:`${L.length} vale(s)`,cols:[['Data',150,'c'],['Funcionário',300,'l'],['Valor',170,'c'],['Pagamento',150,'c'],['Observação',300,'l']],linhas:L.map(v=>[dB(v.data),db.funcs[v.func].nome,rs(v.valor),FORMAN[v.forma||'pix'],v.obs||'']),total:['TOTAL','',rs(tot),'','']}],nome,tipo==='pdf')}
+
+/* ---------- Acerto mensal ----------
+   valor da hora = salário líquido ÷ 220 h (jornada legal de 44 h por semana)
+   salário do mês = salário ÷ 30 × dias pagos (30 − faltas − dias antes do início do controle)
+   horas extras pagas sem acréscimo (valor da hora × horas) · menos os vales do mês */
+const HORAS_MES=220;
+const AC={mes:mesDe(hoje()),ord:{k:'nome',d:1}};
+const acFOps=()=>funcs().filter(f=>AC.fazendas.has(fz(f))&&AC.setores.has(st(f))).map(f=>[f.id,f.nome]);
+ENTRAR.gacerto=()=>{filtroSet(AC,'fazendas',fazendas());filtroSet(AC,'setores',setores());filtroSet(AC,'funcs',funcs().map(f=>f.id))};
+function acertoDe(f,mes){const t=resumoMes(f.id,mes),sal=f.sal||0,vh=sal/HORAS_MES,ini=t.ini,d1=mes+'-01',ult=diasDoMes(mes).slice(-1)[0];
+  if(ini>ult)return null;
+  const antes=ini>d1?Math.min(30,Math.round((dt(ini)-dt(d1))/864e5)):0,dias=Math.max(0,30-antes-t.faltas);
+  const salMes=sal/30*dias,he=t.heU+t.heE,valHE=he/60*vh,vales=valesDe(f.id,mes).reduce((s,v)=>s+(v.valor||0),0);
+  return {f,t,sal,vh,antes,dias,salMes,he,valHE,vales,receber:salMes+valHE-vales}}
+function linhasAc(){ENTRAR.gacerto();const L=funcs().filter(f=>AC.fazendas.has(fz(f))&&AC.setores.has(st(f))&&AC.funcs.has(f.id)).map(f=>acertoDe(f,AC.mes)).filter(x=>x&&(x.f.ativo!==false||x.t.dias||x.vales));
+  const o=AC.ord,v=x=>o.k==='nome'?x.f.nome:o.k==='setor'?st(x.f)+x.f.nome:x[o.k];
+  return L.sort((a,b)=>{const p=v(a),q=v(b);return (typeof p==='number'?p-q:ordPt(String(p),String(q)))*o.d})}
+RENDER.gacerto=()=>{
+  ENTRAR.gacerto();const L=linhasAc(),T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));const semSal=L.filter(x=>!x.sal).length,br=L.reduce((s,x)=>s+x.t.semReg,0),curto=nomesCurtos(L.map(x=>x.f));
+  return `<section class="panel"><div class="filtros">${navMes(AC.mes)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(AC.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(AC.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(AC.funcs,acFOps(),'Funcionário'))}</div>${botoesExp()}
+    ${semSal?`<div class="alertaBr">⚠ ${semSal} funcionário(s) sem salário cadastrado (Gestão › Funcionários).</div>`:''}
+    ${br?`<div class="alertaBr">⚠ ${br} dia(s) útil(eis) em branco no mês: não são descontados. Confira em Conferência.</div>`:''}
+    ${L.length?`<div><div class="relCab">Acerto mensal · ${mesNome(AC.mes)}<small>Registro de Ponto · FJK${AC.mes===mesDe(hoje())?' · mês em andamento (horas até hoje)':''}</small></div><div class="tablebox"><table class="tFa"><thead><tr>${th('Nome','nome',AC.ord)}${th('Salário','salMes',AC.ord,'c')}${th('Extras','valHE',AC.ord,'c')}${th('Vales','vales',AC.ord,'c')}${th('A receber','receber',AC.ord,'c')}</tr></thead><tbody>
+      ${L.map(x=>`<tr data-a="acVer" data-f="${x.f.id}" style="cursor:pointer"><td><b>${esc(curto[x.f.id])}</b><small>${esc(st(x.f))}</small></td><td class="c">${x.sal?brl(x.salMes):'<span class="neg">sem salário</span>'}<small>${x.dias} dia(s)</small></td><td class="c pos">${brl(x.valHE)}<small>${hm(x.he)} h</small></td><td class="c ${x.vales?'neg':''}">${x.vales?brl(x.vales):''}</td><td class="c"><b class="${x.receber<0?'neg':''}">${brl(x.receber)}</b></td></tr>`).join('')}
+      <tr class="tot"><td>TOTAL</td><td class="c">${brl(T.salMes)}</td><td class="c">${brl(T.valHE)}</td><td class="c">${brl(T.vales)}</td><td class="c">${brl(T.receber)}</td></tr></tbody></table></div></div>
+      <p class="note">Valores em R$. Valor da hora = salário líquido ÷ ${HORAS_MES} h por mês. Salário do mês = salário ÷ 30 × dias pagos (30 − faltas − dias antes do início do controle). Horas extras sem acréscimo (dias úteis, domingos e feriados) × valor da hora. Desconta os vales do mês. Horas a menos e dias em branco não são descontados. Toque num funcionário para ver o detalhe.</p>`:'<div class="vazioMsg">Nenhum funcionário neste filtro.</div>'}</section>`;
+};
+function verAcerto(fid){const x=acertoDe(db.funcs[fid],AC.mes);if(!x)return;const f=x.f,V=valesDe(fid,AC.mes).sort((a,b)=>a.data.localeCompare(b.data));
+  const li=(t,v,c)=>`<div class="acLin"><span>${t}</span><b class="${c||''}">${v}</b></div>`;
+  janela(`<h3>${esc(f.nome)}</h3><p class="note">${esc(fz(f))} · ${esc(st(f))} · Acerto de ${mesNome(AC.mes)}</p>
+    <div class="quadro">${li('Salário líquido',x.sal?rs(x.sal):'<span class="neg">não cadastrado</span>')}${li('Valor da hora (÷ '+HORAS_MES+' h)',rs(x.vh))}
+    ${li('Faltas',String(x.t.faltas),x.t.faltas?'neg':'')}${x.antes?li('Dias antes do início do controle',String(x.antes)):''}${li('Dias pagos (de 30)',String(x.dias))}${li('Salário do mês',rs(x.salMes))}</div>
+    <div class="quadro">${li('Horas extras dias úteis',hm(x.t.heU)+' h')}${li('Horas extras dom./feriados',hm(x.t.heE)+' h')}${li('Valor das horas extras (sem acréscimo)',rs(x.valHE),'pos')}</div>
+    <div class="quadro">${li('Vales do mês',x.vales?'− '+rs(x.vales):rs(0),x.vales?'neg':'')}${V.map(v=>`<div class="acLin" style="font-size:.85rem;color:#5c6770"><span>${dB(v.data).slice(0,5)} · ${FORMAN[v.forma||'pix']}${v.obs?' · '+esc(v.obs):''}</span><span>${rs(v.valor)}</span></div>`).join('')}</div>
+    <div class="acTot"><span>A receber</span><b>${rs(x.receber)}</b></div>
+    ${x.t.semReg?`<p class="note" style="color:var(--warn)">⚠ ${x.t.semReg} dia(s) útil(eis) em branco no mês (não descontados).</p>`:''}
+    <div class="jBtns"><button data-j="folha">🗓 Ver folha do mês</button></div>`,(j,fechar)=>{j.querySelector('[data-j=folha]').onclick=()=>{fechar();FO.fid=fid;FO.mes=AC.mes;FO.fazendas=null;FO.setores=null;ir('gfolha')}})}
+function acaoAc(a,b){
+  if(a==='mPasso'){AC.mes=somaMes(AC.mes,Number(b.dataset.n));render();return}
+  if(a==='fAbrir'||a==='fSeta'){const id=b.dataset.f,k={fazenda:'fazendas',setor:'setores',func:'funcs'}[id];
+    const O=k==='fazendas'?ops(fazendas()):k==='setores'?ops(setores()):acFOps();
+    if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:AC[k],multi:true,muda:s=>{AC[k]=s;renderManter()}});else{setaMulti(AC[k],O,Number(b.dataset.n));render()}return}
+  if(a==='ord'){ordenar(AC.ord,b.dataset.k);render();return}
+  if(a==='exp'){exportarAc(b.dataset.v);return}
+  if(a==='acVer')verAcerto(b.dataset.f);
+}
+function exportarAc(tipo){const L=linhasAc();if(!L.length){toast('Nada neste filtro');return}const nome=`Acerto mensal ${mesTxt(AC.mes).replace('/','-')}`;
+  const T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));
+  if(tipo==='xls')return gExcel(nome,[['Acerto',['Nome','Fazenda','Setor','Salário líquido','Valor da hora','Faltas','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Valor extras','Vales','A receber'],
+    [...L.map(x=>[{v:x.f.nome},{v:fz(x.f)},{v:st(x.f)},{v:x.sal,s:20},{v:x.vh,s:20},{v:x.t.faltas,s:4},{v:x.dias,s:4},{v:x.salMes,s:20},{v:x.t.heU/1440,s:16},{v:x.t.heE/1440,s:16},{v:x.valHE,s:20},{v:x.vales,s:20},{v:x.receber,s:20}]),
+     [{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.salMes,s:20},{v:'',s:9},{v:'',s:9},{v:T.valHE,s:20},{v:T.vales,s:20},{v:T.receber,s:20}]],[28,16,16,14,12,8,10,14,12,14,14,12,14]]]);
+  enviarImg(`Acerto mensal · ${mesNome(AC.mes)}`,[{cab:`Valores em R$ · hora = salário ÷ ${HORAS_MES} h · extras sem acréscimo`,cols:[['Nome',280,'l'],['Salário líq.',150,'c'],['Faltas',90,'c'],['Dias pagos',110,'c'],['Salário mês',150,'c'],['Extras (h)',120,'c'],['Valor extras',150,'c'],['Vales',130,'c'],['A receber',160,'c']],
+    linhas:L.map(x=>[x.f.nome,brl(x.sal),String(x.t.faltas),String(x.dias),brl(x.salMes),hm(x.he),brl(x.valHE),x.vales?brl(x.vales):'',brl(x.receber)]),
+    cores:L.map(x=>[null,x.sal?null:'#c62828',x.t.faltas?'#c62828':null,null,null,null,'#2e7d32',x.vales?'#c62828':null,null]),total:['TOTAL','','','',brl(T.salMes),'',brl(T.valHE),brl(T.vales),brl(T.receber)]}],nome,tipo==='pdf')}
 /* redesenha sem fechar a lista aberta (filtros que aplicam sozinhos) */
 function renderManter(){const ab=document.querySelector('.lista');const f=ab&&ab.closest('.fCaixa')&&ab.closest('.fCaixa').dataset.f;const sc=ab&&ab.querySelector('.lsOps')&&ab.querySelector('.lsOps').scrollTop;
   render();if(f){const b=document.querySelector(`.fCaixa[data-f="${f}"] [data-a=fAbrir]`);if(b){b.click();const n=document.querySelector('.lista .lsOps');if(n)n.scrollTop=sc||0}}}
@@ -750,12 +871,12 @@ RENDER.gfunc=()=>{
   const FZ=filtroSet(FU,'fazendas',fazendas()),SE=filtroSet(FU,'setores',setores());
   const stOps=[['ativo','Ativos'],['inativo','Inativos']];
   const L=funcs().filter(f=>FZ.has(fz(f))&&SE.has(st(f))&&FU.status.has(f.ativo===false?'inativo':'ativo'));
-  const o=FU.ord,v=f=>o.k==='setor'?st(f)+f.nome:o.k==='fazenda'?fz(f)+st(f)+f.nome:f.nome;L.sort((a,b)=>ordPt(v(a),v(b))*o.d);
+  const o=FU.ord,v=f=>o.k==='setor'?st(f)+f.nome:o.k==='fazenda'?fz(f)+st(f)+f.nome:f.nome;L.sort((a,b)=>(o.k==='sal'?(a.sal||0)-(b.sal||0)||ordPt(a.nome,b.nome):ordPt(v(a),v(b)))*o.d);const vFz=fazendas().length>1;
   return `<section class="panel"><div class="filtros">${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FZ,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(SE,ops(setores()),'Setor'))}${filtroHtml('status','Situação',txtMulti(FU.status,stOps,'Situação'))}</div>
     <div class="btsCad"><button class="verde" data-a="novoF">＋ Novo funcionário</button><button data-a="cadFS" data-t="fazenda">🏡 Fazendas</button><button data-a="cadFS" data-t="setor">🏷 Setores</button></div>
-    ${L.length?`<div class="tablebox"><table><thead><tr>${th('Nome','nome',FU.ord)}${th('Fazenda','fazenda',FU.ord)}${th('Setor','setor',FU.ord)}<th class="c">Situação</th></tr></thead><tbody>
-    ${L.map(f=>`<tr data-a="edF" data-f="${f.id}" style="cursor:pointer"><td><b>${esc(f.nome)}</b></td><td>${esc(fz(f))}</td><td>${esc(st(f))}</td><td class="c">${f.ativo===false?'<span class="neg">Inativo</span>':'Ativo'}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">${L.length} funcionário(s). Toque para editar.</p>`:'<div class="vazioMsg">Nenhum funcionário neste filtro.</div>'}</section>`;
+    ${L.length?`<div class="tablebox"><table class="tFa"><thead><tr>${th('Nome','nome',FU.ord)}${th('Setor','setor',FU.ord)}${th('Salário líq. (R$)','sal',FU.ord,'c')}<th class="c">Situação</th></tr></thead><tbody>
+    ${L.map(f=>`<tr data-a="edF" data-f="${f.id}" style="cursor:pointer"><td><b>${esc(f.nome)}</b>${vFz?`<small>${esc(fz(f))}</small>`:''}</td><td>${esc(st(f))}</td><td class="c">${f.sal?brl(f.sal):'<span style="color:#9aa4ab">—</span>'}</td><td class="c">${f.ativo===false?'<span class="neg">Inativo</span>':'Ativo'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">${L.length} funcionário(s) · salários líquidos: <b>${rs(L.filter(f=>f.ativo!==false).reduce((s,f)=>s+(f.sal||0),0))}</b>. Toque para editar.</p>`:'<div class="vazioMsg">Nenhum funcionário neste filtro.</div>'}</section>`;
 };
 async function acaoFunc(a,b){
   if(a==='fAbrir'||a==='fSeta'){const id=b.dataset.f,k=id==='fazenda'?'fazendas':id==='setor'?'setores':'status',O=k==='fazendas'?ops(fazendas()):k==='setores'?ops(setores()):[['ativo','Ativos'],['inativo','Inativos']];
@@ -795,6 +916,7 @@ function formFunc(id){
     <div><span class="rot">Nome</span><button class="campo" data-tec="1" data-j="nome">${f.nome?esc(f.nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
     <div class="g2"><div><span class="rot">Fazenda</span><div class="fCaixa" data-f="jFaz"><button class="campo" data-j="fazenda">${f.fazenda?esc(f.fazenda):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div>
     <div><span class="rot">Setor</span><div class="fCaixa" data-f="jSetor"><button class="campo" data-j="setor">${f.setor?esc(f.setor):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div></div>
+    ${perfil==='gest'?`<div><span class="rot">Salário líquido (mensal)</span><button class="campo" data-tec="1" data-j="sal">${f.sal?rs(f.sal):'<span class="vazio">R$ 0,00</span>'}</button></div>`:''}
     <div><span class="rot">Situação</span><div class="chips"><button data-j="at" class="${f.ativo!==false?'sel':''}">Ativo</button><button data-j="in" class="${f.ativo===false?'sel':''}">Inativo</button></div></div>
     <div class="jBtns"><button data-j="c">Cancelar</button><button class="primary" data-j="s">Salvar</button>${id?'<button class="vermelho" data-j="x">Excluir</button>':''}</div>`;
   janela(html(),(j,fechar)=>{
@@ -805,6 +927,7 @@ function formFunc(id){
         abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:f.fazenda,muda:v=>{if(v==='__novo'){novoCad('fazenda',n=>{f.fazenda=n;redes()});return}f.fazenda=v;redes()}})}
       if(k==='setor'){const ops=[['','(em branco)'],...setores().filter(s=>s!=='Sem setor').map(s=>[s,s])];ops.push(['__novo','＋ Novo setor…']);
         abrirLista({alvo:b.closest('.fCaixa'),ops,sel:f.setor,muda:v=>{if(v==='__novo'){novoCad('setor',n=>{f.setor=n;redes()});return}f.setor=v;redes()}})}
+      if(k==='sal'){abrirTec({tipo:'num',moeda:true,tit:'Salário líquido (R$)',valor:f.sal||0,alvo:b,ok:v=>{f.sal=v;redes()}});return}
       if(k==='at'){f.ativo=true;redes()}if(k==='in'){f.ativo=false;redes()}
       if(k==='c')fechar();
       if(k==='s'){f.nome=f.nome.trim();if(!f.nome){toast('Informe o nome');return}
@@ -898,6 +1021,8 @@ document.addEventListener('click',e=>{
   else if(tela==='gfer')acaoFer(a,b);
   else if(tela==='gcfg')acaoCfg(a,b);
   else if(tela==='gedit')acaoEd(a,b);
+  else if(tela==='gvales')acaoVa(a,b);
+  else if(tela==='gacerto')acaoAc(a,b);
   else if(tela==='gfaltas')acaoFa(a,b);
 });
 document.addEventListener('change',e=>{const i=e.target.closest('input[data-a=dEsc]');if(!i||!i.value)return;let v=i.value;if(v>hoje())v=hoje();if(perfil==='reg'&&v<somaDias(hoje(),-DIAS_VER))v=somaDias(hoje(),-DIAS_VER);D.dia=v;D.edit=null;preencherPadrao();render()});
@@ -1010,12 +1135,12 @@ function sheetXml(rows,widths){const cols='<cols>'+widths.map((w,i)=>`<col min="
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${body}</sheetData></worksheet>`}
 function montarXlsx(ws){
   const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="4"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="#,##0"/><numFmt numFmtId="172" formatCode="[h]:mm"/></numFmts>
+<numFmts count="5"><numFmt numFmtId="173" formatCode="&quot;R$&quot; #,##0.00"/><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="#,##0"/><numFmt numFmtId="172" formatCode="[h]:mm"/></numFmts>
 <fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
 <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF4B555D"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3E7EA"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="20">
+<cellXfs count="21">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" wrapText="1"/></xf>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center"/></xf>
@@ -1030,6 +1155,7 @@ function montarXlsx(ws){
 <xf numFmtId="172" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center"/></xf>
 <xf numFmtId="172" fontId="2" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf>
 <xf numFmtId="172" fontId="2" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="173" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right"/></xf>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const ct=ws.map((w,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
   const nomes=[];ws.forEach(w=>{let n=xe(String(w[0]).replace(/[\\\/?*\[\]:]/g,'-').slice(0,31)),b=n,i=2;while(nomes.includes(n))n=b.slice(0,28)+' '+i++;nomes.push(n)});
