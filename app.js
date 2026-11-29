@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='28';
+const VERSAO='30';
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad','edicoes'];
@@ -184,7 +184,7 @@ async function sincronizar(manual){
       if(!a||String(x.alt||'')>String(a.alt||'')){db[t][x.id]=x;mud=true}}));   // vale sempre a alteração mais nova
     // o que ainda está na fila deste aparelho continua valendo
     fila.forEach(f=>{const a=db[f.tab][f.dados.id];if(!a||String(f.dados.alt)>=String(a.alt||''))db[f.tab][f.dados.id]=f.dados});
-    if(disp){const ap=db.aparelhos[disp.id];if(ap&&!ap.del&&(ap.nome!==disp.nome||ap.tipo!==disp.tipo)){disp=Object.assign({},disp,{nome:ap.nome,tipo:ap.tipo});gravar(K.disp,disp);mostraDisp()}}
+    if(disp){const ap=db.aparelhos[disp.id];if(ap&&ap.del){disp=null;gravar(K.disp,null);if(!ocupado())identificar(()=>{})}else if(ap&&!ap.del&&(ap.nome!==disp.nome||ap.tipo!==disp.tipo)){disp=Object.assign({},disp,{nome:ap.nome,tipo:ap.tipo});gravar(K.disp,disp);mostraDisp()}}
     gravar(K.db,db);gravar(K.sync,j.ate||'');gravar(K.ult,agora());online=true;
     if(mud&&!ocupado())render();
   }catch(e){online=false;if(manual)toast('Sem conexão com a nuvem')}
@@ -222,7 +222,7 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,f.nome]);
-function zerarFiltros(t){if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){['fazendas','setores','funcs','sits'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
+function zerarFiltros(t){if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 function render(){guardaOrdem();const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
@@ -410,7 +410,7 @@ async function senhaTurno(k,tit,senha){let ok=false;ok=ler('rp_ok_'+k,'')===turn
 function tipoDetectado(){const ua=navigator.userAgent;if(/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Android/.test(ua)&&!/Mobile/.test(ua)))return 'Tablet';if(/Android|iPhone|iPod|Mobile/.test(ua))return 'Celular';return 'Computador'}
 function identificar(depois){
   let nome=disp?disp.nome:'',tipo=disp?disp.tipo:'';const obrig=!disp;
-  janela(`<h3>Identificação do aparelho</h3><p class="note">Primeiro acesso neste aparelho. Informe o nome do responsável e o tipo do aparelho para liberar o aplicativo. Isso é perguntado só uma vez; todo registro feito aqui fica com esse nome.</p>
+  janela(`<h3>Identificação do aparelho</h3><p class="note">Primeiro acesso neste aparelho. Informe o nome do responsável e o tipo do aparelho para liberar o aplicativo. Isso é perguntado só uma vez; todo registro feito aqui fica com esse nome.</p><p class="note">Abra o aplicativo sempre do mesmo jeito (pelo ícone na tela de início). Abrindo por outro caminho (link do WhatsApp, outro navegador, aba anônima), o celular é tratado como outro aparelho.</p>
     <div><span class="rot">Nome do responsável</span><button class="campo" data-tec="1" id="iNome">${nome?esc(nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
     <div><span class="rot">Tipo do aparelho</span><div class="chips" id="iTipo">${['Celular','Tablet','Computador'].map(t=>`<button data-t="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div>
     <div class="jBtns"><button class="primary" id="iOk">Salvar</button></div>`,(j,fechar)=>{
@@ -424,7 +424,7 @@ function identificar(depois){
   },obrig);
 }
 function mostraDisp(){$('iniDisp').innerHTML=disp?`Aparelho: <b>${esc(disp.nome)}</b> · ${esc(disp.tipo)}`:''}
-function marcaAcesso(){if(!disp)return;const a=db.aparelhos[disp.id];const u=a&&a.ultimo;if(!u||u.slice(0,10)!==agora().slice(0,10)){const r=Object.assign({},a||{id:disp.id,nome:disp.nome,tipo:disp.tipo,primeiro:agora()},{ultimo:agora()});salvarReg('aparelhos',r)}}
+function marcaAcesso(){if(!disp)return;const a=db.aparelhos[disp.id];if(a&&a.del)return;const u=a&&a.ultimo;if(!u||u.slice(0,10)!==agora().slice(0,10)){const r=Object.assign({},a||{id:disp.id,nome:disp.nome,tipo:disp.tipo,primeiro:agora()},{ultimo:agora()});salvarReg('aparelhos',r)}}
 
 /* =====================================================================
    REGISTRO DO DIA (lista de todos os funcionários do dia)
@@ -680,55 +680,65 @@ function exportarEd(tipo){const L=linhasEd();if(!L.length){toast('Nada neste fil
     L.map(e=>[{v:quandoTxt(e.quando),s:5},{v:e.disp||''},{v:e.dtipo||''},{v:e.perfil||''},{v:db.funcs[e.func].nome},{v:dB(e.data),s:5},{v:prazoTxt(prazoEd(e))},{v:CAMPN[e.campo]||e.campo},{v:TIPON[e.tipo]||''},{v:vEd(e.campo,e.antes),s:5},{v:vEd(e.campo,e.depois),s:5}]),[16,20,12,10,28,12,16,15,14,12,12]]]);
   enviarImg(`Edições · ${mesNome(ED.mes)}`,[{cab:`${L.length} alteração(ões)`,cols:[['Editado em',190,'c'],['Aparelho',230,'l'],['Funcionário',260,'l'],['Dia',300,'l'],['Campo',250,'l'],['Antes',130,'c'],['Depois',130,'c']],linhas:L.map(lin),cores:L.map(e=>[null,null,null,prazoEd(e)>0?'#c62828':null,null,'#8a949b',null])}],nome,tipo==='pdf')}
 
-/* ---------- Faltas e dias em branco ---------- */
+/* ---------- Faltas e dias em branco (com OK de conferido) ---------- */
 const SITFC={falta:'Faltas',atestado:'Atest.',ferias:'Férias',folga:'Folgas',branco:'Branco'};
 const SITF=[['falta','Falta'],['atestado','Atestado'],['ferias','Férias'],['folga','Folga'],['branco','Em branco']],SITFN=Object.fromEntries(SITF);
-const FA={mes:mesDe(hoje()),ord:{k:'nome',d:1}};
+const FA={mes:mesDe(hoje()),dia:'',ord:{k:'nome',d:1}};
+const CONFS=[['pend','Pendentes'],['ok','Conferidos']];
+const confDia=(dia,fid)=>{const c=db.cad['conf-'+dia+'|'+fid];return c&&!c.del?c:null};
+const confTxt=c=>{const d=new Date(c.alt);return `${c.por||''} · ${pad(d.getDate())}/${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const faDiaOps=()=>[['','Mês todo'],...diasDoMes(FA.mes).filter(d=>d<hoje()).map(d=>[d,`${SEM[dow(d)]} ${d.slice(8)}/${d.slice(5,7)}`])];
 const faFOps=()=>funcs().filter(f=>FA.fazendas.has(fz(f))&&FA.setores.has(st(f))).map(f=>[f.id,f.nome]);
-ENTRAR.gfaltas=()=>{filtroSet(FA,'fazendas',fazendas());filtroSet(FA,'setores',setores());filtroSet(FA,'funcs',funcs().map(f=>f.id));filtroSet(FA,'sits',SITF.map(x=>x[0]))};
-/* em branco = dia útil (segunda a sábado, fora feriado), já passado, sem situação e sem entrada ou sem saída */
+ENTRAR.gfaltas=()=>{filtroSet(FA,'fazendas',fazendas());filtroSet(FA,'setores',setores());filtroSet(FA,'funcs',funcs().map(f=>f.id));filtroSet(FA,'sits',SITF.map(x=>x[0]));filtroSet(FA,'confs',CONFS.map(x=>x[0]))};
+/* em branco = dia útil (segunda a sábado, fora domingo e feriado), já passado, sem situação e sem entrada ou sem saída; almoço não conta */
 function linhasFa(){ENTRAR.gfaltas();const hj=hoje(),R=[];
   funcs().filter(f=>FA.fazendas.has(fz(f))&&FA.setores.has(st(f))&&FA.funcs.has(f.id)).forEach(f=>{const ini=inicioFunc(f.id);
     diasDoMes(FA.mes).forEach(dia=>{if(dia>=hj)return;const p=ponto(dia,f.id);let k=null;
+      if(FA.dia&&dia!==FA.dia)return;
       if(p&&p.sit){if(p.sit!=='feriado'&&!(p.ent&&p.sai))k=p.sit}
       else if(f.ativo!==false&&dia>=ini&&dow(dia)!==0&&!feriado(dia)&&(!p||!p.ent||!p.sai))k='branco';
-      if(k&&FA.sits.has(k))R.push({f,dia,k,p})})});
+      const c=k&&confDia(dia,f.id);if(k&&FA.sits.has(k)&&FA.confs.has(c?'ok':'pend'))R.push({f,dia,k,p,c})})});
   return R.sort((a,b)=>a.dia.localeCompare(b.dia)||ordPt(a.f.nome,b.f.nome))}
 function resumoFa(R){const m={};R.forEach(x=>{const t=m[x.f.id]=m[x.f.id]||{f:x.f,falta:0,atestado:0,ferias:0,folga:0,branco:0,tot:0};t[x.k]++;t.tot++});
   const L=Object.values(m),o=FA.ord,v=t=>o.k==='nome'?t.f.nome:o.k==='setor'?st(t.f)+t.f.nome:t[o.k];
   return L.sort((a,b)=>{const p=v(a),q=v(b);return (typeof p==='number'?p-q||ordPt(a.f.nome,b.f.nome):ordPt(String(p),String(q)))*o.d})}
-const faltaObs=x=>x.k==='branco'?(!x.p||(!x.p.ent&&!x.p.sai)?'sem entrada/saída':!x.p.ent?'sem entrada':'sem saída'):(x.p&&x.p.obs||'');
+const faltaObs=x=>x.k==='branco'?(!x.p||(!x.p.ent&&!x.p.sai)?'sem entrada e saída':!x.p.ent?'sem entrada':'sem saída'):(x.p&&x.p.obs||'');
 RENDER.gfaltas=()=>{
   ENTRAR.gfaltas();const R=linhasFa(),S=resumoFa(R),T={falta:0,atestado:0,ferias:0,folga:0,branco:0,tot:0};S.forEach(t=>Object.keys(T).forEach(k=>T[k]+=t[k]));
-  const vis=SITF.filter(([k])=>FA.sits.has(k)),curto=nomesCurtos(S.map(t=>t.f));
-  return `<section class="panel"><div class="filtros">${navMes(FA.mes)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FA.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(FA.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FA.funcs,faFOps(),'Funcionário'))}${filtroHtml('sits','Situação',txtMulti(FA.sits,SITF,'Situação'))}</div>${botoesExp()}
-    ${T.branco?`<div class="alertaBr">⚠ ${T.branco} dia(s) útil(eis) em branco (sem entrada ou sem saída). Toque na linha para abrir a folha e corrigir.</div>`:''}
-    ${S.length?`<div><div class="relCab">Faltas e dias em branco · ${mesNome(FA.mes)}<small>Registro de Ponto · FJK${FA.mes===mesDe(hoje())?' · até ontem':''}</small></div>
+  const vis=SITF.filter(([k])=>FA.sits.has(k)),curto=nomesCurtos(S.map(t=>t.f)),pend=R.filter(x=>!x.c).length,pendBr=R.filter(x=>!x.c&&x.k==='branco').length;
+  const per=FA.dia?`${SEMX[dow(FA.dia)]} ${dB(FA.dia)}`:mesNome(FA.mes),diaTxt=FA.dia?faDiaOps().find(o=>o[0]===FA.dia)[1]:'Mês todo';
+  return `<section class="panel"><div class="filtros">${navMes(FA.mes)}${filtroHtml('dia','Dia',diaTxt)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FA.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(FA.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FA.funcs,faFOps(),'Funcionário'))}${filtroHtml('sits','Situação',txtMulti(FA.sits,SITF,'Situação'))}${filtroHtml('confs','Conferência',txtMulti(FA.confs,CONFS,'Conferência'))}</div>${botoesExp()}
+    ${pendBr?`<div class="alertaBr">⚠ ${pendBr} dia(s) útil(eis) em branco (sem entrada ou sem saída) ainda sem conferir.</div>`:''}
+    ${S.length?`<div><div class="relCab">Faltas e dias em branco · ${per}<small>Registro de Ponto · FJK · ${R.length} ocorrência(s) · ${R.length-pend} conferida(s)${!FA.dia&&FA.mes===mesDe(hoje())?' · até ontem':''}</small></div>
     <div class="tablebox"><table class="tFa"><thead><tr>${th('Nome','nome',FA.ord)}${vis.map(([k,t])=>th(SITFC[k],k,FA.ord,'c')).join('')}${vis.length>1?th('Total','tot',FA.ord,'c'):''}</tr></thead><tbody>
-      ${S.map(t=>`<tr data-a="faFunc" data-f="${t.f.id}" style="cursor:pointer"><td><b>${esc(curto[t.f.id])}</b><small>${esc(st(t.f))}</small></td>${vis.map(([k])=>`<td class="c ${t[k]?(k==='falta'||k==='branco'?'neg':''):''}">${t[k]||''}</td>`).join('')}${vis.length>1?`<td class="c"><b>${t.tot}</b></td>`:''}</tr>`).join('')}
+      ${S.map(t=>`<tr data-a="faFunc" data-f="${t.f.id}" style="cursor:pointer"><td><b>${esc(curto[t.f.id])}</b><small>${esc(st(t.f))}</small></td>${vis.map(([k])=>`<td class="c ${t[k]&&(k==='falta'||k==='branco')?'neg':''}">${t[k]||''}</td>`).join('')}${vis.length>1?`<td class="c"><b>${t.tot}</b></td>`:''}</tr>`).join('')}
       <tr class="tot"><td>TOTAL</td>${vis.map(([k])=>`<td class="c">${T[k]}</td>`).join('')}${vis.length>1?`<td class="c">${T.tot}</td>`:''}</tr></tbody></table></div></div>
-    <div><div class="relCab">Dia a dia<small>${R.length} ocorrência(s)</small></div><div class="tablebox"><table class="tFa"><thead><tr><th class="c">Dia</th><th>Nome</th><th class="c">Situação</th><th>Obs.</th></tr></thead><tbody>
-      ${R.map(x=>`<tr data-a="faFunc" data-f="${x.f.id}" style="cursor:pointer"><td class="c"><b>${x.dia.slice(8)}/${x.dia.slice(5,7)}</b> <small>${SEM[dow(x.dia)]}</small></td><td><b>${esc(curto[x.f.id])}</b></td><td class="c"><span class="sitTag sit-${x.k}" style="padding:3px 6px">${SITFN[x.k].toUpperCase()}</span></td><td>${esc(faltaObs(x))}</td></tr>`).join('')}
+    <div><div class="relCab">Dia a dia<small>${R.length} ocorrência(s) · toque no quadradinho para dar OK</small></div><div class="tablebox"><table class="tFa tBr"><thead><tr><th class="c">OK</th><th class="c">Dia</th><th>Nome</th><th class="c">Situação</th></tr></thead><tbody>
+      ${R.map(x=>`<tr class="${x.c?'brOk':''}"><td class="c"><button class="ckBr ${x.c?'on':''}" data-a="faOk" data-f="${x.f.id}" data-d="${x.dia}" aria-label="Conferido">${x.c?'✓':''}</button></td><td class="c" data-a="faFunc" data-f="${x.f.id}"><b>${x.dia.slice(8)}/${x.dia.slice(5,7)}</b><small>${SEM[dow(x.dia)]}</small></td><td data-a="faFunc" data-f="${x.f.id}"><b>${esc(curto[x.f.id])}</b>${faltaObs(x)?`<small class="${x.k==='branco'?'neg':''}">${esc(faltaObs(x))}</small>`:''}${x.c?`<small style="color:#2e7d32">✓ ${esc(confTxt(x.c))}</small>`:''}</td><td class="c" data-a="faFunc" data-f="${x.f.id}"><span class="sitTag sit-${x.k}" style="padding:3px 6px">${SITFN[x.k].toUpperCase()}</span></td></tr>`).join('')}
     </tbody></table></div></div>
-    <p class="note">Em branco = dia útil (segunda a sábado, fora domingo e feriado) sem entrada ou sem saída lançada. Almoço em branco não conta. Toque numa linha para abrir a folha do mês.</p>`:'<div class="vazioMsg">Nenhuma falta ou dia em branco neste filtro.</div>'}</section>`;
+    <p class="note">Em branco = dia útil (segunda a sábado, fora domingo e feriado) sem entrada ou sem saída; almoço em branco não conta. O quadradinho marca como conferido (fica verde); toque de novo para desfazer. Toque no nome para abrir a folha do mês.</p>`:'<div class="vazioMsg">Nada neste filtro.</div>'}</section>`;
 };
 function acaoFa(a,b){
-  if(a==='mPasso'){FA.mes=somaMes(FA.mes,Number(b.dataset.n));render();return}
+  if(a==='mPasso'){FA.mes=somaMes(FA.mes,Number(b.dataset.n));FA.dia='';render();return}
+  if((a==='fAbrir'||a==='fSeta')&&b.dataset.f==='dia'){const O=faDiaOps();
+    if(a==='fAbrir'){abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:FA.dia,muda:v=>{FA.dia=v;render()}});return}
+    let i=O.findIndex(o=>o[0]===FA.dia)+Number(b.dataset.n);if(i<0)i=O.length-1;if(i>=O.length)i=0;FA.dia=O[i][0];render();return}
   if(a==='fAbrir'||a==='fSeta'){const id=b.dataset.f,k={fazenda:'fazendas',setor:'setores',func:'funcs'}[id]||id;
-    const O=k==='fazendas'?ops(fazendas()):k==='setores'?ops(setores()):k==='funcs'?faFOps():SITF;
+    const O=k==='fazendas'?ops(fazendas()):k==='setores'?ops(setores()):k==='funcs'?faFOps():k==='confs'?CONFS:SITF;
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:FA[k],multi:true,muda:s=>{FA[k]=s;renderManter()}});else{setaMulti(FA[k],O,Number(b.dataset.n));render()}return}
   if(a==='ord'){ordenar(FA.ord,b.dataset.k);render();return}
   if(a==='exp'){exportarFa(b.dataset.v);return}
+  if(a==='faOk'){const d=b.dataset.d,f=b.dataset.f,id='conf-'+d+'|'+f;if(confDia(d,f))excluirReg('cad',id);else salvarReg('cad',{id,tipo:'conf',data:d,func:f});const y=window.scrollY;render();window.scrollTo(0,y);return}
   if(a==='faFunc'){FO.fid=b.dataset.f;FO.mes=FA.mes;FO.fazendas=null;FO.setores=null;ir('gfolha')}
 }
-function exportarFa(tipo){const R=linhasFa(),S=resumoFa(R);if(!R.length){toast('Nada neste filtro');return}const nome=`Faltas e em branco ${mesTxt(FA.mes).replace('/','-')}`;
+function exportarFa(tipo){const R=linhasFa(),S=resumoFa(R);if(!R.length){toast('Nada neste filtro');return}const per=FA.dia?dB(FA.dia):mesTxt(FA.mes);const nome=`Faltas e em branco ${per.replace(/\//g,'-')}`;
   const vis=SITF.filter(([k])=>FA.sits.has(k)),T={tot:0};vis.forEach(([k])=>T[k]=0);S.forEach(t=>{vis.forEach(([k])=>T[k]+=t[k]);T.tot+=t.tot});
   if(tipo==='xls')return gExcel(nome,[['Resumo',['Nome','Fazenda','Setor',...vis.map(x=>x[1]),'Total'],[...S.map(t=>[{v:t.f.nome},{v:fz(t.f)},{v:st(t.f)},...vis.map(([k])=>({v:t[k],s:4})),{v:t.tot,s:4}]),[{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},...vis.map(([k])=>({v:T[k],s:7})),{v:T.tot,s:7}]],[30,18,18,...vis.map(()=>11),10]],
-    ['Dia a dia',['Dia','Funcionário','Fazenda','Setor','Situação','Obs.'],R.map(x=>[{v:dB(x.dia)+' '+SEM[dow(x.dia)],s:5},{v:x.f.nome},{v:fz(x.f)},{v:st(x.f)},{v:SITFN[x.k],s:5},{v:faltaObs(x)}]),[16,30,18,18,12,30]]]);
+    ['Dia a dia',['Dia','Funcionário','Fazenda','Setor','Situação','Obs.','Conferido','Conferido por'],R.map(x=>[{v:dB(x.dia)+' '+SEM[dow(x.dia)],s:5},{v:x.f.nome},{v:fz(x.f)},{v:st(x.f)},{v:SITFN[x.k],s:5},{v:faltaObs(x)},{v:x.c?'Sim':'Não',s:5},{v:x.c?confTxt(x.c):''}]),[16,30,18,18,12,24,11,28]]]);
   const res={cab:'Resumo por funcionário',cols:[['Nome',300,'l'],['Setor',190,'l'],...vis.map(x=>[x[1],120,'c']),['Total',100,'c']],linhas:S.map(t=>[t.f.nome,st(t.f),...vis.map(([k])=>t[k]?String(t[k]):''),String(t.tot)]),
     cores:S.map(t=>[null,null,...vis.map(([k])=>t[k]&&(k==='falta'||k==='branco')?'#c62828':null),null]),total:['TOTAL','',...vis.map(([k])=>String(T[k])),String(T.tot)]};
-  const det={cab:'Dia a dia',cols:[['Dia',150,'c'],['Funcionário',300,'l'],['Situação',170,'c'],['Obs.',300,'l']],linhas:R.map(x=>[`${dB(x.dia).slice(0,5)} ${SEM[dow(x.dia)]}`,x.f.nome,SITFN[x.k],faltaObs(x)]),cores:R.map(x=>[null,null,x.k==='falta'||x.k==='branco'?'#c62828':null,null])};
-  enviarImg(`Faltas e dias em branco · ${mesNome(FA.mes)}`,tipo==='img'?[res]:[res,det],nome,tipo==='pdf')}
+  const det={cab:'Dia a dia',cols:[['Dia',150,'c'],['Funcionário',280,'l'],['Situação',160,'c'],['Obs.',240,'l'],['Conferido',260,'l']],linhas:R.map(x=>[`${dB(x.dia).slice(0,5)} ${SEM[dow(x.dia)]}`,x.f.nome,SITFN[x.k],faltaObs(x),x.c?'✓ '+confTxt(x.c):'']),cores:R.map(x=>[null,null,x.k==='falta'||x.k==='branco'?'#c62828':null,null,'#2e7d32'])};
+  enviarImg(`Faltas e dias em branco · ${FA.dia?dB(FA.dia):mesNome(FA.mes)}`,tipo==='img'&&!FA.dia?[res]:[res,det],nome,tipo==='pdf')}
 /* redesenha sem fechar a lista aberta (filtros que aplicam sozinhos) */
 function renderManter(){const ab=document.querySelector('.lista');const f=ab&&ab.closest('.fCaixa')&&ab.closest('.fCaixa').dataset.f;const sc=ab&&ab.querySelector('.lsOps')&&ab.querySelector('.lsOps').scrollTop;
   render();if(f){const b=document.querySelector(`.fCaixa[data-f="${f}"] [data-a=fAbrir]`);if(b){b.click();const n=document.querySelector('.lista .lsOps');if(n)n.scrollTop=sc||0}}}
@@ -856,7 +866,8 @@ async function acaoCfg(a,b){
       <div><span class="rot">Tipo do aparelho</span><div class="chips">${['Celular','Tablet','Computador'].map(t=>`<button data-p="tipo" data-v="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div></div>
       <div class="quadro"><span class="rot">Fazendas liberadas (só vê e lança os funcionários das marcadas)</span>${todas.length>1?`<div class="lsTodos"><button class="on" data-p="todos">Marcar todos</button><button class="off" data-p="nenhum">Desmarcar todos</button></div>`:''}
       <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:none;min-width:0"><div class="lsOps">${todas.map(n=>`<button class="lsOp ${sel.has(n)?'sel':''}" data-p="op" data-v="${esc(n)}"><span class="ck">${sel.has(n)?'✓':''}</span>${esc(n)}</button>`).join('')}</div></div></div>
-      <div class="jBtns"><button data-p="c">Cancelar</button><button class="primary" data-p="s">Salvar</button></div>`;
+      <div class="jBtns"><button data-p="c">Cancelar</button><button class="primary" data-p="s">Salvar</button><button class="vermelho" data-p="x">Excluir</button></div>
+      <p class="note">Excluir serve para tirar aparelho repetido. Se ele for usado de novo, pede a identificação outra vez.</p>`;
     janela(html(),(j,fechar)=>{const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
       j.addEventListener('click',e=>{const x=e.target.closest('[data-p]');if(!x)return;const k=x.dataset.p;
         if(k==='nome'){abrirTec({tipo:'abc',tit:'Nome do responsável',valor:nome,alvo:x,ao:v=>nome=v,ok:v=>{nome=v;redes()}});return}
@@ -864,6 +875,7 @@ async function acaoCfg(a,b){
         if(k==='todos'){todas.forEach(n=>sel.add(n));redes()}if(k==='nenhum'){sel.clear();redes()}
         if(k==='op'){const v=x.dataset.v;sel.has(v)?sel.delete(v):sel.add(v);redes()}
         if(k==='c')fechar();
+        if(k==='x'){confirmarExcluir(`Excluir o aparelho <b>${esc(ap.nome||'')}</b> (${esc(ap.tipo||'')})?${disp&&disp.id===id?' É este aparelho: ele vai pedir a identificação de novo.':''}`,()=>{excluirReg('aparelhos',id);if(db.cad['perm-'+id])excluirReg('cad','perm-'+id);fechar();if(disp&&disp.id===id){disp=null;gravar(K.disp,null);ir('inicio');identificar(()=>{})}else render()});return}
         if(k==='s'){if(!sel.size){toast('Marque pelo menos uma fazenda');return}if(!nome.trim()){toast('Informe o nome do responsável');return}
           if(nome.trim()!==ap.nome||tipo!==ap.tipo){salvarReg('aparelhos',Object.assign({},ap,{nome:nome.trim(),tipo}));if(disp&&disp.id===id){disp=Object.assign({},disp,{nome:nome.trim(),tipo});gravar(K.disp,disp)}}
           salvarReg('cad',{id:'perm-'+id,tipo:'perm',disp:id,fazendas:sel.size===todas.length?null:[...sel]});fechar();render()}})})}

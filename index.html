@@ -45,5 +45,6 @@
 })();
 </script>
 <style>body:not(.naInicio) #btnMenuFJK{display:none!important}</style><script>try{if(/[?&]menu=1/.test(location.search))localStorage.setItem('fjkMenu','1');if(localStorage.getItem('fjkMenu')==='1')document.getElementById('btnMenuFJK').hidden=false}catch(e){}</script>
+<script>try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}</script>
 </body>
 </html>

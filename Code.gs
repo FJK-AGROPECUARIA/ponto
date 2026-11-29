@@ -35,7 +35,7 @@ const COLS = {
   pontos: [['Data', r => br(r.data)], ['Funcionário', r => r._nome || r.func], ['Entrada', 'ent'], ['Almoço início', 'almI'], ['Almoço fim', 'almF'], ['Saída', 'sai'], ['Situação', r => SITN[r.sit || ''] || ''], ['Obs', 'obs'], ['Lançado por', 'por']],
   feriados: [['Data', r => br(r.data)], ['Feriado', 'nome']],
   aparelhos: [['Responsável', 'nome'], ['Tipo', 'tipo'], ['Primeiro acesso', r => br(r.primeiro)], ['Último acesso', r => br(r.ultimo)]],
-  cad: [['Tipo', r => r.tipo === 'fazenda' ? 'Fazenda' : r.tipo === 'setor' ? 'Setor' : 'Acesso do aparelho'], ['Nome', r => r.nome || ''], ['Fazendas liberadas', r => r.tipo === 'perm' ? (r.fazendas ? r.fazendas.join(', ') : 'todas') : '']],
+  cad: [['Tipo', r => r.tipo === 'fazenda' ? 'Fazenda' : r.tipo === 'setor' ? 'Setor' : r.tipo === 'conf' ? 'Dia em branco conferido' : 'Acesso do aparelho'], ['Nome', r => r.tipo === 'conf' ? br(r.data) + ' · ' + (r._nome || r.func) + ' · por ' + (r.por || '') : (r.nome || '')], ['Fazendas liberadas', r => r.tipo === 'perm' ? (r.fazendas ? r.fazendas.join(', ') : 'todas') : '']],
   edicoes: [['Editado em', r => r.quando ? Utilities.formatDate(new Date(r.quando), 'America/Belem', 'dd/MM/yyyy HH:mm') : ''], ['Aparelho', 'disp'], ['Tipo do aparelho', 'dtipo'], ['Perfil', 'perfil'], ['Funcionário', 'nome'], ['Dia', r => br(r.data)],
     ['Campo', r => CAMPN[r.campo] || r.campo], ['Tipo', r => TIPN[r.tipo] || r.tipo], ['Antes', r => vEd(r.campo, r.antes)], ['Depois', r => vEd(r.campo, r.depois)]],
   cfg: [['Entrada', 'ent'], ['Almoço início', 'almI'], ['Almoço fim', 'almF'], ['Saída', 'sai'], ['Saída sábado', 'saiSab']]
