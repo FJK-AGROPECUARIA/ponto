@@ -335,3 +335,6 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 /* títulos da tabela fixos abaixo da barra do menu */
 .tablebox.stk{overflow:visible}
 .tablebox.stk thead th{position:sticky;top:var(--barH,64px);z-index:20;background:#fff;box-shadow:0 2px 0 var(--line)}
+.sit-folgab{background:#ede7f6;color:#4527a0}
+.chHoras{margin:8px 0 4px}
+.chHoras button{flex:1 1 45%}
