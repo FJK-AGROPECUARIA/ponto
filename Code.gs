@@ -22,9 +22,12 @@
 const PASTA = 'FJK - REGISTRO DE PONTO';
 const SITE = 'https://fjk-agropecuaria.github.io/ponto/';
 const ARQS_CODIGO = ['index.html', 'app.js', 'estilo.css', 'sw.js', 'manifest.json', 'versao.json'];
-const ABAS = { funcs: 'Funcionários', pontos: 'Pontos', feriados: 'Feriados', aparelhos: 'Aparelhos', cfg: 'Configurações', cad: 'Fazendas e setores' };
+const ABAS = { funcs: 'Funcionários', pontos: 'Pontos', feriados: 'Feriados', aparelhos: 'Aparelhos', cfg: 'Configurações', cad: 'Fazendas e setores', edicoes: 'Edições' };
 const SITN = { '': '', falta: 'Falta', folga: 'Folga', atestado: 'Atestado', ferias: 'Férias', feriado: 'Feriado' };
 
+const CAMPN = { ent: 'Entrada', almI: 'Almoço início', almF: 'Almoço fim', sai: 'Saída', sit: 'Situação', obs: 'Observação' };
+const TIPN = { alterou: 'Alterou', apagou: 'Apagou', atraso: 'Lançou depois do dia' };
+function vEd(k, v) { return !v ? '' : v === '-' ? 'sem almoço' : k === 'sit' ? (SITN[v] || v) : v; }
 function br(k) { if (!k) return ''; const p = String(k).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : k; }
 /* colunas legíveis de cada aba (o registro completo fica na coluna "json") */
 const COLS = {
@@ -33,6 +36,8 @@ const COLS = {
   feriados: [['Data', r => br(r.data)], ['Feriado', 'nome']],
   aparelhos: [['Responsável', 'nome'], ['Tipo', 'tipo'], ['Primeiro acesso', r => br(r.primeiro)], ['Último acesso', r => br(r.ultimo)]],
   cad: [['Tipo', r => r.tipo === 'fazenda' ? 'Fazenda' : r.tipo === 'setor' ? 'Setor' : 'Acesso do aparelho'], ['Nome', r => r.nome || ''], ['Fazendas liberadas', r => r.tipo === 'perm' ? (r.fazendas ? r.fazendas.join(', ') : 'todas') : '']],
+  edicoes: [['Editado em', r => r.quando ? Utilities.formatDate(new Date(r.quando), 'America/Belem', 'dd/MM/yyyy HH:mm') : ''], ['Aparelho', 'disp'], ['Tipo do aparelho', 'dtipo'], ['Perfil', 'perfil'], ['Funcionário', 'nome'], ['Dia', r => br(r.data)],
+    ['Campo', r => CAMPN[r.campo] || r.campo], ['Tipo', r => TIPN[r.tipo] || r.tipo], ['Antes', r => vEd(r.campo, r.antes)], ['Depois', r => vEd(r.campo, r.depois)]],
   cfg: [['Entrada', 'ent'], ['Almoço início', 'almI'], ['Almoço fim', 'almF'], ['Saída', 'sai'], ['Saída sábado', 'saiSab']]
 };
 function saida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
