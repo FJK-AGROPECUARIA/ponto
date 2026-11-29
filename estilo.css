@@ -241,3 +241,4 @@ html{-webkit-tap-highlight-color:transparent}
 .linNovo .ordem span{font-size:.58rem;text-align:center;text-transform:uppercase;letter-spacing:.04em}
 .linNovo .ordem button{padding:7px 8px;font-size:.82rem}
 .linNovo .ordem>div{display:flex;gap:4px}
+.btsCad{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}.btsCad button{padding:10px 4px;font-size:.9rem;line-height:1.15}

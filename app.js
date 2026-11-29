@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='16';
+const VERSAO='17';
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad'];
@@ -166,6 +166,7 @@ async function sincronizar(manual){
       if(!a||String(x.alt||'')>String(a.alt||'')){db[t][x.id]=x;mud=true}}));   // vale sempre a alteração mais nova
     // o que ainda está na fila deste aparelho continua valendo
     fila.forEach(f=>{const a=db[f.tab][f.dados.id];if(!a||String(f.dados.alt)>=String(a.alt||''))db[f.tab][f.dados.id]=f.dados});
+    if(disp){const ap=db.aparelhos[disp.id];if(ap&&!ap.del&&(ap.nome!==disp.nome||ap.tipo!==disp.tipo)){disp=Object.assign({},disp,{nome:ap.nome,tipo:ap.tipo});gravar(K.disp,disp);mostraDisp()}}
     gravar(K.db,db);gravar(K.sync,j.ate||'');gravar(K.ult,agora());online=true;
     if(mud&&!ocupado())render();
   }catch(e){online=false;if(manual)toast('Sem conexão com a nuvem')}
@@ -606,7 +607,7 @@ RENDER.gfunc=()=>{
   const L=funcs().filter(f=>FZ.has(fz(f))&&SE.has(st(f))&&FU.status.has(f.ativo===false?'inativo':'ativo'));
   const o=FU.ord,v=f=>o.k==='setor'?st(f)+f.nome:o.k==='fazenda'?fz(f)+st(f)+f.nome:f.nome;L.sort((a,b)=>ordPt(v(a),v(b))*o.d);
   return `<section class="panel"><div class="filtros">${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FZ,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(SE,ops(setores()),'Setor'))}${filtroHtml('status','Situação',txtMulti(FU.status,stOps,'Situação'))}</div>
-    <div class="row"><button class="verde" data-a="novoF">＋ Novo funcionário</button><button data-a="cadFS">🏷 Fazendas e setores</button></div>
+    <div class="btsCad"><button class="verde" data-a="novoF">＋ Novo funcionário</button><button data-a="cadFS" data-t="fazenda">🏡 Fazendas</button><button data-a="cadFS" data-t="setor">🏷 Setores</button></div>
     ${L.length?`<div class="tablebox"><table><thead><tr>${th('Nome','nome',FU.ord)}${th('Fazenda','fazenda',FU.ord)}${th('Setor','setor',FU.ord)}<th class="c">Situação</th></tr></thead><tbody>
     ${L.map(f=>`<tr data-a="edF" data-f="${f.id}" style="cursor:pointer"><td><b>${esc(f.nome)}</b></td><td>${esc(fz(f))}</td><td>${esc(st(f))}</td><td class="c">${f.ativo===false?'<span class="neg">Inativo</span>':'Ativo'}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">${L.length} funcionário(s). Toque para editar.</p>`:'<div class="vazioMsg">Nenhum funcionário neste filtro.</div>'}</section>`;
@@ -616,18 +617,18 @@ async function acaoFunc(a,b){
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:FU[k],multi:true,muda:s=>{FU[k]=s;renderManter()}});else{setaMulti(FU[k],O,Number(b.dataset.n));render()}return}
   if(a==='ord'){ordenar(FU.ord,b.dataset.k);render();return}
   if(a==='novoF'){formFunc(null);return}
-  if(a==='cadFS'){telaCad();return}
+  if(a==='cadFS'){telaCad(b.dataset.t);return}
   if(a==='edF'){if(!await liberarEdicao())return;formFunc(b.dataset.f)}
 }
 /* ---------- cadastro de fazendas e setores ---------- */
 function novoCad(tipo,depois){abrirTec({tipo:'abc',tit:tipo==='fazenda'?'Nome da nova fazenda':'Nome do novo setor',valor:'',ok:n=>{n=(n||'').trim();if(!n)return;
   const ja=vivos('cad').find(c=>c.tipo===tipo&&c.nome.toLowerCase()===n.toLowerCase());if(ja){depois&&depois(ja.nome);return}
   salvarReg('cad',{id:uid(),tipo,nome:n});depois&&depois(n)}})}
-function telaCad(){
+function telaCad(so){
   const html=()=>{const bloco=(tipo,tit)=>{const l=(tipo==='fazenda'?fazendas():setores()).filter(x=>!/^Sem /.test(x));
     return `<div class="quadro"><span class="rot">${tit}</span>${l.map(n=>`<div class="itemLista" data-c="ed" data-t="${tipo}" data-n="${esc(n)}"><div><b>${esc(n)}</b><small>${funcs().filter(f=>(tipo==='fazenda'?fz(f):st(f))===n).length} funcionário(s)</small></div><span>✏️</span></div>`).join('')||'<p class="note">Nenhum cadastro.</p>'}
       <button class="verde" data-c="novo" data-t="${tipo}">＋ ${tipo==='fazenda'?'Nova fazenda':'Novo setor'}</button></div>`};
-    return `<h3>Fazendas e setores</h3>${bloco('fazenda','Fazendas')}${bloco('setor','Setores')}`};
+    return so==='setor'?`<h3>Setores</h3>${bloco('setor','Setores')}`:`<h3>Fazendas</h3>${bloco('fazenda','Fazendas')}`};
   janela(html(),(j,fechar)=>{const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
     j.addEventListener('click',async e=>{const b=e.target.closest('[data-c]');if(!b)return;const tipo=b.dataset.t;
       if(b.dataset.c==='novo'){novoCad(tipo,()=>{redes();render()});return}
@@ -704,7 +705,7 @@ RENDER.gcfg=()=>{const c=cfg(),ap=vivos('aparelhos').sort((a,b)=>String(b.ultimo
     <div><span class="rot">Registro de Ponto</span><button class="campo" data-tec="1" data-a="cfgS" data-k="sReg">${esc(c.sReg)}</button></div>
     <div><span class="rot">Gestão (ver)</span><button class="campo" data-tec="1" data-a="cfgS" data-k="sGest">${esc(c.sGest)}</button></div>
     <div><span class="rot">Editar / ajustar</span><button class="campo" data-tec="1" data-a="cfgS" data-k="sEdit">${esc(c.sEdit)}</button></div></div></section>
-   <section class="panel"><h2>Aparelhos</h2><p class="note">Toque num aparelho para liberar as fazendas que ele pode acessar.</p>${ap.length?ap.map(a=>{const p=permDe(a.id);return `<div class="itemLista" data-a="perm" data-d="${a.id}"><div><b>${esc(a.nome)}</b> · ${esc(a.tipo||'')}<small>Fazendas: <b>${p?esc(p.join(', ')||'nenhuma'):'todas'}</b></small><small>1º acesso ${a.primeiro?dB(a.primeiro.slice(0,10)):'—'} · último ${a.ultimo?dB(a.ultimo.slice(0,10)):'—'}${disp&&a.id===disp.id?' · <b>este aparelho</b>':''}</small></div><span>✏️</span></div>`}).join(''):'<p class="note">Nenhum aparelho registrado.</p>'}
+   <section class="panel"><h2>Aparelhos</h2><p class="note">Toque num aparelho para editar o nome, o tipo e as fazendas que ele pode acessar.</p>${ap.length?ap.map(a=>{const p=permDe(a.id);return `<div class="itemLista" data-a="perm" data-d="${a.id}"><div><b>${esc(a.nome)}</b> · ${esc(a.tipo||'')}<small>Fazendas: <b>${p?esc(p.join(', ')||'nenhuma'):'todas'}</b></small><small>1º acesso ${a.primeiro?dB(a.primeiro.slice(0,10)):'—'} · último ${a.ultimo?dB(a.ultimo.slice(0,10)):'—'}${disp&&a.id===disp.id?' · <b>este aparelho</b>':''}</small></div><span>✏️</span></div>`}).join(''):'<p class="note">Nenhum aparelho registrado.</p>'}
     <button data-a="meuDisp">✏️ Alterar a identificação deste aparelho</button></section>
    <section class="panel"><h2>Nuvem (Google Script)</h2>
     <div><span class="rot">Link do Google Script (/exec)</span><button class="campo" data-tec="1" data-a="cfgApi" style="font-size:.8rem;word-break:break-all">${apiUrl()?esc(apiUrl()):'<span class="vazio">Toque para colar o link</span>'}</button></div>
@@ -715,17 +716,23 @@ async function acaoCfg(a,b){
   if(a==='cfgH'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:'Horário',valor:c[k],alvo:b,validar:v=>k==='saiSab'?(min(v)<=min(c.ent)?'A saída do sábado tem que ser depois da entrada':''):validaOrdem({ent:c.ent,almI:c.almI,almF:c.almF,sai:c.sai,[k]:''},k,v),ok:v=>{if(!v)return;salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='cfgS'){const k=b.dataset.k;abrirTec({tipo:'num',tit:'Nova senha',valor:'',alvo:b,ok:v=>{if(!/^\d{4,8}$/.test(v)){toast('A senha deve ter de 4 a 8 números');return}salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='meuDisp')identificar(()=>render());
-  if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual||todas);
-    const html=()=>`<h3>Fazendas liberadas</h3><p class="note">${esc(ap.nome)} · ${esc(ap.tipo||'')}. Este aparelho só vê e lança os funcionários das fazendas marcadas.</p>
-      <div class="quadro">${todas.length>1?`<div class="lsTodos"><button class="on" data-p="todos">Marcar todos</button><button class="off" data-p="nenhum">Desmarcar todos</button></div>`:''}
+  if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual||todas);let nome=ap.nome||'',tipo=ap.tipo||'';
+    const html=()=>`<h3>Editar aparelho</h3>
+      <div class="g2"><div><span class="rot">Nome do responsável</span><button class="campo" data-tec="1" data-p="nome">${nome?esc(nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
+      <div><span class="rot">Tipo do aparelho</span><div class="chips">${['Celular','Tablet','Computador'].map(t=>`<button data-p="tipo" data-v="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div></div>
+      <div class="quadro"><span class="rot">Fazendas liberadas (só vê e lança os funcionários das marcadas)</span>${todas.length>1?`<div class="lsTodos"><button class="on" data-p="todos">Marcar todos</button><button class="off" data-p="nenhum">Desmarcar todos</button></div>`:''}
       <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:none;min-width:0"><div class="lsOps">${todas.map(n=>`<button class="lsOp ${sel.has(n)?'sel':''}" data-p="op" data-v="${esc(n)}"><span class="ck">${sel.has(n)?'✓':''}</span>${esc(n)}</button>`).join('')}</div></div></div>
       <div class="jBtns"><button data-p="c">Cancelar</button><button class="primary" data-p="s">Salvar</button></div>`;
     janela(html(),(j,fechar)=>{const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
       j.addEventListener('click',e=>{const x=e.target.closest('[data-p]');if(!x)return;const k=x.dataset.p;
+        if(k==='nome'){abrirTec({tipo:'abc',tit:'Nome do responsável',valor:nome,alvo:x,ao:v=>nome=v,ok:v=>{nome=v;redes()}});return}
+        if(k==='tipo'){tipo=x.dataset.v;redes();return}
         if(k==='todos'){todas.forEach(n=>sel.add(n));redes()}if(k==='nenhum'){sel.clear();redes()}
         if(k==='op'){const v=x.dataset.v;sel.has(v)?sel.delete(v):sel.add(v);redes()}
         if(k==='c')fechar();
-        if(k==='s'){if(!sel.size){toast('Marque pelo menos uma fazenda');return}salvarReg('cad',{id:'perm-'+id,tipo:'perm',disp:id,fazendas:sel.size===todas.length?null:[...sel]});fechar();render()}})})}
+        if(k==='s'){if(!sel.size){toast('Marque pelo menos uma fazenda');return}if(!nome.trim()){toast('Informe o nome do responsável');return}
+          if(nome.trim()!==ap.nome||tipo!==ap.tipo){salvarReg('aparelhos',Object.assign({},ap,{nome:nome.trim(),tipo}));if(disp&&disp.id===id){disp=Object.assign({},disp,{nome:nome.trim(),tipo});gravar(K.disp,disp)}}
+          salvarReg('cad',{id:'perm-'+id,tipo:'perm',disp:id,fazendas:sel.size===todas.length?null:[...sel]});fechar();render()}})})}
   if(a==='cfgApi'){if(TOUCH&&navigator.clipboard&&navigator.clipboard.readText){try{const t=(await navigator.clipboard.readText()).trim();if(/^https:\/\/script\.google\.com\/.+\/exec$/.test(t)){perguntar('Usar o link copiado?',esc(t),'Usar','#1f8f4e',()=>{gravar(K.api,t);gravar(K.sync,'');render();sincronizar(true)});return}}catch(e){}}
     abrirTec({tipo:'abc',tit:'Link do Google Script',valor:apiUrl(),alvo:b,ok:v=>{gravar(K.api,v.trim());gravar(K.sync,'');render();sincronizar(true)}})}
   if(a==='sinc'){await sincronizar(true);render()}
