@@ -71,7 +71,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .note{font-size:.85rem;color:var(--muted);margin:0}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:#fff;padding:10px 16px;border-radius:99px;font-weight:600;max-width:90vw;text-align:center;z-index:60}
 /* ---------- filtros (nome, setas ◀ ▶ e caixa) ---------- */
-.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
+.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px}
 .fLin{display:flex;gap:6px;align-items:stretch;min-width:0}
 .fLbl{flex:0 0 78px;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px 4px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--fg);font-weight:700;font-size:.68rem;line-height:1.1}
 .gSeta{flex:0 0 42px;padding:0;font-size:1.1rem;background:var(--accent);color:#fff;border-color:var(--accent)}

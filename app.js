@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='5';
+const VERSAO='6';
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad'];
@@ -92,7 +92,7 @@ function feriadosIniciais(){
 function jornada(dia){
   const c=cfg(),d=dow(dia);
   if(d===0||feriado(dia))return 0;
-  if(d===6)return Math.max(0,Math.min(min(c.saiSab),min(c.almI))-min(c.ent))+Math.max(0,min(c.saiSab)-min(c.almF));
+  if(d===6){const s=min(c.saiSab);return s<=min(c.almF)?Math.max(0,s-min(c.ent)):(min(c.almI)-min(c.ent))+(s-min(c.almF))}
   return (min(c.almI)-min(c.ent))+(min(c.sai)-min(c.almF));
 }
 const especial=dia=>dow(dia)===0||!!feriado(dia);
@@ -113,6 +113,7 @@ function calc(p,dia){
   const e=min(p.ent);let s=min(p.sai);if(s<=e)s+=1440;
   let ai,af;
   if(p.almI||p.almF){ai=p.almI?min(p.almI):min(c.almI);af=p.almF?min(p.almF):min(c.almF);if(af<ai)af+=1440}
+  else if(dow(dia)===6&&s<=min(c.almF)){ai=af=0} // sábado até o fim do almoço: sem almoço
   else{ai=min(c.almI);af=min(c.almF)}
   r.alm=Math.max(0,Math.min(af,s)-Math.max(ai,e));
   r.trab=s-e-r.alm;r.saldo=r.trab-jor;
@@ -120,10 +121,12 @@ function calc(p,dia){
   return r;
 }
 /* resumo do mês de um funcionário */
+/* início do controle do funcionário: data do cadastro ou o primeiro registro, o que vier antes */
+function inicioFunc(fid){const f=db.funcs[fid]||{};let i=f.criado||'9999';for(const p of Object.values(db.pontos))if(p.func===fid&&!p.del&&p.data<i)i=p.data;return i}
 function resumoMes(fid,mes){
-  const t={dias:0,faltas:0,abono:0,semReg:0,inc:0,jor:0,trab:0,heU:0,heE:0,menos:0,saldo:0,linhas:[]};const hj=hoje();
+  const t={dias:0,faltas:0,abono:0,semReg:0,inc:0,jor:0,trab:0,heU:0,heE:0,menos:0,saldo:0,linhas:[]};const hj=hoje(),ini=inicioFunc(fid);t.ini=ini;
   diasDoMes(mes).forEach(dia=>{const p=ponto(dia,fid),r=calc(p,dia);t.linhas.push({dia,p,r});
-    if(dia>hj)return;
+    r.antes=dia<ini&&r.vazio;if(dia>hj||r.antes)return;
     t.jor+=r.vazio?0:r.jor;
     if(r.vazio){if(r.jor>0)t.semReg++;return}
     if(r.inc){t.inc++;return}
@@ -202,7 +205,8 @@ function janela(html,montar,obrig){
   document.body.appendChild(f);document.body.classList.add('travado');
   const fechar=()=>{f.remove();fecharTec();if(!document.querySelector('.fundo'))document.body.classList.remove('travado')};
   f.querySelector('.jFechar').onclick=fechar;if(obrig)f.querySelector('.jFechar').remove();
-  f.addEventListener('click',e=>{if(e.target===f&&!obrig)fechar()});
+  let desceuFundo=false;f.addEventListener('pointerdown',e=>{desceuFundo=e.target===f&&!toqueFora});
+  f.addEventListener('click',e=>{if(e.target===f&&desceuFundo&&!obrig)fechar();desceuFundo=false});
   if(montar)montar(f.querySelector('.janela'),fechar);return fechar;
 }
 function perguntar(tit,txt,sim,cor,ok){janela(`<h3>${esc(tit)}</h3>${txt?`<p class="note">${txt}</p>`:''}<div class="jBtns"><button data-j="n" class="verde">Cancelar</button><button data-j="s" style="background:${cor};border-color:${cor};color:#fff">${sim}</button></div>`,
@@ -213,7 +217,9 @@ function fecharTudo(){document.querySelectorAll('.fundo,.lista').forEach(x=>x.re
 
 /* ---------- teclado próprio (celular/tablet); no computador, teclado do computador ---------- */
 let TEC=null;
-function fecharTec(){if(TEC){TEC.el.remove();if(TEC.alvo)TEC.alvo.classList.remove('ativo');TEC=null;document.body.classList.remove('comteclado')}}
+function fecharTec(adiar){if(TEC){TEC.el.remove();if(TEC.alvo)TEC.alvo.classList.remove('ativo');TEC=null;
+  // fechando por um toque fora: a tela só volta ao lugar depois do toque (senão o toque cai em outro lugar)
+  if(adiar)setTimeout(()=>{if(!TEC)document.body.classList.remove('comteclado')},450);else document.body.classList.remove('comteclado')}}
 const fmtHora=b=>{if(!b)return '';if(b.length<=2)return b+':00';const h=b.slice(0,b.length-2),m=b.slice(-2);return h+':'+m};
 function horaValida(b){if(!b)return '';const t=fmtHora(b),[h,m]=t.split(':').map(Number);if(h>23||m>59)return null;return pad(h)+':'+pad(m)}
 /* op: {tipo:'hora'|'num'|'abc', tit, valor, ok(v), ao(v) (enquanto digita), voltar(), alvo, rapidos:[...] } */
@@ -267,22 +273,27 @@ function tecTecla(b){
   else if(k==='volta'){const v=op.voltar;if(v){if(!tecOk(true))return;v()}else tecCancelar();return}
   if(op.ao)op.ao(TEC.buf);desenhaTec();
 }
-function tecOk(semFechar){
+function tecOk(adiar){
   const op=TEC.op;let v=TEC.buf;
   if(op.tipo==='hora'){if(!v&&!TEC.limpo&&TOUCH)v=(op.valor||'').replace(':','');v=horaValida(v.replace(/\D/g,''));if(v===null){toast('Hora inválida');return false}}
   else v=v.trim();
-  const f=op.ok;fecharTec();if(f)f(v);return true;
+  const f=op.ok;fecharTec(adiar);if(f)f(v);return true;
 }
 function tecCancelar(){const f=TEC.op.cancelar;fecharTec();if(f)f()}
 document.addEventListener('click',e=>{const b=e.target.closest('.teclado button');if(b){e.preventDefault();if(b._lp){b._lp=false;return}tecTecla(b)}});
 let lpT=null;document.addEventListener('pointerdown',e=>{const b=e.target.closest('.teclado button[data-lp]');clearTimeout(lpT);if(!b)return;lpT=setTimeout(()=>{if(!TEC)return;b._lp=true;TEC.buf+=b.dataset.lp;if(TEC.op.ao)TEC.op.ao(TEC.buf);desenhaTec()},450)});document.addEventListener('pointerup',()=>clearTimeout(lpT));
-/* toque fora do teclado e do campo: fecha sem salvar */
-document.addEventListener('pointerdown',e=>{if(!TEC)return;if(e.target.closest('.teclado')||e.target.closest('[data-tec]')||e.target.closest('.lista'))return;tecCancelar()},true);
+/* toque fora do teclado (outro campo, botão, tela): guarda o que foi digitado e segue para onde tocou */
+let toqueFora=false;
+document.addEventListener('pointerdown',e=>{if(!TEC)return;if(e.target.closest('.teclado')||e.target.closest('.lista'))return;
+  if(!tecOk(true)){e.preventDefault();e.stopPropagation();return}toqueFora=true;setTimeout(()=>toqueFora=false,1500)},true);
+/* se a tela foi redesenhada ao guardar, o toque vai para o que está agora naquele ponto */
+document.addEventListener('click',e=>{if(!toqueFora)return;toqueFora=false;if(e.target.isConnected)return;
+  const el=document.elementFromPoint(e.clientX,e.clientY);e.stopPropagation();e.preventDefault();if(el)el.click()},true);
 
 /* ---------- caixa de seleção (abre abaixo do campo; sem espaço, acima) ---------- */
 /* op: {alvo (elemento .fCaixa), ops:[[valor,texto]], sel:Set|valor, multi, muda(sel)} */
 function abrirLista(op){
-  const ja=op.alvo.querySelector('.lista');document.querySelectorAll('.lista').forEach(x=>x.remove());if(ja)return; // tocar de novo fecha
+  const ja=op.alvo.querySelector('.lista');document.querySelectorAll('.lista:not(.fixa)').forEach(x=>x.remove());if(ja)return; // tocar de novo fecha
   fecharTec();
   const l=document.createElement('div');l.className='lista';op.alvo.appendChild(l);
   let busca='';
@@ -301,11 +312,11 @@ function abrirLista(op){
     if(k==='nenhum'){sel.clear();op.muda(sel);des();return}
     if(k==='op'){const v=b.dataset.v;if(op.multi){sel.has(v)?sel.delete(v):sel.add(v);op.muda(sel);des()}else{l.remove();op.muda(v)}}});
 }
-document.addEventListener('pointerdown',e=>{if(e.target.closest('.lista')||e.target.closest('.teclado')||e.target.closest('.fCaixa'))return;document.querySelectorAll('.lista').forEach(x=>x.remove())},true);
+document.addEventListener('pointerdown',e=>{if(e.target.closest('.lista')||e.target.closest('.teclado')||e.target.closest('.fCaixa'))return;document.querySelectorAll('.lista:not(.fixa)').forEach(x=>x.remove())},true);
 /* filtro no padrão Tratos: nome, setas ◀ ▶ e caixa */
 function filtroHtml(id,rot,txt,tag){return `<div class="fLin"><span class="fLbl">${rot}</span><button class="gSeta" data-a="fSeta" data-f="${id}" data-n="-1">◀</button><div class="fCaixa" data-f="${id}"><button class="campo" data-a="fAbrir" data-f="${id}"><span>${txt}</span>${tag?`<i>${tag}</i>`:''}</button></div><button class="gSeta" data-a="fSeta" data-f="${id}" data-n="1">▶</button></div>`}
 /* texto de um filtro de várias opções */
-function txtMulti(sel,ops,nome){if(!sel.size||sel.size===ops.length)return nome;if(sel.size===1){const o=ops.find(o=>sel.has(o[0]));return o?o[1]:nome}return `${sel.size} selecionados`}
+function txtMulti(sel,ops,nome){const n=ops.filter(o=>sel.has(o[0])).length;if(n===ops.length)return nome;if(!n)return 'Nenhum';if(n===1){const o=ops.find(o=>sel.has(o[0]));return o[1]}return `${n} selecionados`}
 /* setas num filtro de várias opções: passa para uma opção de cada vez (no fim, volta a todas) */
 function setaMulti(sel,ops,n){const vs=ops.map(o=>o[0]);let i=sel.size===1?vs.indexOf([...sel][0]):-1;i+=n;sel.clear();if(i<0||i>=vs.length){vs.forEach(v=>sel.add(v));if(i<-1)return}else sel.add(vs[i])}
 /* filtro de data: ◀ caixa ▶ */
@@ -493,7 +504,7 @@ RENDER.gfolha=()=>{
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · Folha de ponto</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Entrada</th><th class="c">Alm.<br>início</th><th class="c">Alm.<br>fim</th><th class="c">Saída</th><th class="c">Trab.</th><th class="c">Extra</th><th>Obs.</th></tr></thead><tbody>
     ${t.linhas.map(({dia,p,r})=>{const c=cfg(),sit=p&&p.sit,fut=dia>hoje();const al=(k,d)=>p&&p[k]?p[k]:(p&&p.ent&&p.sai&&!sit?`<span style="color:#9aa4ab;font-style:italic">${d}</span>`:'');
-      const obs=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',sit?SITN[sit]:'',p&&p.obs||'',!fut&&r.vazio&&r.jor>0?'<span class="neg">sem lançamento</span>':'',r.inc?'<span style="color:var(--warn)">falta horário</span>':''].filter(Boolean).join(' · ');
+      const obs=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',sit?SITN[sit]:'',p&&p.obs||'',!fut&&!r.antes&&r.vazio&&r.jor>0?'<span class="neg">sem lançamento</span>':'',r.inc?'<span style="color:var(--warn)">falta horário</span>':''].filter(Boolean).join(' · ');
       return `<tr data-a="fDia" data-d="${dia}" style="cursor:pointer;${especial(dia)?'background:#f6f3fb':''}"><td class="c"><b>${dia.slice(8)}</b> <small>${SEM[dow(dia)]}</small></td><td class="c">${p&&p.ent||''}</td><td class="c">${al('almI',c.almI)}</td><td class="c">${al('almF',c.almF)}</td><td class="c">${p&&p.sai||''}</td><td class="c">${r.vazio||r.inc||r.abono?'':hm(r.trab)}</td><td class="c ${clsS(r.saldo)}">${r.saldo==null||r.abono?'':hmS(r.saldo)}</td><td class="obs">${obs}</td></tr>`}).join('')}
     </tbody></table></div></div>
     ${quadroTotais(t)}
@@ -588,7 +599,7 @@ function telaCad(){
 }
 function formFunc(id){
   const ult=ler('rp_ultSetor',''),ultF=ler('rp_ultFaz','');
-  const f=Object.assign({id:uid(),nome:'',fazenda:ultF,setor:ult,ativo:true},id?db.funcs[id]:{});
+  const f=Object.assign({id:uid(),nome:'',fazenda:ultF,setor:ult,ativo:true,criado:hoje()},id?db.funcs[id]:{});
   const html=()=>`<h3>${id?'Editar funcionário':'Novo funcionário'}</h3>
     <div><span class="rot">Nome</span><button class="campo" data-tec="1" data-j="nome">${f.nome?esc(f.nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
     <div class="g2"><div><span class="rot">Fazenda</span><div class="fCaixa" data-f="jFaz"><button class="campo" data-j="fazenda">${f.fazenda?esc(f.fazenda):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div>
@@ -662,7 +673,7 @@ async function acaoCfg(a,b){
   if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual||todas);
     const html=()=>`<h3>Fazendas liberadas</h3><p class="note">${esc(ap.nome)} · ${esc(ap.tipo||'')}. Este aparelho só vê e lança os funcionários das fazendas marcadas.</p>
       <div class="quadro">${todas.length>1?`<div class="lsTodos"><button class="on" data-p="todos">Marcar todos</button><button class="off" data-p="nenhum">Desmarcar todos</button></div>`:''}
-      <div class="lista" style="position:static;box-shadow:none;border:0;padding:0;max-height:none;min-width:0"><div class="lsOps">${todas.map(n=>`<button class="lsOp ${sel.has(n)?'sel':''}" data-p="op" data-v="${esc(n)}"><span class="ck">${sel.has(n)?'✓':''}</span>${esc(n)}</button>`).join('')}</div></div></div>
+      <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:none;min-width:0"><div class="lsOps">${todas.map(n=>`<button class="lsOp ${sel.has(n)?'sel':''}" data-p="op" data-v="${esc(n)}"><span class="ck">${sel.has(n)?'✓':''}</span>${esc(n)}</button>`).join('')}</div></div></div>
       <div class="jBtns"><button data-p="c">Cancelar</button><button class="primary" data-p="s">Salvar</button></div>`;
     janela(html(),(j,fechar)=>{const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
       j.addEventListener('click',e=>{const x=e.target.closest('[data-p]');if(!x)return;const k=x.dataset.p;
@@ -704,7 +715,7 @@ function exportarDia(tipo){const dia=D.dia,S=secoesDia();const tit=`Ponto do dia
   enviarImg(tit,S,nome,tipo==='pdf')}
 function linhasFolha(fid,mes){const t=resumoMes(fid,mes),c=cfg();return {t,linhas:t.linhas.map(({dia,p,r})=>{const fut=dia>hoje();
   return [`${dia.slice(8)} ${SEM[dow(dia)]}`,p&&p.ent||'',p&&p.almI||(p&&p.ent&&p.sai&&!p.sit?'('+c.almI+')':''),p&&p.almF||(p&&p.ent&&p.sai&&!p.sit?'('+c.almF+')':''),p&&p.sai||'',r.vazio||r.inc||r.abono?'':hm(r.trab),r.saldo==null||r.abono?'':hmS(r.saldo),
-    [feriado(dia)?'Feriado: '+feriado(dia).nome:'',p&&p.sit?SITN[p.sit]:'',p&&p.obs||'',!fut&&r.vazio&&r.jor>0?'sem lançamento':''].filter(Boolean).join(' · ')]}),
+    [feriado(dia)?'Feriado: '+feriado(dia).nome:'',p&&p.sit?SITN[p.sit]:'',p&&p.obs||'',!fut&&!r.antes&&r.vazio&&r.jor>0?'sem lançamento':''].filter(Boolean).join(' · ')]}),
   cores:t.linhas.map(({r})=>[null,null,null,null,null,null,r.saldo>0?'#2e7d32':r.saldo<0?'#c62828':null,null])}}
 const COLS_FOLHA=[['Dia',110,'c'],['Entrada',110,'c'],['Alm. início',120,'c'],['Alm. fim',110,'c'],['Saída',110,'c'],['Trab.',100,'c'],['Extra',100,'c'],['Obs.',300,'l']];
 const kvTot=t=>({cab:'Totais do mês',cols:[['',420,'l'],['',220,'c']],linhas:[['Dias trabalhados',String(t.dias)],['Faltas',String(t.faltas)],['Dias sem lançamento',String(t.semReg)],['Horas trabalhadas',hm(t.trab)],['Horas extras · dias úteis',hm(t.heU)],['Horas extras · domingos e feriados',hm(t.heE)],['Horas a menos',hm(t.menos)],['Saldo do mês',hmS(t.saldo)]]});
