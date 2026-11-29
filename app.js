@@ -10,7 +10,8 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='30';
+const VERSAO='31';
+const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
 const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad','edicoes'];
@@ -460,7 +461,7 @@ function telaDia(){
     linhas.push(`<tr class="${r.vazio?'semReg ':''}${r.vazio||r.inc||r.conf?'lnPend':'lnOk'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${fazendas().length>1?esc(fz(f))+' · ':''}${esc(st(f))}</small>`:''}${p&&p.obs?`<small>📝 ${esc(p.obs)}</small>`:''}${f.ativo===false?'<small>(inativo)</small>':''}</td>
       ${sit?`<td colspan="4"><span class="sitTag sit-${p.sit}" data-a="func" data-f="${f.id}">${SITN[p.sit].toUpperCase()}</span></td>`:cel('ent')+cel('almI')+cel('almF')+cel('sai')}
       <td class="c ${clsS(r.saldo)}">${r.saldo==null?(r.inc?'<small style="color:var(--warn)">falta saída</small>':''):r.conf?`<span class="conf" data-a="func" data-f="${f.id}">⚠ ${hmS(r.saldo)}</span>`:hmS(r.saldo)}</td></tr>`)});
-  const minD=reg?somaDias(hoje(),-2):null,maxD=hoje();
+  const minD=reg?somaDias(hoje(),-DIAS_VER):null,maxD=hoje();
   return `<section class="panel">
     <div class="filtros">${navData('d',dia,'Data',minD,maxD)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(D.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(D.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(D.funcs,diaFOps(),'Funcionário'))}</div>
     ${botoesExp()}
@@ -484,7 +485,7 @@ RENDER.reg=telaDia;RENDER.gdia=telaDia;
 /* ações da tela do dia */
 async function acaoDia(a,b){
   const dia=D.dia;
-  if(a==='dPasso'){const n=somaDias(dia,Number(b.dataset.n));if(n>hoje())return;if(perfil==='reg'&&n<somaDias(hoje(),-2))return;D.dia=n;D.edit=null;preencherPadrao();render();return}
+  if(a==='dPasso'){const n=somaDias(dia,Number(b.dataset.n));if(n>hoje())return;if(perfil==='reg'&&n<somaDias(hoje(),-DIAS_VER))return;D.dia=n;D.edit=null;preencherPadrao();render();return}
   if(a==='fAbrir'||a==='fSeta'){const k=b.dataset.f==='fazenda'?'fazendas':b.dataset.f==='func'?'funcs':'setores',O=k==='funcs'?diaFOps():ops(k==='fazendas'?fazendas():setores());
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:D[k],multi:true,muda:s=>{D[k]=s;renderManter()}});else{setaMulti(D[k],O,Number(b.dataset.n));render()}return}
   if(a==='ord'){if(b.dataset.k==='nome'||b.dataset.k==='setor')ordenar(D.ord,b.dataset.k);render();return}
@@ -899,7 +900,7 @@ document.addEventListener('click',e=>{
   else if(tela==='gedit')acaoEd(a,b);
   else if(tela==='gfaltas')acaoFa(a,b);
 });
-document.addEventListener('change',e=>{const i=e.target.closest('input[data-a=dEsc]');if(!i||!i.value)return;let v=i.value;if(v>hoje())v=hoje();if(perfil==='reg'&&v<somaDias(hoje(),-2))v=somaDias(hoje(),-2);D.dia=v;D.edit=null;preencherPadrao();render()});
+document.addEventListener('change',e=>{const i=e.target.closest('input[data-a=dEsc]');if(!i||!i.value)return;let v=i.value;if(v>hoje())v=hoje();if(perfil==='reg'&&v<somaDias(hoje(),-DIAS_VER))v=somaDias(hoje(),-DIAS_VER);D.dia=v;D.edit=null;preencherPadrao();render()});
 
 /* =====================================================================
    EXPORTAR (PDF, Foto e Excel — mesmo padrão do Tratos)
