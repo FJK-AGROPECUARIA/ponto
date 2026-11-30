@@ -360,3 +360,6 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .acBts4>.azul:first-child{grid-column:1/-1}
 .diaria{display:flex;gap:6px}.diaria button{flex:1;min-height:34px;border-radius:9px;border:2px solid var(--line);background:#fff;font-weight:700;font-size:.85rem;color:#5c6770;padding:2px 4px}
 .diaria .dTrab.sel{background:#2e7d32;border-color:#2e7d32;color:#fff}.diaria .dFalta.sel{background:#c62828;border-color:#c62828;color:#fff}
+.tEx{font-size:.78rem}.tEx td,.tEx th{padding:4px 5px}.tEx td:nth-child(2){white-space:normal}.tEx tr.exSub td{background:#eef2e0;font-weight:800}.tEx tr.exInfo td{color:#5c6770;font-style:italic}
+.tEx tr.grp td{background:#1f2a33;color:#fff;font-weight:800}.exFil{margin-bottom:6px}
+.acBts4.ex>.azul{grid-column:auto}.tEx td:nth-child(3),.tEx td:nth-child(4){white-space:nowrap}.tEx tr.exSub td,.tEx tr.grp td{white-space:normal}

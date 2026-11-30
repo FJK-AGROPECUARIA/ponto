@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='66';
+const VERSAO='67';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -1098,25 +1098,57 @@ function editarCad(tipo,nome){const campo=tipo==='fazenda'?'fazenda':'setor',usa
         confirmarExcluir(`Excluir ${esc(nome)}?`,()=>{vivos('cad').filter(c=>c.tipo===tipo&&c.nome===nome).forEach(c=>excluirReg('cad',c.id));fechar();render()})}
     })})}
 /* extrato do funcionário: mês a mês, total do mês, descontos, total líquido, pagamento e o que passou para o mês seguinte */
-function verExtrato(fid){const f=db.funcs[fid];if(!f)return;const ini=mesDe(inicioFunc(fid)),fim=mesDe(hoje());const M=[];let m=ini,n=0;while(m<=fim&&n<60){const x=acertoDe(f,m);if(x)M.push(x);m=somaMes(m,1);n++}
-  const li=(t,v,c)=>`<div class="acLin"><span>${t}</span><b class="${c||''}">${v}</b></div>`,ult=M[M.length-1];
-  const blocos=M.slice().reverse().map(x=>{const R=x.rec||{},V=valesDe(fid,x.mes).sort((a,b)=>a.data.localeCompare(b.data)),totMes=x.salPag+x.valHE+x.grat+Math.max(0,x.saldoAnt);
-    const dif=x.pago?Math.round((x.receber-x.valorPagoEf)*100)/100:0;
-    return `<div class="quadro"><div class="acLin"><span class="rot" style="margin:0">${mesNome(x.mes)}</span><b class="${x.pago?'pos':''}">${x.pago?'✓ Pago':'⏳ Pendente'}</b></div>
-      ${li('Salário'+(x.salModo==='parcial'?' (parcial)':''),rs(x.salPag))}${x.valHE?li('Horas',(x.valHE<0?'− ':'+ ')+rs(Math.abs(x.valHE)),x.valHE<0?'neg':'pos'):''}${x.grat?li('Gratificação','+ '+rs(x.grat),'pos'):''}${x.saldoAnt>0?li('Crédito do mês anterior','+ '+rs(x.saldoAnt),'pos'):''}
-      ${li('<b>Total do mês</b>',rs(totMes))}
-      ${V.map(v=>li(`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}`,'− '+rs(v.valor),'neg')).join('')}${x.outDesc?li('Outro desconto'+(R.outDescObs?' – '+esc(R.outDescObs):''),'− '+rs(x.outDesc),'neg'):''}${x.saldoAnt<0?li('Adiantamento do mês anterior','− '+rs(-x.saldoAnt),'neg'):''}
-      ${li('<b>Total líquido</b>',rs(x.receber))}
-      ${x.pago?li(`Pago ${dB(R.dataPag||'').slice(0,5)} – ${FORMAN[R.forma||'pix']}`,rs(x.valorPagoEf),'pos'):''}
-      ${dif?li(dif>0?(R.difDest==='nao'?'Pago a menos – ficou como desconto':'Pago a menos – crédito para o mês seguinte'):(R.difDest==='nao'?'Pago a mais – não descontado':'Pago a mais – adiantamento no mês seguinte'),rs(Math.abs(dif)),R.difDest==='nao'?'':(dif>0?'pos':'neg')):''}
-      ${x.salResto?li('Salário restante – crédito para o mês seguinte',rs(x.salResto),'pos'):''}
-      ${x.bancoNovo?li('Banco de horas ao fim do mês',hmS(x.bancoNovo)+' h',x.bancoNovo<0?'neg':'pos'):''}
-      ${R.obs?`<p class="note" style="margin:4px 0 0">📝 ${esc(R.obs)}</p>`:''}<div class="acBts"><button class="verde" data-q="foto" data-m="${x.mes}">🖼 Foto da folha</button></div></div>`}).join('');
-  const sProx=ult?ult.saldoAnt:0,banco=ult?ult.he:0;
-  janela(`<h3>Extrato · ${esc(f.nome)}</h3><p class="note">${esc(fzC(f))} · ${esc(st(f))} · salário líquido ${rs(f.sal||0)}</p>
-    <div class="quadro">${li('Em aberto dos meses anteriores',sProx?(sProx>0?'Crédito '+rs(sProx):'Adiantamento '+rs(-sProx)):'R$ 0,00',sProx>0?'pos':sProx<0?'neg':'')}${li('Banco de horas (até hoje)',hmS(banco)+' h',banco<0?'neg':banco>0?'pos':'')}</div>
-    ${blocos||'<div class="vazioMsg">Sem folhas.</div>'}
-    <div class="jBtns"><button class="primary" data-q="c">Fechar</button></div>`,(j,fq)=>j.addEventListener('click',e=>{if(e.target.closest('[data-q=c]'))fq();const b=e.target.closest('[data-q=foto]');if(b){const x=acertoDe(f,b.dataset.m);if(x)fotoAcerto(x)}}))}
+/* extrato do funcionário: período (início e fim) com conta corrente (créditos, débitos e saldo) e a folha de cada mês */
+function lancExtrato(f,x){const R=x.rec||{},mes=x.mes,fimM=diasDoMes(mes).slice(-1)[0],dFol=fimM>hoje()?hoje():fimM,L=[],cur=MESES[Number(mes.slice(5,7))-1].slice(0,3)+'/'+mes.slice(2,4);
+  const add=(d,t,c,db,info)=>L.push({d,t,c:c||0,db:db||0,info});
+  valesDe(f.id,mes).forEach(v=>add(v.data,`Vale – ${FORMAN[v.forma||'pix']}${v.obs?' · '+v.obs:''}`,0,v.valor||0));
+  add(dFol,`Salário ${cur}${x.fechado?' (fechado)':''}${x.desc?` · ${x.desc} dia(s) descontado(s)`:''}`,x.salMes,0);
+  if(x.valHE>0)add(dFol,`Horas extras ${cur} (${hmS(x.he)} h${x.destino==='parcial'?', parcial':''})`,x.valHE,0);
+  if(x.valHE<0)add(dFol,`Horas a menos ${cur} (${hmS(x.he)} h${x.destino==='parcial'?', parcial':''})`,0,-x.valHE);
+  if(x.bancoNovo)add(dFol,`Banco de horas ao fim de ${cur}: ${hmS(x.bancoNovo)} h`,0,0,true);
+  if(x.grat)add(dFol,`Gratificação ${cur}`,x.grat,0);
+  if(x.outDesc)add(dFol,`Outro desconto ${cur}${R.outDescObs?' – '+R.outDescObs:''}`,0,x.outDesc);
+  if(x.pago){add(R.dataPag||dFol,`Pagamento da folha ${cur} – ${FORMAN[R.forma||'pix']}`,0,x.valorPagoEf);
+    const d=Math.round((x.receber-x.valorPagoEf)*100)/100;if(d&&R.difDest==='nao')add(R.dataPag||dFol,d>0?`Diferença da folha ${cur} considerada desconto`:`Pago a mais na folha ${cur} (não descontado)`,d<0?-d:0,d>0?d:0)}
+  if(R.obs)add(dFol,'📝 '+R.obs,0,0,true);
+  return L.sort((a,b)=>a.d.localeCompare(b.d))}
+let EXT={};
+function verExtrato(fid){const f=db.funcs[fid];if(!f)return;const iniF=mesDe(inicioFunc(fid)),atual=mesDe(hoje());
+  if(EXT.fid!==fid)EXT={fid,ini:[iniF,atual.slice(0,4)+'-01'].sort()[1],fim:atual,ver:'conta'};
+  const dados=()=>{const M=[];let m=iniF,n=0,saldo=0,saldoIni=0;while(m<=atual&&n<120){const x=acertoDe(f,m);if(x){const L=lancExtrato(f,x);if(m<EXT.ini)L.forEach(l=>saldoIni+=l.c-l.db);M.push({x,L})}m=somaMes(m,1);n++}
+    return {M:M.filter(o=>o.x.mes>=EXT.ini&&o.x.mes<=EXT.fim),saldoIni}};
+  const li=(t,v,c)=>`<div class="acLin"><span>${t}</span><b class="${c||''}">${v}</b></div>`;
+  const nav=(k,t)=>`<div class="fLin"><span class="fLbl">${t}</span><button class="gSeta" data-q="${k}" data-n="-1">◀</button><div class="fCaixa"><div class="campo" style="justify-content:center"><span>${mesNome(EXT[k])}</span></div></div><button class="gSeta" data-q="${k}" data-n="1">▶</button></div>`;
+  const html=()=>{const {M,saldoIni}=dados();let s=saldoIni,tc=0,td=0;const linhas=[];
+    if(saldoIni)linhas.push(`<tr class="exSub"><td colspan="3">Saldo anterior</td><td class="c ${saldoIni<0?'neg':'pos'}">${brl(saldoIni)}</td></tr>`);
+    M.forEach(({x,L})=>{linhas.push(`<tr class="grp"><td colspan="4">${mesNome(x.mes)} · ${x.pago?'✓ pago':'⏳ pendente'}</td></tr>`);
+      L.forEach(l=>{if(l.info){linhas.push(`<tr class="exInfo"><td class="c">${dB(l.d).slice(0,5)}</td><td colspan="3">${esc(l.t)}</td></tr>`);return}s+=l.c-l.db;tc+=l.c;td+=l.db;
+        linhas.push(`<tr><td class="c">${dB(l.d).slice(0,5)}</td><td>${esc(l.t)}</td><td class="c ${l.c?'pos':'neg'}">${l.c?'+'+brl(l.c):'−'+brl(l.db)}</td><td class="c ${Math.abs(s)<0.005?'':s<0?'neg':'pos'}">${brl(Math.abs(s)<0.005?0:s)}</td></tr>`)});
+      linhas.push(`<tr class="exSub"><td colspan="3">Saldo ao fim de ${mesNome(x.mes)}${Math.abs(s)<0.005?'':s>0?' · a receber':' · adiantado'}</td><td class="c ${Math.abs(s)<0.005?'':s<0?'neg':'pos'}">${brl(Math.abs(s)<0.005?0:s)}</td></tr>`)});
+    const ult=M.length?M[M.length-1].x:null;
+    const cards=M.slice().reverse().map(({x})=>{const R=x.rec||{},V=valesDe(fid,x.mes),totMes=x.salPag+x.valHE+x.grat+Math.max(0,x.saldoAnt);
+      return `<div class="quadro"><div class="acLin"><span class="rot" style="margin:0">${mesNome(x.mes)}</span><b class="${x.pago?'pos':''}">${x.pago?'✓ Pago':'⏳ Pendente'}</b></div>
+        ${li('Total do mês',rs(totMes))}${li('Descontos',(x.vales+x.outDesc+Math.max(0,-x.saldoAnt))?'− '+rs(x.vales+x.outDesc+Math.max(0,-x.saldoAnt)):rs(0),'neg')}${li('<b>Total líquido</b>',rs(x.receber))}${x.pago?li(`Pago ${dB(R.dataPag||'').slice(0,5)} – ${FORMAN[R.forma||'pix']}`,rs(x.valorPagoEf),'pos'):''}
+        <div class="acBts"><button class="verde" data-q="foto" data-m="${x.mes}">🖼 Foto da folha</button></div></div>`}).join('');
+    return `<div class="acJan"><h3>Extrato · ${esc(f.nome)}</h3><p class="note">${esc(fzC(f))} · ${esc(st(f))} · salário líquido ${rs(f.sal||0)}${!marcaPonto(f)?' · salário fechado':''}</p>
+      <div class="filtros exFil">${nav('ini','Início')}${nav('fim','Fim')}</div>
+      <div class="chips chHoras"><button data-q="ver" data-v="conta" class="${EXT.ver==='conta'?'sel':''}">📒 Conta corrente</button><button data-q="ver" data-v="folhas" class="${EXT.ver==='folhas'?'sel':''}">🧾 Folhas do período</button></div>
+      <div class="quadro">${li('Créditos no período','+ '+rs(tc),'pos')}${li('Débitos no período (vales, descontos e pagamentos)','− '+rs(td),'neg')}${li('<b>Saldo atual</b>',rs(s),s<0?'neg':s>0?'pos':'')}${ult&&ult.he?li('Banco de horas (até hoje)',hmS(ult.he)+' h',ult.he<0?'neg':'pos'):''}</div>
+      ${EXT.ver==='conta'?(M.length?`<div class="tablebox"><table class="tEx"><thead><tr><th class="c">Data</th><th>Descrição</th><th class="c">Valor</th><th class="c">Saldo</th></tr></thead><tbody>${linhas.join('')}</tbody></table></div>
+        <p class="note">Valor + (verde): o que o funcionário tem a receber (salário, horas, gratificação). Valor − (vermelho): vales, descontos e pagamentos. Saldo positivo = a receber pelo funcionário; negativo = adiantado.</p>`:'<div class="vazioMsg">Sem lançamentos no período.</div>'):(cards||'<div class="vazioMsg">Sem folhas no período.</div>')}
+      <div class="acBts4 ex"><button class="azul" data-q="fotoEx">🖼 Foto do extrato</button><button class="verd" data-q="c">Fechar</button></div></div>`};
+  janela(html(),(j,fq)=>{const redes=()=>{const sc=j.scrollTop;j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fq;j.scrollTop=sc};
+    j.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=b.dataset.q;
+      if(q==='c'){fq();return}
+      if(q==='ini'||q==='fim'){let v=somaMes(EXT[q],Number(b.dataset.n));if(v<iniF)v=iniF;if(v>atual)v=atual;EXT[q]=v;if(EXT.ini>EXT.fim){if(q==='ini')EXT.fim=EXT.ini;else EXT.ini=EXT.fim}redes();return}
+      if(q==='ver'){EXT.ver=b.dataset.v;redes();return}
+      if(q==='foto'){const x=acertoDe(f,b.dataset.m);if(x)fotoAcerto(x);return}
+      if(q==='fotoEx'){const {M,saldoIni}=dados();let s=saldoIni;const lin=[],cor=[],VERM='#c62828',VERDE='#2e7d32';
+        if(saldoIni){lin.push(['','Saldo anterior','','',brl(saldoIni)]);cor.push([])}
+        M.forEach(({x,L})=>{lin.push(['',`${mesNome(x.mes).toUpperCase()} · ${x.pago?'pago':'pendente'}`,'','','']);cor.push(['','#11253d']);
+          L.forEach(l=>{if(l.info){lin.push([dB(l.d).slice(0,5),l.t,'','','']);cor.push(['','#5d6b7a']);return}s+=l.c-l.db;lin.push([dB(l.d).slice(0,5),l.t,l.c?brl(l.c):'',l.db?brl(l.db):'',brl(Math.abs(s)<0.005?0:s)]);cor.push([null,null,VERDE,VERM,s<-0.004?VERM:VERDE])})});
+        enviarImg(`Extrato · ${f.nome}`,[{cab:`${mesNome(EXT.ini)} a ${mesNome(EXT.fim)} · ${fzC(f)} · ${st(f)}`,cols:[['Data',90,'c'],['Descrição',430,'l'],['Crédito',140,'c'],['Débito',140,'c'],['Saldo',150,'c']],linhas:lin,cores:cor,total:['','SALDO ATUAL','','',brl(s)]}],`Extrato ${f.nome}`);return}
+    })})}
 function formFunc(id){
   const ult=ler('rp_ultSetor',''),ultF0=ler('rp_ultFaz',''),ultF=fazendas().find(z=>z===ultF0)||fazendas().find(z=>chaveFz(z)===chaveFz(ultF0))||'';
   const f=Object.assign({id:uid(),nome:'',fazenda:ultF,setor:ult,ativo:true,criado:hoje()},id?db.funcs[id]:{});
