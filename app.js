@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='60';
+const VERSAO='61';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -311,10 +311,10 @@ function abrirTexto(op){
   el.innerHTML=`<div class="tecTopo"><span>${esc(op.tit)}</span></div><input type="text" class="txIn" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" value="${esc(op.valor||'')}">
     <div class="tecAcoes"><button class="tecCan" data-k="can">✕ Cancelar</button><button class="tecVol" data-k="limpar">Limpar</button><button class="tecOk" data-k="ok">✓ OK</button></div>`;
   document.body.appendChild(el);document.documentElement.classList.add('txOn');
-  TEC={el,op,buf:op.valor||'',limpo:false,modo:'txt',alvo:op.alvo};if(op.alvo)op.alvo.classList.add('ativo');
+  TEC={el,op,buf:op.valor||'',limpo:false,modo:'txt',alvo:op.alvo,alvoHTML:op.alvo?op.alvo.innerHTML:null};if(op.alvo)op.alvo.classList.add('ativo');
   const i=el.querySelector('.txIn');posTexto();
   i.focus({preventScroll:true});try{const n=i.value.length;i.setSelectionRange(n,n)}catch(e){}  // foco no mesmo toque: o teclado do aparelho abre na hora
-  i.oninput=()=>{TEC.buf=i.value;if(op.ao)op.ao(TEC.buf)};
+  i.oninput=()=>{TEC.buf=i.value;if(op.ao)op.ao(TEC.buf);if(TEC.alvo&&document.body.contains(TEC.alvo))TEC.alvo.innerHTML=TEC.buf?esc(TEC.buf):'<span class="vazio">Digitar</span>'};
   i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tecOk()}};
 }
 function posTexto(){const vv=window.visualViewport,h=document.documentElement;h.style.setProperty('--vvt',(vv?vv.offsetTop:0)+'px');h.style.setProperty('--vvh',(vv?vv.height:innerHeight)+'px')}
@@ -902,7 +902,7 @@ function horasDest(he,R,vh){const d=['parcial','banco'].includes(R.horas)?R.hora
 const pagoDe=r=>!!r&&(r.pagoSt===true||(r.pagoSt==null&&r.valorPago!=null&&r.valorPago>0));
 /* calcula o acerto conforme as escolhas (salário total/parcial, horas, pagamento) */
 function aplicaRec(x,R){x.rec=R;x.salModo=R.salModo==='parcial'?'parcial':'total';x.salPag=x.salModo==='parcial'?Math.min(R.salValor||0,x.salMes):x.salMes;x.salResto=Math.round((x.salMes-x.salPag)*100)/100;
-  Object.assign(x,horasDest(x.he,R,x.vh));x.receber=x.salPag+x.valHE-x.vales+x.saldoAnt;x.pago=pagoDe(R);x.valorPagoEf=x.pago?(R.valorPago>0?R.valorPago:Math.round(x.receber*100)/100):0;
+  Object.assign(x,horasDest(x.he,R,x.vh));x.grat=Math.max(0,R.grat||0);x.receber=x.salPag+x.valHE+x.grat-x.vales+x.saldoAnt;x.pago=pagoDe(R);x.valorPagoEf=x.pago?(R.valorPago>0?R.valorPago:Math.round(x.receber*100)/100):0;
   x.difPag=x.pago&&R.difDest!=='nao'?Math.round((x.receber-x.valorPagoEf)*100)/100:0;x.passaProx=Math.round((x.salResto+x.difPag)*100)/100;return x}
 /* o que passa do mês anterior: salário pago em parte + diferença do pagamento (pagou menos = crédito; pagou mais = adiantamento) */
 function saldoAntDe(f,mes){const p=somaMes(mes,-1);if(p<mesDe(inicioFunc(f.id)))return 0;const x=acertoDe(f,p);return x?x.passaProx:0}
@@ -926,8 +926,8 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
   const R=Object.assign({id:'acerto-'+AC.mes+'|'+fid,tipo:'acerto',mes:AC.mes,func:fid,horas:'pagar',salModo:'total',dataPag:hoje(),forma:'pix',valorPago:null,obs:''},r0||{});
   const calcR=()=>aplicaRec(acertoDe(f,AC.mes),R),ch=(j,val,t)=>`<button data-j="${j}" data-v="${val}" class="${(j==='horas'?(R.horas||'pagar'):(R.salModo||'total'))===val?'sel':''}">${t}</button>`;
   const html=()=>{const x=calcR();
-    const V=valesDe(fid,AC.mes).sort((a,b)=>a.data.localeCompare(b.data)),li=(t,v,c)=>`<div class="acLin"><span>${t}</span><b class="${c||''}">${v}</b></div>`,pago=pagoDe(R),vPag=x.valorPagoEf,dif=pago?Math.round((x.receber-vPag)*100)/100:0,totMes=x.salPag+x.valHE+Math.max(0,x.saldoAnt),totDesc=x.vales+Math.max(0,-x.saldoAnt);
-    return `<h3>${esc(f.nome)}</h3><p class="note">${esc(fzC(f))} · ${esc(st(f))} · Acerto de ${mesNome(AC.mes)}</p>
+    const V=valesDe(fid,AC.mes).sort((a,b)=>a.data.localeCompare(b.data)),li=(t,v,c)=>`<div class="acLin"><span>${t}</span><b class="${c||''}">${v}</b></div>`,pago=pagoDe(R),vPag=x.valorPagoEf,dif=pago?Math.round((x.receber-vPag)*100)/100:0,totMes=x.salPag+x.valHE+x.grat+Math.max(0,x.saldoAnt),totDesc=x.vales+Math.max(0,-x.saldoAnt);
+    return `<div class="acJan"><h3>${esc(f.nome)}</h3><p class="note">${esc(fzC(f))} · ${esc(st(f))} · Acerto de ${mesNome(AC.mes)}</p>
     <div class="quadro">${li('Salário líquido',x.sal?rs(x.sal):'<span class="neg">não cadastrado</span>')}${li('Valor da hora (÷ '+HORAS_MES+' h)',rs(x.vh))}
     ${li('Faltas',String(x.t.faltas),x.t.faltas?'neg':'')}${x.dsr?li('Descanso semanal perdido (semanas com falta)',String(x.dsr),'neg'):''}${x.ferPerd?li('Feriado perdido (na semana da falta)',String(x.ferPerd),'neg'):''}${x.antes?li('Dias antes do início do controle',String(x.antes)):''}${x.desc?li(`Desconto: ${x.desc} dia(s) × ${rs(x.sal/30)}`,'− '+rs(x.sal/30*x.desc),'neg'):''}${li('Dias pagos (de 30)',String(x.dias))}${li('Salário do mês',rs(x.salMes))}
       <div class="chips chHoras">${ch('salModo','total','💵 Pagar total')}${ch('salModo','parcial','✂ Pagar parcial')}</div>
@@ -936,7 +936,7 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
       ${x.he?`<div class="chips chH3">${ch('horas','pagar',x.he<0?'💵 Descontar total':'💵 Pagar total')}${ch('horas','parcial',x.he<0?'✂ Descontar parcial':'✂ Pagar parcial')}${ch('horas','banco','🏦 Banco de horas')}</div>
       ${x.destino==='parcial'?`<div class="g2"><div><span class="rot">Valor ${x.he<0?'a descontar':'a pagar'}</span><button class="campo" data-tec="1" data-j="heValor" style="justify-content:center">${R.heValor?`<b>${rs(Math.abs(x.valHE))}</b>`:'<span class="vazio">Digitar</span>'}</button></div><div><span class="rot">Restante no banco</span><div class="campo" style="justify-content:center"><b class="${x.bancoNovo<0?'neg':'pos'}">${hmS(x.bancoNovo)} h</b></div></div></div>`:''}
       ${x.destino==='banco'?li('Fica no banco de horas para o próximo mês',hmS(x.bancoNovo)+' h',x.bancoNovo<0?'neg':'pos'):li(`Valor das horas ${x.he<0?'descontado':'a pagar'} (sem acréscimo)`,rs(x.valHE),x.valHE<0?'neg':'pos')}`:''}</div>
-    <div class="quadro"><span class="rot">Total do mês</span>${li('Salário',rs(x.salPag))}${x.valHE?li('Horas',(x.valHE<0?'− ':'+ ')+rs(Math.abs(x.valHE)),x.valHE<0?'neg':'pos'):''}${x.saldoAnt>0?li('Crédito do acerto anterior',`+ ${rs(x.saldoAnt)}`,'pos'):''}
+    <div class="quadro"><span class="rot">Total do mês</span>${li('Salário',rs(x.salPag))}${x.valHE?li('Horas',(x.valHE<0?'− ':'+ ')+rs(Math.abs(x.valHE)),x.valHE<0?'neg':'pos'):''}<div class="acLin acGrat"><span>Gratificação</span><button class="campo" data-tec="1" data-j="grat">${x.grat?`<b class="pos">+ ${rs(x.grat)}</b>`:'<span class="vazio">Digitar</span>'}</button></div>${x.saldoAnt>0?li('Crédito do acerto anterior',`+ ${rs(x.saldoAnt)}`,'pos'):''}
       <div class="acLin acSub"><span>Total do mês</span><b>${rs(totMes)}</b></div></div>
     <div class="quadro"><span class="rot">Descontos</span>${V.map(v=>li(`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}${v.obs?' · '+esc(v.obs):''}`,'− '+rs(v.valor),'neg')).join('')}${x.saldoAnt<0?li('Adiantamento do acerto anterior','− '+rs(-x.saldoAnt),'neg'):''}${!V.length&&!(x.saldoAnt<0)?li('Sem descontos','R$ 0,00'):''}
       <div class="acLin acSub"><span>Total de descontos</span><b class="${totDesc?'neg':''}">${totDesc?'− ':''}${rs(totDesc)}</b></div></div>
@@ -947,7 +947,8 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
       <div class="chips chHoras">${FORMAS.map(([k,t])=>`<button data-j="forma" data-v="${k}" class="${R.forma===k?'sel':''}">${k==='pix'?'⚡ ':'💵 '}${t}</button>`).join('')}</div>
       ${dif?li(dif>0?'Pago a menos':'Pago a mais',rs(Math.abs(dif)),dif>0?'neg':'pos')+`<div class="chips chHoras"><button data-j="difDest" data-v="nao" class="${R.difDest==='nao'?'sel':''}">${dif>0?'✂ Fica como desconto':'✕ Não descontar'}</button><button data-j="difDest" data-v="sim" class="${R.difDest==='sim'?'sel':''}">${dif>0?'⏭ Pendente para o próximo mês':'⏭ Descontar no próximo mês'}</button></div>`:li('Acerto quitado','✓','pos')}`:''}
       <div><span class="rot">Observação</span><button class="campo" data-tec="1" data-j="obs">${R.obs?esc(R.obs):'<span class="vazio">Digitar</span>'}</button></div></div>
-    <div class="jBtns"><button data-j="folha">🗓 Pontos do mês</button><button data-j="c">Cancelar</button><button class="primary" data-j="s">Salvar</button></div>`};
+    <div class="acBts"><button data-j="folha">🗓 Pontos do mês</button><button class="verde" data-j="foto">🖼 Foto do acerto</button></div>
+    <div class="jBtns"><button class="vermelho" data-j="c">Cancelar</button><button class="primary" data-j="s">Salvar</button></div></div>`};
   const difR=()=>{const x=calcR();return x.pago?Math.round((x.receber-x.valorPagoEf)*100)/100:0};
   let redes=()=>{},salvar=()=>{};
   /* pagou valor diferente do "A receber": pergunta se a diferença passa para o mês seguinte */
@@ -966,10 +967,32 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
       if(k==='difDest'){R.difDest=b.dataset.v;redes();return}
       if(k==='valorPago'){const x=calcR();abrirTec({tipo:'num',moeda:true,tit:'Valor pago (R$)',valor:x.valorPagoEf,alvo:b,ok:v=>{R.valorPago=v>0?v:null;R.pagoSt=true;delete R.difDest;redes();setTimeout(()=>perguntaDif(),350)}});return}
       if(k==='obs'){abrirTec({tipo:'abc',tit:'Observação do acerto',valor:R.obs||'',alvo:b,ao:v=>{R.obs=v},ok:v=>{R.obs=v;redes()}});return}
+      if(k==='grat'){abrirTec({tipo:'num',moeda:true,tit:'Gratificação (R$)',valor:R.grat||0,alvo:b,ok:v=>{R.grat=v>0?v:0;redes()}});return}
+      if(k==='foto'){fotoAcerto(calcR());return}
       if(k==='folha'){fechar();FO.fid=fid;FO.mes=AC.mes;FO.fazendas=null;FO.setores=null;irVoltando('gfolha',()=>verAcerto(fid));return}
-      if(k==='c'){fechar();return}
+      if(k==='c'){janela(`<h3>Cancelar o acerto?</h3><p class="note">Deseja realmente cancelar? O que foi alterado neste acerto <b>não será salvo</b>.</p><div class="jBtns"><button data-q="n">Não, voltar</button><button class="vermelho" data-q="s">Sim, cancelar</button></div>`,(q,fq)=>q.addEventListener('click',ev=>{const t=ev.target.closest('[data-q]');if(!t)return;fq();if(t.dataset.q==='s')fechar()}));return}
       if(k==='s'){if(pagoDe(R)&&!R.difDest&&difR()){perguntaDif(salvar);return}salvar()}
     })})}
+/* foto do acerto (recibo): salário, horas, descontos, total líquido e pagamento */
+function fotoAcerto(x){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).sort((a,b)=>a.data.localeCompare(b.data)),cols=[['',470,'l'],['',230,'r']],VERM='#c62828',VERDE='#2e7d32';
+  const s1=[],c1=[],ad=(L,C,t,v,cor)=>{L.push([t,v]);C.push([null,cor||null])};
+  ad(s1,c1,'Salário líquido',rs(x.sal));ad(s1,c1,`Faltas: ${x.t.faltas}${x.dsr?` · DSR: ${x.dsr}`:''}${x.ferPerd?` · feriado: ${x.ferPerd}`:''} · dias pagos ${x.dias}/30`,x.desc?'− '+rs(x.sal/30*x.desc):'',x.desc?VERM:null);
+  ad(s1,c1,'Salário do mês'+(x.salModo==='parcial'?` (pago parcial; resta ${rs(x.salResto)} de crédito)`:''),rs(x.salPag));
+  if(x.he)ad(s1,c1,`Horas: saldo ${hmS(x.he)} h · ${x.destino==='banco'?'guardado no banco':x.destino==='parcial'?'parcial, banco '+hmS(x.bancoNovo)+' h':x.he<0?'descontado':'pago'}`,x.valHE?(x.valHE<0?'− ':'+ ')+rs(Math.abs(x.valHE)):'',x.valHE<0?VERM:VERDE);
+  if(x.grat)ad(s1,c1,'Gratificação','+ '+rs(x.grat),VERDE);
+  if(x.saldoAnt>0)ad(s1,c1,'Crédito do mês anterior','+ '+rs(x.saldoAnt),VERDE);
+  const totMes=x.salPag+x.valHE+x.grat+Math.max(0,x.saldoAnt);
+  const s2=[],c2=[];V.forEach(v=>ad(s2,c2,`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}${v.obs?' · '+v.obs:''}`,'− '+rs(v.valor),VERM));if(x.saldoAnt<0)ad(s2,c2,'Adiantamento do mês anterior','− '+rs(-x.saldoAnt),VERM);if(!s2.length)ad(s2,c2,'Sem descontos','R$ 0,00');
+  const totDesc=x.vales+Math.max(0,-x.saldoAnt);
+  const s3=[],c3=[];
+  if(x.pago){ad(s3,c3,`Pago em ${dB(R.dataPag||hoje())} – ${FORMAN[R.forma||'pix']}`,rs(x.valorPagoEf),VERDE);const d=Math.round((x.receber-x.valorPagoEf)*100)/100;
+    if(d)ad(s3,c3,d>0?(R.difDest==='nao'?'Pago a menos – ficou como desconto':'Pago a menos – crédito para o mês seguinte'):(R.difDest==='nao'?'Pago a mais – não descontado':'Pago a mais – adiantamento no mês seguinte'),rs(Math.abs(d)),d>0?VERM:VERDE)}
+  else ad(s3,c3,'Situação','Pendente');
+  if(R.obs)ad(s3,c3,'Obs.: '+R.obs,'');
+  enviarImg(`Acerto · ${f.nome} · ${mesNome(x.mes)}`,[
+    {cab:`${fzC(f)} · ${st(f)}`,cols,linhas:s1,cores:c1,total:['TOTAL DO MÊS',rs(totMes)]},
+    {cab:'Descontos',cols,linhas:s2,cores:c2,total:['TOTAL LÍQUIDO',rs(x.receber)]},
+    {cab:'Pagamento',cols,linhas:s3,cores:c3}],`Acerto ${f.nome} ${mesNome(x.mes)}`)}
 function acaoAc(a,b){
   if(a==='mPasso'){AC.mes=somaMes(AC.mes,Number(b.dataset.n));render();return}
   if(a==='fAbrir'||a==='fSeta'){const id=b.dataset.f,k={fazenda:'fazendas',setor:'setores',func:'funcs'}[id];
@@ -981,9 +1004,9 @@ function acaoAc(a,b){
 }
 function exportarAc(tipo){const L=linhasAc();if(!L.length){toast('Nada neste filtro');return}const nome=`Acerto mensal ${mesTxt(AC.mes).replace('/','-')}`;
   const T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));
-  if(tipo==='xls')return gExcel(nome,[['Acerto',['Nome','Fazenda','Setor','Salário líquido','Valor da hora','Faltas','DSR/feriado perdido','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Horas a menos (h)','Valor saldo de horas','Vales','A receber','Horas','Pagamento','Observação'],
-    [...L.map(x=>[{v:x.f.nome},{v:fzC(x.f)},{v:st(x.f)},{v:x.sal,s:20},{v:x.vh,s:20},{v:x.t.faltas,s:4},{v:x.dsr+x.ferPerd,s:4},{v:x.dias,s:4},{v:x.salMes,s:20},{v:x.t.heU/1440,s:16},{v:x.t.heE/1440,s:16},{v:x.t.menos/1440,s:16},{v:x.valHE,s:20},{v:x.vales,s:20},{v:x.receber,s:20},{v:x.destino==='banco'?'Banco de horas ('+hmS(x.he)+')':x.destino==='parcial'?'Parcial · banco '+hmS(x.bancoNovo):'Em dinheiro'},{v:x.pago?`Pago ${dB(x.rec.dataPag||'')} ${FORMAN[x.rec.forma||'pix']} ${brl(x.valorPagoEf)}${x.difPag?(x.difPag>0?' · crédito ':' · adiantamento ')+brl(Math.abs(x.difPag)):''}`:'Pendente'},{v:x.rec.obs||''}]),
-     [{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.salMes,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.valHE,s:20},{v:T.vales,s:20},{v:T.receber,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9}]],[28,16,16,14,12,8,10,10,14,12,14,14,14,12,14,22,30,30]]]);
+  if(tipo==='xls')return gExcel(nome,[['Acerto',['Nome','Fazenda','Setor','Salário líquido','Valor da hora','Faltas','DSR/feriado perdido','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Horas a menos (h)','Valor saldo de horas','Gratificação','Vales','A receber','Horas','Pagamento','Observação'],
+    [...L.map(x=>[{v:x.f.nome},{v:fzC(x.f)},{v:st(x.f)},{v:x.sal,s:20},{v:x.vh,s:20},{v:x.t.faltas,s:4},{v:x.dsr+x.ferPerd,s:4},{v:x.dias,s:4},{v:x.salMes,s:20},{v:x.t.heU/1440,s:16},{v:x.t.heE/1440,s:16},{v:x.t.menos/1440,s:16},{v:x.valHE,s:20},{v:x.grat,s:20},{v:x.vales,s:20},{v:x.receber,s:20},{v:x.destino==='banco'?'Banco de horas ('+hmS(x.he)+')':x.destino==='parcial'?'Parcial · banco '+hmS(x.bancoNovo):'Em dinheiro'},{v:x.pago?`Pago ${dB(x.rec.dataPag||'')} ${FORMAN[x.rec.forma||'pix']} ${brl(x.valorPagoEf)}${x.difPag?(x.difPag>0?' · crédito ':' · adiantamento ')+brl(Math.abs(x.difPag)):''}`:'Pendente'},{v:x.rec.obs||''}]),
+     [{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.salMes,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.valHE,s:20},{v:L.reduce((s,x)=>s+x.grat,0),s:20},{v:T.vales,s:20},{v:T.receber,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9}]],[28,16,16,14,12,8,10,10,14,12,14,14,14,12,12,14,22,30,30]]]);
   enviarImg(`Acerto mensal · ${mesNome(AC.mes)}`,[{cab:`Valores em R$ · hora = salário ÷ ${HORAS_MES} h · falta = ${cfg().descDSR===true?'1 dia + DSR da semana':'1 dia'} · horas sem acréscimo`,cols:[['Nome',280,'l'],['Salário líq.',150,'c'],['Faltas',90,'c'],['DSR',80,'c'],['Dias pagos',110,'c'],['Salário mês',150,'c'],['Saldo (h)',120,'c'],['Valor horas',150,'c'],['Vales',130,'c'],['A receber',160,'c']],
     linhas:L.map(x=>[x.f.nome,brl(x.sal),String(x.t.faltas),String(x.dsr+x.ferPerd),String(x.dias),brl(x.salMes),hmS(x.he),brl(x.valHE),x.vales?brl(x.vales):'',brl(x.receber)]),
     cores:L.map(x=>[null,x.sal?null:'#c62828',x.t.faltas?'#c62828':null,x.dsr+x.ferPerd?'#c62828':null,null,null,null,x.valHE<0?'#c62828':'#2e7d32',x.vales?'#c62828':null,null]),total:['TOTAL','','','','',brl(T.salMes),'',brl(T.valHE),brl(T.vales),brl(T.receber)]}],nome,tipo==='pdf')}
@@ -1056,10 +1079,10 @@ function editarCad(tipo,nome){const campo=tipo==='fazenda'?'fazenda':'setor',usa
 /* extrato do funcionário: mês a mês, total do mês, descontos, total líquido, pagamento e o que passou para o mês seguinte */
 function verExtrato(fid){const f=db.funcs[fid];if(!f)return;const ini=mesDe(inicioFunc(fid)),fim=mesDe(hoje());const M=[];let m=ini,n=0;while(m<=fim&&n<60){const x=acertoDe(f,m);if(x)M.push(x);m=somaMes(m,1);n++}
   const li=(t,v,c)=>`<div class="acLin"><span>${t}</span><b class="${c||''}">${v}</b></div>`,ult=M[M.length-1];
-  const blocos=M.slice().reverse().map(x=>{const R=x.rec||{},V=valesDe(fid,x.mes).sort((a,b)=>a.data.localeCompare(b.data)),totMes=x.salPag+x.valHE+Math.max(0,x.saldoAnt);
+  const blocos=M.slice().reverse().map(x=>{const R=x.rec||{},V=valesDe(fid,x.mes).sort((a,b)=>a.data.localeCompare(b.data)),totMes=x.salPag+x.valHE+x.grat+Math.max(0,x.saldoAnt);
     const dif=x.pago?Math.round((x.receber-x.valorPagoEf)*100)/100:0;
     return `<div class="quadro"><div class="acLin"><span class="rot" style="margin:0">${mesNome(x.mes)}</span><b class="${x.pago?'pos':''}">${x.pago?'✓ Pago':'⏳ Pendente'}</b></div>
-      ${li('Salário'+(x.salModo==='parcial'?' (parcial)':''),rs(x.salPag))}${x.valHE?li('Horas',(x.valHE<0?'− ':'+ ')+rs(Math.abs(x.valHE)),x.valHE<0?'neg':'pos'):''}${x.saldoAnt>0?li('Crédito do mês anterior','+ '+rs(x.saldoAnt),'pos'):''}
+      ${li('Salário'+(x.salModo==='parcial'?' (parcial)':''),rs(x.salPag))}${x.valHE?li('Horas',(x.valHE<0?'− ':'+ ')+rs(Math.abs(x.valHE)),x.valHE<0?'neg':'pos'):''}${x.grat?li('Gratificação','+ '+rs(x.grat),'pos'):''}${x.saldoAnt>0?li('Crédito do mês anterior','+ '+rs(x.saldoAnt),'pos'):''}
       ${li('<b>Total do mês</b>',rs(totMes))}
       ${V.map(v=>li(`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}`,'− '+rs(v.valor),'neg')).join('')}${x.saldoAnt<0?li('Adiantamento do mês anterior','− '+rs(-x.saldoAnt),'neg'):''}
       ${li('<b>Total líquido</b>',rs(x.receber))}
@@ -1067,12 +1090,12 @@ function verExtrato(fid){const f=db.funcs[fid];if(!f)return;const ini=mesDe(inic
       ${dif?li(dif>0?(R.difDest==='nao'?'Pago a menos – ficou como desconto':'Pago a menos – crédito para o mês seguinte'):(R.difDest==='nao'?'Pago a mais – não descontado':'Pago a mais – adiantamento no mês seguinte'),rs(Math.abs(dif)),R.difDest==='nao'?'':(dif>0?'pos':'neg')):''}
       ${x.salResto?li('Salário restante – crédito para o mês seguinte',rs(x.salResto),'pos'):''}
       ${x.bancoNovo?li('Banco de horas ao fim do mês',hmS(x.bancoNovo)+' h',x.bancoNovo<0?'neg':'pos'):''}
-      ${R.obs?`<p class="note" style="margin:4px 0 0">📝 ${esc(R.obs)}</p>`:''}</div>`}).join('');
+      ${R.obs?`<p class="note" style="margin:4px 0 0">📝 ${esc(R.obs)}</p>`:''}<div class="acBts"><button class="verde" data-q="foto" data-m="${x.mes}">🖼 Foto do acerto</button></div></div>`}).join('');
   const sProx=ult?ult.saldoAnt:0,banco=ult?ult.he:0;
   janela(`<h3>Extrato · ${esc(f.nome)}</h3><p class="note">${esc(fzC(f))} · ${esc(st(f))} · salário líquido ${rs(f.sal||0)}</p>
     <div class="quadro">${li('Em aberto dos meses anteriores',sProx?(sProx>0?'Crédito '+rs(sProx):'Adiantamento '+rs(-sProx)):'R$ 0,00',sProx>0?'pos':sProx<0?'neg':'')}${li('Banco de horas (até hoje)',hmS(banco)+' h',banco<0?'neg':banco>0?'pos':'')}</div>
     ${blocos||'<div class="vazioMsg">Sem acertos.</div>'}
-    <div class="jBtns"><button class="primary" data-q="c">Fechar</button></div>`,(j,fq)=>j.addEventListener('click',e=>{if(e.target.closest('[data-q=c]'))fq()}))}
+    <div class="jBtns"><button class="primary" data-q="c">Fechar</button></div>`,(j,fq)=>j.addEventListener('click',e=>{if(e.target.closest('[data-q=c]'))fq();const b=e.target.closest('[data-q=foto]');if(b){const x=acertoDe(f,b.dataset.m);if(x)fotoAcerto(x)}}))}
 function formFunc(id){
   const ult=ler('rp_ultSetor',''),ultF=ler('rp_ultFaz','');
   const f=Object.assign({id:uid(),nome:'',fazenda:ultF,setor:ult,ativo:true,criado:hoje()},id?db.funcs[id]:{});

@@ -340,3 +340,11 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .chHoras button{flex:1 1 45%}
 .chH3{display:flex;gap:6px;margin:8px 0 4px}.chH3 button{flex:1 1 0;padding:8px 4px;font-size:.85rem}
 .tecNoCampo{font-variant-numeric:tabular-nums}.tecNoCampo.vz{color:#9aa4ad;font-weight:600}
+.acJan h3{font-size:1.1rem}.acJan .note{font-size:.78rem;margin:2px 0 6px}
+.acJan .quadro{padding:7px 9px;gap:3px;margin-bottom:6px}.acJan .acLin{padding:2px 0;font-size:.82rem;gap:8px}
+.acJan .rot{font-size:.66rem;margin:2px 0}.acJan .chips{gap:5px}.acJan .chips button,.acJan .chH3 button{padding:5px 6px;font-size:.78rem;min-height:32px}
+.acJan .campo{min-height:36px;padding:4px 8px;font-size:.88rem}.acJan .acTot{font-size:.95rem;padding:7px 12px;margin-bottom:6px}
+.acJan .g2{gap:6px}.acJan .jBtns button{min-height:42px}
+.acBts{display:flex;gap:6px;margin:6px 0}.acBts button{flex:1;min-height:38px;border-radius:10px;border:2px solid var(--line);background:#fff;font-weight:700;font-size:.85rem}
+.acBts button.verde{background:#1e8e4e;border-color:#1e8e4e;color:#fff}
+.acGrat{align-items:center}.acGrat .campo{width:auto;min-width:130px;min-height:30px!important;padding:2px 10px!important;justify-content:flex-end}
