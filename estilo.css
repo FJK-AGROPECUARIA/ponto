@@ -348,3 +348,13 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .acBts{display:flex;gap:6px;margin:6px 0}.acBts button{flex:1;min-height:38px;border-radius:10px;border:2px solid var(--line);background:#fff;font-weight:700;font-size:.85rem}
 .acBts button.verde{background:#1e8e4e;border-color:#1e8e4e;color:#fff}
 .acGrat{align-items:center}.acGrat .campo{width:auto;min-width:130px;min-height:30px!important;padding:2px 10px!important;justify-content:flex-end}
+.acBts4{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.acBts4 button{min-height:38px;padding:4px 6px;border-radius:10px;border:2px solid var(--line);background:#fff;color:var(--fg);font-weight:700;font-size:.85rem}
+.acBts4 .azul{background:#1565c0;border-color:#1565c0;color:#fff}.acBts4 .verm{background:var(--bad);border-color:var(--bad);color:#fff}.acBts4 .verd{background:var(--verde);border-color:var(--verde);color:#fff}
+.acBts button.verde{background:#1565c0;border-color:#1565c0}
+/* ✕ de fechar sempre visível: fica preso no topo da janela ao rolar */
+.janela>.jFechar{position:sticky;top:0;right:auto;align-self:flex-end;flex:none;width:34px;height:34px;margin:-4px -4px -38px 0;z-index:6;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.janela>.jFechar+h3,.janela>.jFechar+div>h3:first-child{padding-right:40px}
+.acOutT{flex:1;justify-content:flex-start!important;min-width:0!important}
+.janela>.jFechar+div>h3:first-child+.note{padding-right:40px}
+.acBts4>.azul:first-child{grid-column:1/-1}
