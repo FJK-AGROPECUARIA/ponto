@@ -1,6 +1,6 @@
 {
-  "name": "Registro de Ponto - FJK",
-  "short_name": "Ponto",
+  "name": "Funcionários - FJK",
+  "short_name": "Funcionários",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
