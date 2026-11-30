@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='72';
+const VERSAO='74';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -18,7 +18,7 @@ const TABS=['funcs','pontos','feriados','aparelhos','cfg','cad','edicoes','vales
 const SEM=['dom','seg','ter','qua','qui','sex','sáb'];
 const SEMX=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const SITS=[['','Normal'],['falta','Falta'],['folga','Folga'],['folgab','Folga (banco de horas)'],['atestado','Atestado'],['ferias','Férias'],['feriado','Feriado']];
+const SITS=[['','Normal'],['falta','Falta'],['folga','Folga (sem descontar)'],['folgab','Folga (banco de horas)'],['atestado','Atestado'],['ferias','Férias'],['feriado','Feriado']];
 const SITN=Object.fromEntries(SITS);SITN.trab='Trabalhou'; // diária (salário fechado)
 const CFG_PADRAO={id:'cfg',ent:'07:00',almI:'11:00',almF:'13:00',sai:'17:00',saiSab:'11:00',sReg:'0000',sGest:'1010',sEdit:'2020',alt:'2000-01-01T00:00:00.000Z'};
 const TOUCH=window.matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;
@@ -524,8 +524,8 @@ function telaDia(){
   L.forEach((f,i)=>{const p=ponto(dia,f.id);
     if(!marcaPonto(f)){const s=p&&p.sit;if(s)tot.lanc++;else tot.sem++;if(s==='falta')tot.falta++;
       const gk=fz(f)+' › '+st(f);if(D.ord.k==='setor'&&gk!==grp){grp=gk;linhas.push(`<tr class="grp"><td colspan="6">${esc(gk)} · ${L.filter(x=>fz(x)+' › '+st(x)===gk).length}</td></tr>`)}
-      linhas.push(`<tr class="${s?'lnOk':'semReg lnPend'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}<small>💼 salário fechado</small>${p&&p.obs?`<small>📝 ${esc(p.obs)}</small>`:''}</td>
-        <td colspan="5"><div class="diaria"><button class="dTrab ${s==='trab'?'sel':''}" data-a="diaria" data-v="trab" data-f="${f.id}">✓ Trabalhou</button><button class="dFalta ${s==='falta'?'sel':''}" data-a="diaria" data-v="falta" data-f="${f.id}">✕ Faltou</button></div></td></tr>`);return}
+      linhas.push(`<tr class="${s?'lnOk':'semReg lnPend'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}<small>💼 fechado</small>${p&&p.obs?`<small>📝 ${esc(p.obs)}</small>`:''}</td>
+        <td colspan="4" class="tdDia"><div class="diaria"><button class="dTrab ${s==='trab'?'sel':''}" data-a="diaria" data-v="trab" data-f="${f.id}">✓ Trabalhou</button><button class="dFalta ${s==='falta'?'sel':''}" data-a="diaria" data-v="falta" data-f="${f.id}">✕ Faltou</button></div></td><td class="c">${s==='falta'?'<small class="neg">−1 dia</small>':''}</td></tr>`);return}
     const r=calc(p,dia);
     const autoF=r.vazio&&r.jor>0&&faltaAuto(D.dia)&&D.dia>=inicioFunc(f.id);
     if(r.vazio)tot.sem++;else tot.lanc++;if(r.conf)tot.conf++;if(r.falta||autoF)tot.falta++;tot.he+=r.heU+r.heE;tot.menos+=r.menos;
@@ -618,7 +618,7 @@ function editarFuncDia(fid,dia){
   const f=db.funcs[fid],p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
   const html=()=>{const r=calc(p,dia);return `<h3>${esc(f.nome)}</h3><p class="note">${esc(fz(f))} · ${esc(st(f))} · ${SEMX[dow(dia)]} ${dB(dia)}</p>
     <div class="quadro"><span class="rot">Situação do dia</span><div class="chips" id="jSit">${SITS.map(([k,t])=>`<button data-s="${k}" class="${(p.sit||'')===k?'sel':''}">${t}</button>`).join('')}</div></div>
-    <div class="quadro"><span class="rot">Horários</span><div class="g4">${COLK.map(k=>`<div><span class="rot" style="font-size:.66rem">${COLN[k]}</span><button class="campo" style="justify-content:center;padding:6px" data-tec="1" data-jk="${k}">${p[k]||'<span class="vazio">--:--</span>'}</button></div>`).join('')}</div>
+    <div class="quadro"><span class="rot">Horários</span><div class="g4 gHor">${COLK.map(k=>{const v=p[k],pad=(k==='almI'||k==='almF')&&!v&&almPad(p);return `<div><span class="rot">${{ent:'Entrada',almI:'Alm. início',almF:'Alm. fim',sai:'Saída'}[k]}</span><button class="campo ${pad?'hPad':''}" style="justify-content:center;padding:6px" data-tec="1" data-jk="${k}">${v==='-'?'sem':v?v:pad?(k==='almI'?cfg().almI:cfg().almF):'<span class="vazio">--:--</span>'}</button></div>`}).join('')}</div>
       <p class="note">Almoço em branco = almoço normal (${cfg().almI} às ${cfg().almF}).</p></div>
     <div><span class="rot">Observação</span><button class="campo" data-tec="1" id="jObs">${p.obs?esc(p.obs):'<span class="vazio">Toque para digitar</span>'}</button></div>
     <div class="calcBox"><div><small>Jornada</small><b>${hm(r.jor)}</b></div><div><small>Trabalhadas</small><b>${r.vazio||r.inc?'—':hm(r.trab)}</b></div><div><small>${r.saldo<0?'A menos':'Extra'}</small><b class="${clsS(r.saldo)}">${r.saldo==null?'—':hmS(r.saldo)}</b></div></div>
@@ -768,7 +768,7 @@ function exportarEd(tipo){const L=linhasEd();if(!L.length){toast('Nada neste fil
 
 /* ---------- Faltas e dias em branco (com OK de conferido) ---------- */
 const SITFC={falta:'Faltas',atestado:'Atest.',ferias:'Férias',folga:'Folgas',branco:'Branco'};
-const SITF=[['falta','Falta'],['atestado','Atestado'],['ferias','Férias'],['folga','Folga'],['branco','Em branco']],SITFN=Object.fromEntries(SITF);
+const SITF=[['falta','Falta'],['atestado','Atestado'],['ferias','Férias'],['folga','Folga (sem descontar)'],['branco','Em branco']],SITFN=Object.fromEntries(SITF);
 const FA={mes:mesDe(hoje()),dia:'',ord:{k:'nome',d:1}};
 const CONFS=[['pend','Pendentes'],['ok','Conferidos']];
 const confDia=(dia,fid)=>{const c=db.cad['conf-'+dia+'|'+fid];return c&&!c.del?c:null};
