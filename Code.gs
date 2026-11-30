@@ -1,11 +1,11 @@
 /**
- * FJK - REGISTRO DE PONTO — banco de dados na nuvem (Google Planilhas)
+ * FJK - FUNCIONARIOS (antigo Registro de Ponto) — banco de dados na nuvem (Google Planilhas)
  * ------------------------------------------------------------------
  * Mesma sistemática dos outros sistemas FJK: o app grava no aparelho e
  * manda para cá quando tem internet. Vale sempre a alteração mais nova.
  *
  * Pastas no Google Drive (criadas sozinhas):
- *   FJK - REGISTRO DE PONTO
+ *   FJK - FUNCIONARIOS
  *     ├ CODIGOS DO SISTEMA
  *     ├ BACKUP BANCO DE DADOS
  *     └ ARQUIVOS
@@ -13,13 +13,13 @@
  * guarda os 20 automáticos e os 20 manuais mais novos.
  *
  * COMO PUBLICAR (uma vez só):
- *  1. script.google.com → Novo projeto → nome "FJK - REGISTRO DE PONTO"
+ *  1. script.google.com → Novo projeto → nome "FJK - FUNCIONARIOS"
  *  2. Cole este arquivo inteiro → Salvar
  *  3. Rode a função "instalar" uma vez (autorize)
  *  4. Implantar → Nova implantação → App da Web · Executar como: Eu · Qualquer pessoa
  *  5. Copie o link /exec e cole no app: Gestão → Configurações → Nuvem
  */
-const PASTA = 'FJK - REGISTRO DE PONTO';
+const PASTA = 'FJK - FUNCIONARIOS';
 const SITE = 'https://fjk-agropecuaria.github.io/ponto/';
 const ARQS_CODIGO = ['index.html', 'app.js', 'estilo.css', 'sw.js', 'manifest.json', 'versao.json'];
 const ABAS = { funcs: 'Funcionários', pontos: 'Pontos', feriados: 'Feriados', aparelhos: 'Aparelhos', cfg: 'Configurações', cad: 'Fazendas e setores', edicoes: 'Edições', vales: 'Vales' };
@@ -55,7 +55,7 @@ function planilha() {
   const pr = PropertiesService.getScriptProperties();
   const id = pr.getProperty('planilhaId');
   if (id) { try { return SpreadsheetApp.openById(id); } catch (e) { } }
-  const ss = SpreadsheetApp.create('FJK - REGISTRO DE PONTO - Banco de dados');
+  const ss = SpreadsheetApp.create('FJK - FUNCIONARIOS - Banco de dados');
   DriveApp.getFileById(ss.getId()).moveTo(pastas().raiz);
   pr.setProperty('planilhaId', ss.getId());
   return ss;
