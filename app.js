@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='75';
+const VERSAO='76';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -524,7 +524,7 @@ function telaDia(){
   L.forEach((f,i)=>{const p=ponto(dia,f.id);
     if(!marcaPonto(f)){const s=p&&p.sit;if(s)tot.lanc++;else tot.sem++;if(s==='falta')tot.falta++;
       const gk=fz(f)+' › '+st(f);if(D.ord.k==='setor'&&gk!==grp){grp=gk;linhas.push(`<tr class="grp"><td colspan="6">${esc(gk)} · ${L.filter(x=>fz(x)+' › '+st(x)===gk).length}</td></tr>`)}
-      linhas.push(`<tr class="${s?'lnOk':'semReg lnPend'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}<small>💼 fechado</small>${p&&p.obs?`<small>📝 ${esc(p.obs)}</small>`:''}</td>
+      linhas.push(`<tr class="${s?'lnOk':'semReg lnPend'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}${p&&p.obs?`<small>📝 ${esc(p.obs)}</small>`:''}</td>
         <td colspan="4" class="tdDia"><div class="diaria"><button class="dTrab ${s==='trab'?'sel':''}" data-a="diaria" data-v="trab" data-f="${f.id}">✓ Trabalhou</button><button class="dFalta ${s==='falta'?'sel':''}" data-a="diaria" data-v="falta" data-f="${f.id}">✕ Faltou</button></div></td><td class="c">${s==='falta'?'<small class="neg">−1 dia</small>':''}</td></tr>`);return}
     const r=calc(p,dia);
     const autoF=r.vazio&&r.jor>0&&faltaAuto(D.dia)&&D.dia>=inicioFunc(f.id);
@@ -956,7 +956,7 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
   const calcR=()=>aplicaRec(acertoDe(f,AC.mes),R),ch=(j,val,t)=>`<button data-j="${j}" data-v="${val}" class="${(j==='horas'?(R.horas||'pagar'):(R.salModo||'total'))===val?'sel':''}">${t}</button>`;
   const html=()=>{const x=calcR();
     const V=valesDe(fid,AC.mes).sort((a,b)=>a.data.localeCompare(b.data)),li=(t,v,c)=>`<div class="acLin"><span>${t}</span><b class="${c||''}">${v}</b></div>`,pago=pagoDe(R),vPag=x.valorPagoEf,dif=pago?Math.round((x.receber-vPag)*100)/100:0,totMes=x.salPag+x.valHE+x.grat+Math.max(0,x.saldoAnt),totDesc=x.vales+x.outDesc+Math.max(0,-x.saldoAnt);
-    return `<div class="acJan"><h3>${esc(f.nome)}</h3><p class="note">${esc(fzC(f))} · ${esc(st(f))} · Folha de ${mesNome(AC.mes)}${x.fechado?' · <b>salário fechado</b>':''}</p>
+    return `<div class="acJan"><h3>${esc(f.nome)}</h3><p class="note">${esc(fzC(f))} · ${esc(st(f))} · Folha de ${mesNome(AC.mes)}${x.fechado?' · <b>salário fixo/diária</b>':''}</p>
     ${x.saldoAnt?(()=>{const pm=somaMes(AC.mes,-1),pr=acRec(pm,fid),pp=pagoDe(pr);return `<div class="quadro acAnt">${li(pp?(x.saldoAnt>0?`Crédito da folha de ${mesNome(pm)} (pago a menos)`:`Adiantamento da folha de ${mesNome(pm)} (pago a mais)`):`Saldo pendente da folha de ${mesNome(pm)} (não paga)`,(x.saldoAnt>0?'+ ':'− ')+rs(Math.abs(x.saldoAnt)),x.saldoAnt>0?'pos':'neg')}<p class="note" style="margin:0">${x.saldoAnt>0?'Já está somado no total do mês abaixo.':'Já está nos descontos abaixo.'}</p></div>`})():''}
     <div class="quadro">${li('Salário líquido',x.sal?rs(x.sal):'<span class="neg">não cadastrado</span>')}${x.fechado?'':li('Valor da hora (÷ '+HORAS_MES+' h)',rs(x.vh))}
     ${x.t.faltas?li('Faltas',String(x.t.faltas),'neg'):''}${x.dsr?li('Descanso semanal perdido (semanas com falta)',String(x.dsr),'neg'):''}${x.ferPerd?li('Feriado perdido (na semana da falta)',String(x.ferPerd),'neg'):''}${x.antes?li('Dias antes do início do controle',String(x.antes)):''}${x.desc?li(`Desconto: ${x.desc} dia(s) × ${rs(x.sal/30)}`,'− '+rs(x.sal/30*x.desc),'neg'):''}${x.fechado&&!x.t.faltas?'':li('Dias pagos (de 30)',String(x.dias))}${li('Salário do mês',rs(x.salMes))}
@@ -1007,7 +1007,7 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
 /* foto do acerto (recibo): salário, horas, descontos, total líquido e pagamento */
 function fotoAcerto(x){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).sort((a,b)=>a.data.localeCompare(b.data)),cols=[['',470,'l'],['',230,'r']],VERM='#c62828',VERDE='#2e7d32';
   const s1=[],c1=[],ad=(L,C,t,v,cor)=>{L.push([t,v]);C.push([null,cor||null])};
-  ad(s1,c1,'Salário líquido',rs(x.sal));if(x.fechado)ad(s1,c1,'Salário fechado (diária, sem horas)','');
+  ad(s1,c1,'Salário líquido',rs(x.sal));if(x.fechado)ad(s1,c1,'Salário fixo/diária (sem horas)','');
   if(x.t.faltas)ad(s1,c1,`Faltas: ${x.t.faltas}${x.dsr?` · DSR: ${x.dsr}`:''}${x.ferPerd?` · feriado: ${x.ferPerd}`:''} · dias pagos ${x.dias}/30`,x.desc?'− '+rs(x.sal/30*x.desc):'',x.desc?VERM:null);
   if(x.antes)ad(s1,c1,`Antes do início do controle: ${x.antes} dia(s) · dias pagos ${x.dias}/30`,'− '+rs(x.sal/30*x.antes),VERM);
   ad(s1,c1,'Salário do mês'+(x.salModo==='parcial'?` (pago parcial; resta ${rs(x.salResto)} de crédito)`:''),rs(x.salPag));
@@ -1142,7 +1142,7 @@ function verExtrato(fid){const f=db.funcs[fid];if(!f)return;const iniF=mesDe(ini
       return `<div class="quadro"><div class="acLin"><span class="rot" style="margin:0">${mesNome(x.mes)}</span><b class="${x.pago?'pos':''}">${x.pago?'✓ Pago':'⏳ Pendente'}</b></div>
         ${li('Total do mês',rs(totMes))}${li('Descontos',(x.vales+x.outDesc+Math.max(0,-x.saldoAnt))?'− '+rs(x.vales+x.outDesc+Math.max(0,-x.saldoAnt)):rs(0),'neg')}${li('<b>Total líquido</b>',rs(x.receber))}${x.pago?li(`Pago ${dB(R.dataPag||'').slice(0,5)} – ${FORMAN[R.forma||'pix']}`,rs(x.valorPagoEf),'pos'):''}
         <div class="acBts"><button class="verde" data-q="foto" data-m="${x.mes}">🖼 Foto da folha</button></div></div>`}).join('');
-    return `<div class="acJan"><h3>Extrato · ${esc(f.nome)}</h3><p class="note">${esc(fzC(f))} · ${esc(st(f))} · salário líquido ${rs(f.sal||0)}${!marcaPonto(f)?' · salário fechado':''}</p>
+    return `<div class="acJan"><h3>Extrato · ${esc(f.nome)}</h3><p class="note">${esc(fzC(f))} · ${esc(st(f))} · salário líquido ${rs(f.sal||0)}${!marcaPonto(f)?' · salário fixo/diária':''}</p>
       <div class="filtros exFil">${nav('ini','Início')}${nav('fim','Fim')}</div>
       <div class="chips chHoras"><button data-q="ver" data-v="conta" class="${EXT.ver==='conta'?'sel':''}">📒 Conta corrente</button><button data-q="ver" data-v="folhas" class="${EXT.ver==='folhas'?'sel':''}">🧾 Folhas do período</button></div>
       <div class="quadro">${li('Créditos no período','+ '+rs(tc),'pos')}${li('Débitos no período (vales, descontos e pagamentos)','− '+rs(td),'neg')}${li('<b>Saldo atual</b>',rs(s),s<0?'neg':s>0?'pos':'')}${ult&&ult.he?li('Banco de horas (até hoje)',hmS(ult.he)+' h',ult.he<0?'neg':'pos'):''}</div>
@@ -1169,7 +1169,7 @@ function formFunc(id){
     <div class="g2"><div><span class="rot">Fazenda</span><div class="fCaixa" data-f="jFaz"><button class="campo" data-j="fazenda">${f.fazenda?esc(f.fazenda):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div>
     <div><span class="rot">Setor</span><div class="fCaixa" data-f="jSetor"><button class="campo" data-j="setor">${f.setor?esc(f.setor):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div></div>
     ${perfil==='gest'?`<div class="${id?'g2':''}"><div><span class="rot">Salário líquido (mensal)</span><button class="campo" data-tec="1" data-j="sal">${f.sal?rs(f.sal):'<span class="vazio">R$ 0,00</span>'}</button></div>${id?`<div><span class="rot">Folhas e pagamentos</span><button class="campo" data-j="extrato" style="justify-content:center"><b>📄 Extrato</b></button></div>`:''}</div>`:''}
-    <div><span class="rot">Ponto</span><div class="chips"><button data-j="pt1" class="${f.ponto!==false?'sel':''}">🕐 Marca ponto</button><button data-j="pt0" class="${f.ponto===false?'sel':''}">💼 Salário fechado (diária)</button></div><p class="note" style="margin:4px 0 0">Salário fechado: no Registro marca só Trabalhou ou Faltou; na folha mensal entra o salário fixo, sem horas (a falta desconta o dia).</p></div>
+    <div><span class="rot">Ponto</span><div class="chips"><button data-j="pt1" class="${f.ponto!==false?'sel':''}">🕐 Registrar pontos</button><button data-j="pt0" class="${f.ponto===false?'sel':''}">💼 Salário fixo/diária</button></div><p class="note" style="margin:4px 0 0">Salário fixo/diária: no Registro marca só Trabalhou ou Faltou; na folha mensal entra o salário fixo, sem horas (a falta desconta o dia).</p></div>
     <div><span class="rot">Situação</span><div class="chips"><button data-j="at" class="${f.ativo!==false?'sel':''}">Ativo</button><button data-j="in" class="${f.ativo===false?'sel':''}">Inativo</button></div></div>
     <div class="jBtns"><button data-j="c">Cancelar</button><button class="primary" data-j="s">Salvar</button>${id?'<button class="vermelho" data-j="x">Excluir</button>':''}</div>`;
   janela(html(),(j,fechar)=>{
