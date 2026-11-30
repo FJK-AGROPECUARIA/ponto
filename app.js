@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='65';
+const VERSAO='66';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -298,13 +298,19 @@ function fecharTec(adiar){if(TEC){if(TEC.modo==='txt'){const i=TEC.el.querySelec
 const fmtHora=b=>{if(!b)return '';if(b.length<=2)return b+':00';const h=b.slice(0,b.length-2),m=b.slice(-2);return h+':'+m};
 function horaValida(b){if(!b)return '';const t=fmtHora(b),[h,m]=t.split(':').map(Number);if(h>23||m>59)return null;return pad(h)+':'+pad(m)}
 /* op: {tipo:'hora'|'num'|'abc', tit, valor, ok(v), ao(v) (enquanto digita), voltar(), alvo, rapidos:[...] } */
+/* deixa o campo que está sendo digitado sempre visível: dentro da janela (que encolhe com o teclado) ou na tela */
+function mostrarAlvo(alvo,tec){if(!alvo||!document.body.contains(alvo))return;const r=alvo.getBoundingClientRect(),jn=alvo.closest('.janela');
+  const vv=window.visualViewport,baixoTela=Math.min(tec&&tec.isConnected&&!tec.classList.contains('tecTexto')?tec.getBoundingClientRect().top:innerHeight,vv?vv.offsetTop+vv.height:innerHeight);
+  let topo,baixo;if(jn){const jr=jn.getBoundingClientRect();topo=jr.top+44;baixo=Math.min(jr.bottom,baixoTela)-10}else{topo=(tec&&tec.classList.contains('tecTexto')?tec.getBoundingClientRect().bottom:90)+8;baixo=baixoTela-10}
+  if(tec&&tec.classList.contains('tecTexto')&&jn){const tb=tec.getBoundingClientRect().bottom+8;if(tb>topo)topo=tb}
+  if(r.top>=topo&&r.bottom<=baixo)return;const d=r.top-(topo+Math.max(0,(baixo-topo-r.height)/2));(jn||window).scrollBy({top:d,behavior:'auto'})}
 function abrirTec(op){
   if(TEC&&TEC.modo==='num'&&TEC.alvo&&TEC.alvoHTML!=null)TEC.alvo.innerHTML=TEC.alvoHTML; // trocou de campo sem OK: volta o valor anterior
   fecharTec();
   if(op.tipo==='abc'&&TOUCH)return abrirTexto(op);
   const el=document.createElement('div');el.className='teclado';document.body.appendChild(el);document.body.classList.add('comteclado');
   TEC={el,op,buf:op.tipo==='hora'?'':op.moeda?(TOUCH?(op.valor?String(Math.round(op.valor*100)):''):(op.valor?brl(op.valor):'')):(op.valor||''),limpo:false,modo:op.tipo==='abc'?'abc':'num',ac:false,alvo:op.alvo,alvoHTML:op.alvo?op.alvo.innerHTML:null};
-  if(op.alvo){op.alvo.classList.add('ativo');setTimeout(()=>{const r=op.alvo.getBoundingClientRect(),th=el.getBoundingClientRect().top;if(r.bottom>th-8){const jn=op.alvo.closest('.janela');if(jn)jn.scrollBy({top:r.bottom-th+40,behavior:'smooth'});else window.scrollBy({top:r.bottom-th+40,behavior:'smooth'})}},60)}
+  if(op.alvo){op.alvo.classList.add('ativo');mostrarAlvo(op.alvo,el);setTimeout(()=>mostrarAlvo(op.alvo,el),250)}
   desenhaTec();
 }
 /* campos de letras no celular/tablet: teclado do próprio aparelho (padrão Gestão Geral).
@@ -314,14 +320,14 @@ function abrirTexto(op){
   el.innerHTML=`<div class="tecTopo"><span>${esc(op.tit)}</span></div><input type="text" class="txIn" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" value="${esc(op.valor||'')}">
     <div class="tecAcoes"><button class="tecCan" data-k="can">✕ Cancelar</button><button class="tecVol" data-k="limpar">Limpar</button><button class="tecOk" data-k="ok">✓ OK</button></div>`;
   document.body.appendChild(el);document.documentElement.classList.add('txOn');
-  TEC={el,op,buf:op.valor||'',limpo:false,modo:'txt',alvo:op.alvo,alvoHTML:op.alvo?op.alvo.innerHTML:null};if(op.alvo)op.alvo.classList.add('ativo');
+  TEC={el,op,buf:op.valor||'',limpo:false,modo:'txt',alvo:op.alvo,alvoHTML:op.alvo?op.alvo.innerHTML:null};if(op.alvo){op.alvo.classList.add('ativo');[80,350,700].forEach(t=>setTimeout(()=>{if(TEC&&TEC.el===el)mostrarAlvo(op.alvo,el)},t))}
   const i=el.querySelector('.txIn');posTexto();
   i.focus({preventScroll:true});try{const n=i.value.length;i.setSelectionRange(n,n)}catch(e){}  // foco no mesmo toque: o teclado do aparelho abre na hora
   i.oninput=()=>{TEC.buf=i.value;if(op.ao)op.ao(TEC.buf);if(TEC.alvo&&document.body.contains(TEC.alvo))TEC.alvo.innerHTML=TEC.buf?esc(TEC.buf):'<span class="vazio">Digitar</span>'};
   i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tecOk()}};
 }
 function posTexto(){const vv=window.visualViewport,h=document.documentElement;h.style.setProperty('--vvt',(vv?vv.offsetTop:0)+'px');h.style.setProperty('--vvh',(vv?vv.height:innerHeight)+'px')}
-if(window.visualViewport){visualViewport.addEventListener('resize',posTexto);visualViewport.addEventListener('scroll',posTexto)}
+if(window.visualViewport){visualViewport.addEventListener('resize',()=>{if(TEC&&TEC.modo==='txt'&&TEC.alvo)setTimeout(()=>{if(TEC&&TEC.alvo)mostrarAlvo(TEC.alvo,TEC.el)},60)});visualViewport.addEventListener('resize',posTexto);visualViewport.addEventListener('scroll',posTexto)}
 /* fechou o teclado do aparelho pela tecla dele: guarda o que foi digitado */
 document.addEventListener('focusout',e=>{if(!TEC||TEC.modo!=='txt'||e.target!==TEC.el.querySelector('.txIn'))return;setTimeout(()=>{if(TEC&&TEC.modo==='txt'&&!TEC.el.contains(document.activeElement)&&!toqueTx)tecOk(true)},250)});
 let toqueTx=false;document.addEventListener('pointerdown',e=>{toqueTx=!!(TEC&&TEC.modo==='txt'&&e.target.closest('.tecTexto'));setTimeout(()=>toqueTx=false,400)},true);
