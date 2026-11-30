@@ -370,3 +370,4 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .acAnt{border-color:#f9a825;background:#fffbea}
 .tVale{font-size:.85rem}.tVale td,.tVale th{padding:6px 4px}.tVale td:nth-child(2) b{white-space:nowrap}.tVale td:first-child,.tVale th:first-child{width:1%;padding-left:2px}.tVale td:nth-child(3),.tVale td:nth-child(4){width:1%;white-space:nowrap}
 .tVale{font-size:.8rem}
+.semC{color:#6b7782;font-size:.85em}
