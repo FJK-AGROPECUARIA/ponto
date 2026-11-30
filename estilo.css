@@ -366,3 +366,7 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .tEx tr.grp td{background:#1f2a33;color:#fff;font-weight:800}.exFil{margin-bottom:6px}
 .acBts4.ex>.azul{grid-column:auto}.tEx td:nth-child(3),.tEx td:nth-child(4){white-space:nowrap}.tEx tr.exSub td,.tEx tr.grp td{white-space:normal}
 .txInline{cursor:text;font-weight:600;outline:none;border-color:var(--verde)!important;box-shadow:0 0 0 3px rgba(46,125,50,.18);text-transform:uppercase}
+.chPag .pgSim.sel{background:#2e7d32!important;border-color:#2e7d32!important;color:#fff!important}.chPag .pgNao.sel{background:#c62828!important;border-color:#c62828!important;color:#fff!important}
+.acAnt{border-color:#f9a825;background:#fffbea}
+.tVale{font-size:.85rem}.tVale td,.tVale th{padding:6px 4px}.tVale td:nth-child(2) b{white-space:nowrap}.tVale td:first-child,.tVale th:first-child{width:1%;padding-left:2px}.tVale td:nth-child(3),.tVale td:nth-child(4){width:1%;white-space:nowrap}
+.tVale{font-size:.8rem}
