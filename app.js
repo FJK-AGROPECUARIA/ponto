@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='67';
+const VERSAO='69';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -315,7 +315,18 @@ function abrirTec(op){
 }
 /* campos de letras no celular/tablet: teclado do próprio aparelho (padrão Gestão Geral).
    O quadro do campo fica preso no topo da área visível, acima do teclado do aparelho, sem a tela pular. */
+/* campo de letras com o teclado do aparelho: escreve direto no próprio campo, sem abrir outro quadro */
+function abrirTextoNoCampo(op){const al=op.alvo,i=document.createElement('input');i.type='text';i.className=(al.className||'')+' txInline';i.value=op.valor||'';
+  ['autocomplete','autocorrect'].forEach(k=>i.setAttribute(k,'off'));i.setAttribute('autocapitalize','characters');i.setAttribute('spellcheck','false');i.setAttribute('enterkeyhint','done');
+  if(al.style.cssText)i.style.cssText=al.style.cssText;al.style.display='none';al.after(i);let fim=false;
+  i.focus();try{const n=i.value.length;i.setSelectionRange(n,n)}catch(e){}
+  i.oninput=()=>{if(op.ao)op.ao(i.value)};
+  const conclui=()=>{if(fim)return;fim=true;const v=i.value;i.remove();al.style.display='';al.innerHTML=v?esc(v):'<span class="vazio">Digitar</span>';if(op.ao)op.ao(v);else if(op.ok)setTimeout(()=>op.ok(v),250)};
+  i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}if(e.key==='Escape'){fim=true;i.remove();al.style.display=''}};
+  i.onblur=()=>setTimeout(conclui,0);
+  [300,700].forEach(t=>setTimeout(()=>{if(!fim)mostrarAlvo(i,null)},t))}
 function abrirTexto(op){
+  if(op.alvo&&op.alvo.classList&&op.alvo.classList.contains('campo')&&op.tit!=='Procurar'&&document.body.contains(op.alvo))return abrirTextoNoCampo(op);
   const el=document.createElement('div');el.className='teclado tecTexto';
   el.innerHTML=`<div class="tecTopo"><span>${esc(op.tit)}</span></div><input type="text" class="txIn" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" value="${esc(op.valor||'')}">
     <div class="tecAcoes"><button class="tecCan" data-k="can">✕ Cancelar</button><button class="tecVol" data-k="limpar">Limpar</button><button class="tecOk" data-k="ok">✓ OK</button></div>`;
@@ -985,7 +996,7 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
       if(k==='valorPago'){const x=calcR();abrirTec({tipo:'num',moeda:true,tit:'Valor pago (R$)',valor:x.valorPagoEf,alvo:b,ok:v=>{R.valorPago=v>0?v:null;R.pagoSt=true;delete R.difDest;redes();setTimeout(()=>perguntaDif(),350)}});return}
       if(k==='obs'){abrirTec({tipo:'abc',tit:'Observação da folha',valor:R.obs||'',alvo:b,ao:v=>{R.obs=v},ok:v=>{R.obs=v;redes()}});return}
       if(k==='outDesc'){abrirTec({tipo:'num',moeda:true,tit:'Outro desconto (R$)',valor:R.outDesc||0,alvo:b,ok:v=>{R.outDesc=v>0?v:0;redes()}});return}
-      if(k==='outDescObs'){abrirTec({tipo:'abc',tit:'Descrição do desconto',valor:R.outDescObs||'',alvo:b,ok:v=>{R.outDescObs=v;redes()}});return}
+      if(k==='outDescObs'){abrirTec({tipo:'abc',tit:'Descrição do desconto',valor:R.outDescObs||'',alvo:b,ao:v=>{R.outDescObs=v},ok:v=>{R.outDescObs=v;redes()}});return}
       if(k==='grat'){abrirTec({tipo:'num',moeda:true,tit:'Gratificação (R$)',valor:R.grat||0,alvo:b,ok:v=>{R.grat=v>0?v:0;redes()}});return}
       if(k==='foto'){fotoAcerto(calcR());return}
       if(k==='folha'){fechar();FO.fid=fid;FO.mes=AC.mes;FO.fazendas=null;FO.setores=null;irVoltando('gfolha',()=>verAcerto(fid));return}

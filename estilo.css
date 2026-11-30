@@ -208,8 +208,10 @@ button.xls{background:#1565c0;border-color:#1565c0;color:#fff;display:flex;align
 body.toque .fundo{align-items:center;padding:max(10px,env(safe-area-inset-top,0px)) 0 calc(10px + env(safe-area-inset-bottom,0px))}
 body.toque .janela{width:calc(100% - 16px);border-radius:18px;max-height:calc(100dvh - 30px - env(safe-area-inset-bottom,0px));padding-bottom:16px}
 /* com teclado aberto, a janela fica acima da área do teclado */
-body.toque.comteclado .fundo,html.txOn body.toque .fundo{padding-bottom:calc(var(--resTec,360px) + 6px)}
-body.toque.comteclado .janela,html.txOn body.toque .janela{max-height:calc(100dvh - var(--resTec,360px) - 22px)}
+html.txOn body.toque .fundo{padding-bottom:calc(var(--resTec,360px) + 6px)}
+html.txOn body.toque .janela{max-height:calc(100dvh - var(--resTec,360px) - 22px)}
+/* teclado de números aberto: a janela fica do mesmo tamanho, atrás do teclado, e rola por cima dele */
+body.toque.comteclado .janela{padding-bottom:calc(var(--tecH,360px) + 14px)}
 
 th{vertical-align:bottom}
 .tDia td.nm{font-size:.9rem}
@@ -363,3 +365,4 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .tEx{font-size:.78rem}.tEx td,.tEx th{padding:4px 5px}.tEx td:nth-child(2){white-space:normal}.tEx tr.exSub td{background:#eef2e0;font-weight:800}.tEx tr.exInfo td{color:#5c6770;font-style:italic}
 .tEx tr.grp td{background:#1f2a33;color:#fff;font-weight:800}.exFil{margin-bottom:6px}
 .acBts4.ex>.azul{grid-column:auto}.tEx td:nth-child(3),.tEx td:nth-child(4){white-space:nowrap}.tEx tr.exSub td,.tEx tr.grp td{white-space:normal}
+.txInline{cursor:text;font-weight:600;outline:none;border-color:var(--verde)!important;box-shadow:0 0 0 3px rgba(46,125,50,.18);text-transform:uppercase}
