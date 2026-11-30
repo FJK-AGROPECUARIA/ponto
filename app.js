@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='77';
+const VERSAO='78';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -1261,7 +1261,7 @@ RENDER.gusu=()=>{const ap=vivos('aparelhos').sort((x,y)=>{const px=pendentes().i
   return `<section class="panel"><p class="note">Aparelho novo entra sem acesso a nada. Toque no usuário para liberar o Registro de Ponto e/ou a Gestão e as fazendas.</p>
     ${ap.length?`<div class="tablebox"><table class="tFa"><thead><tr><th>Usuário</th><th class="c">Acesso</th></tr></thead><tbody>
     ${ap.map(x=>{const c=acessoDe(x.id),p=permDe(x.id),pend=!c.reg&&!c.gest;return `<tr data-a="perm" data-d="${x.id}" style="cursor:pointer" class="${pend?'lnPend':''}"><td><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')}${disp&&x.id===disp.id?' · este aparelho':''}</small><small>Fazendas: ${p?esc(p.join(', ')||'nenhuma'):'todas'}</small><small>1º acesso ${x.primeiro?dB(x.primeiro.slice(0,10)):'—'} · último ${x.ultimo?dB(x.ultimo.slice(0,10)):'—'}</small></td>
-      <td class="c">${pend?'<b class="neg">Aguardando liberação</b>':tag(c.reg,'Registro')+tag(c.gest,'Gestão')}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho registrado.</p>'}
+      <td class="c">${pend?'<b class="neg">Aguardando liberação</b>':tag(c.reg,'Registro')+tag(c.gest,'Gestão')}${(()=>{const pp=db.cad['perm-'+x.id];return pp&&!pp.del&&pp.avisar?'<span class="tagAc on">🔔 Aviso</span>':''})()}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho registrado.</p>'}
     <button data-a="meuDisp">✏️ Alterar a identificação deste aparelho</button></section>`};
 async function acaoCfg(a,b){
   if(!await liberarEdicao())return;const c=cfg();
@@ -1270,11 +1270,12 @@ async function acaoCfg(a,b){
   if(a==='cfgH'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:'Horário',valor:c[k],alvo:b,validar:v=>k==='saiSab'?(min(v)<=min(c.ent)?'A saída do sábado tem que ser depois da entrada':''):validaOrdem({ent:c.ent,almI:c.almI,almF:c.almF,sai:c.sai,[k]:''},k,v),ok:v=>{if(!v)return;salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='cfgS'){const k=b.dataset.k;abrirTec({tipo:'num',tit:'Nova senha',valor:'',alvo:b,ok:v=>{if(!/^\d{4,8}$/.test(v)){toast('A senha deve ter de 4 a 8 números');return}salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='meuDisp')identificar(()=>render());
-  if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual?todas.filter(n=>atual.some(x=>chaveFz(x)===chaveFz(n))):todas);let nome=ap.nome||'',tipo=ap.tipo||'',ac=acessoDe(id),aReg=ac.reg,aGest=ac.gest;
+  if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual?todas.filter(n=>atual.some(x=>chaveFz(x)===chaveFz(n))):todas);let nome=ap.nome||'',tipo=ap.tipo||'',ac=acessoDe(id),aReg=ac.reg,aGest=ac.gest,pAt=db.cad['perm-'+id],aAvis=!!(pAt&&!pAt.del&&pAt.avisar);
     const html=()=>`<h3>Usuário</h3>
       <div class="g2"><div><span class="rot">Nome do responsável</span><button class="campo" data-tec="1" data-p="nome">${nome?esc(nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
       <div><span class="rot">Tipo do aparelho</span><div class="chips">${['Celular','Tablet','Computador'].map(t=>`<button data-p="tipo" data-v="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div></div>
       <div><span class="rot">Telas liberadas</span><div class="chips"><button data-p="acc" data-v="reg" class="${aReg?'sel':''}">${aReg?'✓ ':''}🕐 Registro de Ponto</button><button data-p="acc" data-v="gest" class="${aGest?'sel':''}">${aGest?'✓ ':''}📊 Gestão</button></div></div>
+      <div><span class="rot">Aviso de ponto não lançado</span><div class="chips"><button data-p="avis" class="${aAvis?'sel':''}">${aAvis?'✓ ':''}🔔 Avisar às 18h, 19h e 20h</button></div><p class="note" style="margin:4px 0 0">Avisa neste aparelho quando ainda faltar lançar o ponto de algum funcionário no dia (dias de expediente). Para chegar a notificação no iPhone, o app precisa estar instalado na tela de início e com as notificações permitidas.</p></div>
       <div class="quadro"><span class="rot">Fazendas liberadas (só vê e lança os funcionários das marcadas)</span>${todas.length>1?`<div class="lsTodos"><button class="on" data-p="todos">Marcar todos</button><button class="off" data-p="nenhum">Desmarcar todos</button></div>`:''}
       <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:none;min-width:0"><div class="lsOps">${todas.map(n=>`<button class="lsOp ${sel.has(n)?'sel':''}" data-p="op" data-v="${esc(n)}"><span class="ck">${sel.has(n)?'✓':''}</span>${esc(n)}</button>`).join('')}</div></div></div>
       <div class="jBtns"><button data-p="c">Cancelar</button><button class="primary" data-p="s">Salvar</button><button class="vermelho" data-p="x">Excluir</button></div>
@@ -1284,13 +1285,14 @@ async function acaoCfg(a,b){
         if(k==='nome'){abrirTec({tipo:'abc',tit:'Nome do responsável',valor:nome,alvo:x,ao:v=>nome=v,ok:v=>{nome=v;redes()}});return}
         if(k==='tipo'){tipo=x.dataset.v;redes();return}
         if(k==='acc'){if(x.dataset.v==='reg')aReg=!aReg;else aGest=!aGest;redes();return}
+        if(k==='avis'){aAvis=!aAvis;if(aAvis&&disp&&disp.id===id&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission().then(()=>redes())}catch(e){}}redes();return}
         if(k==='todos'){todas.forEach(n=>sel.add(n));redes()}if(k==='nenhum'){sel.clear();redes()}
         if(k==='op'){const v=x.dataset.v;sel.has(v)?sel.delete(v):sel.add(v);redes()}
         if(k==='c')fechar();
         if(k==='x'){confirmarExcluir(`Excluir o aparelho <b>${esc(ap.nome||'')}</b> (${esc(ap.tipo||'')})?${disp&&disp.id===id?' É este aparelho: ele vai pedir a identificação de novo.':''}`,()=>{excluirReg('aparelhos',id);if(db.cad['perm-'+id])excluirReg('cad','perm-'+id);fechar();if(disp&&disp.id===id){disp=null;gravar(K.disp,null);ir('inicio');identificar(()=>{})}else render()});return}
         if(k==='s'){if(!sel.size){toast('Marque pelo menos uma fazenda');return}if(!nome.trim()){toast('Informe o nome do responsável');return}
           if(nome.trim()!==ap.nome||tipo!==ap.tipo){salvarReg('aparelhos',Object.assign({},ap,{nome:nome.trim(),tipo}));if(disp&&disp.id===id){disp=Object.assign({},disp,{nome:nome.trim(),tipo});gravar(K.disp,disp)}}
-          salvarReg('cad',{id:'perm-'+id,tipo:'perm',disp:id,fazendas:sel.size===todas.length?null:[...sel],reg:aReg,gest:aGest});fechar();aplicaSoRegistro();render()}})})}
+          salvarReg('cad',{id:'perm-'+id,tipo:'perm',disp:id,fazendas:sel.size===todas.length?null:[...sel],reg:aReg,gest:aGest,avisar:aAvis});fechar();aplicaSoRegistro();render()}})})}
   if(a==='cfgApi'){if(TOUCH&&navigator.clipboard&&navigator.clipboard.readText){try{const t=(await navigator.clipboard.readText()).trim();if(/^https:\/\/script\.google\.com\/.+\/exec$/.test(t)){perguntar('Usar o link copiado?',esc(t),'Usar','#1f8f4e',()=>{gravar(K.api,t);gravar(K.sync,'');render();sincronizar(true)});return}}catch(e){}}
     abrirTec({tipo:'abc',tit:'Link do Google Script',valor:apiUrl(),alvo:b,ok:v=>{gravar(K.api,v.trim());gravar(K.sync,'');render();sincronizar(true)}})}
   if(a==='sinc'){await sincronizar(true);render()}
@@ -1475,6 +1477,19 @@ $('btnAtualizar').onclick=()=>{checarVersao(true);sincronizar(true)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checarVersao();sincronizar()}});
 window.addEventListener('online',()=>sincronizar());
 setInterval(()=>{if(document.visibilityState==='visible'){sincronizar();checarVersao()}},60000);
+/* aviso de ponto não lançado: 18h, 19h e 20h, só nos aparelhos marcados em Configurações › Usuários */
+const HORAS_AVISO=[18,19,20];
+const avisaEste=()=>{if(!disp)return false;const p=db.cad['perm-'+disp.id];return !!(p&&!p.del&&p.avisar)};
+function faltamLancar(){const d=hoje();if(dow(d)===0||feriado(d))return [];
+  return ativos().filter(f=>liberada(fz(f))&&(f.criado||'')<=d).filter(f=>{const p=ponto(d,f.id);if(!marcaPonto(f))return !(p&&p.sit);return !(p&&(p.sit||(p.ent&&p.sai)))})}
+function notificar(tit,txt){try{if(!('Notification' in window)||Notification.permission!=='granted')return false;
+  const op={body:txt,icon:'icone-192.png',badge:'icone-192.png',tag:'ponto-aviso',renotify:true};
+  if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(tit,op)).catch(()=>{try{new Notification(tit,op)}catch(e){}});else new Notification(tit,op);return true}catch(e){return false}}
+function checarAviso(){if(!avisaEste())return;const h=new Date().getHours();if(!HORAS_AVISO.includes(h))return;const k='rp_aviso_'+hoje()+'_'+h;if(ler(k,''))return;
+  const L=faltamLancar();if(!L.length)return;gravar(k,'1');const nc=nomesCurtos(L),nomes=L.slice(0,6).map(f=>nc[f.id]).join(', ')+(L.length>6?` e mais ${L.length-6}`:'');
+  const txt=`Falta lançar o ponto de ${L.length} funcionário(s) hoje: ${nomes}.`;notificar('Funcionários · ponto pendente',txt);
+  if(document.visibilityState==='visible')janela(`<h3>🔔 Ponto pendente</h3><p class="note">${esc(txt)}</p><div class="jBtns"><button data-q="c">Depois</button><button class="primary" data-q="r">Lançar agora</button></div>`,(j,fq)=>j.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;fq();if(b.dataset.q==='r'&&acesso().reg){D.dia=hoje();ir('reg')}}))}
+setInterval(checarAviso,30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(checarAviso,2500)});setTimeout(checarAviso,6000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- início ---------- */
