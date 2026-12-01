@@ -378,3 +378,4 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .tEx{font-size:.78rem}.tEx td,.tEx th{padding:4px 5px}.tEx td:nth-child(2){white-space:normal}.tEx tr.exSub td{background:#eef2e0;font-weight:800}.tEx tr.exInfo td{color:#5c6770;font-style:italic}
 .tEx tr.grp td{background:#1f2a33;color:#fff;font-weight:800}.exFil{margin-bottom:6px}
 .tLog .lgDesc{color:#1f2a33;font-weight:600;white-space:normal}
+.lgMud{display:block;color:#1f2a33}.lgMud s{color:#9aa4ab}

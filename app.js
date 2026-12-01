@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='80';
+const VERSAO='81';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -97,8 +97,8 @@ const ops=l=>l.map(x=>[x,x]);
 function filtroSet(obj,k,lista){if(!obj[k])obj[k]=new Set(lista);const v=obj[k+'_v']||new Set();lista.forEach(x=>{if(!v.has(x))obj[k].add(x)});obj[k+'_v']=new Set(lista);return obj[k]}
 const ponto=(dia,fid)=>{const p=db.pontos[dia+'|'+fid];return p&&!p.del?p:null};
 const feriado=dia=>{const f=db.feriados[dia];return f&&!f.del?f:null};
-function salvarReg(tab,r){r.alt=agora();if(disp)r.por=disp.nome;registrarLog(tab,[r],r.alt);if(tab==='pontos')registrarEd(edicoesDe(r),r.alt);db[tab][r.id]=r;gravar(K.db,db);fila.push({tab,dados:r});gravar(K.fila,fila);enviarFila()}
-function salvarVarios(tab,rs){const a=agora();registrarLog(tab,rs,a);rs.forEach(r=>{r.alt=a;if(disp)r.por=disp.nome;if(tab==='pontos')registrarEd(edicoesDe(r),a);db[tab][r.id]=r;fila.push({tab,dados:r})});gravar(K.db,db);gravar(K.fila,fila);enviarFila()}
+function salvarReg(tab,r){r.alt=agora();if(disp)r.por=disp.nome;registrarLog(tab,[r],r.alt);db[tab][r.id]=r;gravar(K.db,db);fila.push({tab,dados:r});gravar(K.fila,fila);enviarFila()}
+function salvarVarios(tab,rs){const a=agora();registrarLog(tab,rs,a);rs.forEach(r=>{r.alt=a;if(disp)r.por=disp.nome;db[tab][r.id]=r;fila.push({tab,dados:r})});gravar(K.db,db);gravar(K.fila,fila);enviarFila()}
 /* ---------- registro de edições (Gestão › Conferência › Edições) ----------
    grava cada campo que já estava lançado e foi alterado ou apagado, e todo lançamento feito num dia que já passou */
 const CAMPOS_ED=[['ent','Entrada'],['almI','Almoço início'],['almF','Almoço fim'],['sai','Saída'],['sit','Situação'],['obs','Observação']];
@@ -120,7 +120,8 @@ function descLog(tab,r,ant){const novo=!ant||ant.del,ac=r.del?'excluiu':novo?'la
     if(h('ent')||h('sai'))ps.push(`${h('ent')||'--:--'} às ${h('sai')||'--:--'}`);
     if(h('almI')||h('almF'))ps.push(`almoço ${h('almI')||'--:--'}–${h('almF')||'--:--'}`);if(p.almI==='-')ps.push('sem almoço');
     if(p.obs)ps.push('obs.: '+p.obs);
-    return {cat:'ponto',acao:ac,func:x.func,data:x.data,desc:r.del?'Apagou o ponto do dia':ps.join(' · ')||'Ponto em branco'}}
+    const ed=edicoesDe(r),mud=ed.map(e=>({campo:e.campo,antes:e.antes,depois:e.depois,tipo:e.tipo}));
+    return {cat:'ponto',acao:ac,func:x.func,data:x.data,mud,desc:r.del?'Apagou o ponto do dia':ps.join(' · ')||'Ponto em branco'}}
   if(tab==='vales')return {cat:'vale',acao:ac,func:x.func,data:x.data,desc:`Vale ${rs(x.valor||0)} · ${FORMAN[x.forma||'pix']}${x.obs?' · '+x.obs:''}`};
   if(tab==='funcs'){const m=[];if(!r.del&&ant&&!ant.del){if(ant.nome!==r.nome)m.push(`nome ${ant.nome} → ${r.nome}`);if(fz(ant)!==fz(r))m.push(`fazenda → ${fz(r)}`);if(st(ant)!==st(r))m.push(`setor → ${st(r)}`);if((ant.sal||0)!==(r.sal||0))m.push(`salário ${rs(ant.sal||0)} → ${rs(r.sal||0)}`);if((ant.diaria||0)!==(r.diaria||0))m.push(`diária → ${rs(r.diaria||0)}`);if((ant.ativo!==false)!==(r.ativo!==false))m.push(r.ativo===false?'inativado':'reativado');if((ant.ponto!==false)!==(r.ponto!==false))m.push(r.ponto===false?'passou para salário fixo/diária':'passou a registrar pontos')}
     return {cat:'func',acao:ac,func:x.id,desc:r.del?'Excluiu o funcionário e seus dados':novo?`Cadastro: ${fz(r)} · ${st(r)}`:(m.join(' · ')||'Cadastro alterado')}}
@@ -136,8 +137,7 @@ function descLog(tab,r,ant){const novo=!ant||ant.del,ac=r.del?'excluiu':novo?'la
 function registrarLog(tab,rs,quando){if(['aparelhos','edicoes'].includes(tab)||!rs.length)return;
   const L=rs.map(r=>descLog(tab,r,db[tab]&&db[tab][r.id])).filter(Boolean);if(!L.length)return;
   const base={log:true,quando,alt:quando,disp:disp?disp.nome:'',dtipo:disp?disp.tipo:'',dispId:disp?disp.id:'',perfil:perfil==='gest'?'Gestão':'Registro'};
-  let G=L;if(L.length>3&&tab==='pontos'){const nc=nomesCurtos(L.map(e=>db.funcs[e.func]).filter(Boolean));G=[{cat:'ponto',acao:'lancou',data:L[0].data,desc:`Lançou o ponto de ${L.length} funcionários de uma vez: ${L.map(e=>nc[e.func]||'').join(', ')}`,lote:L.length}]}
-  G.forEach(e=>{const f=db.funcs[e.func]||{};const r=Object.assign({},base,e,{id:uid()+'L',nome:f.nome||'',campo:LOGCATN[e.cat]||e.cat,tipo:LOGACN[e.acao]||e.acao,antes:'',depois:e.desc});db.edicoes[r.id]=r;fila.push({tab:'edicoes',dados:r})})}
+  L.forEach(e=>{const f=db.funcs[e.func]||{};const r=Object.assign({},base,e,{id:uid()+'L',nome:f.nome||'',campo:LOGCATN[e.cat]||e.cat,tipo:LOGACN[e.acao]||e.acao,antes:'',depois:e.desc+((e.mud||[]).length?' | '+e.mud.map(m=>`${CAMPN[m.campo]}: ${vEd(m.campo,m.antes)} → ${vEd(m.campo,m.depois)}`).join('; '):'')});db.edicoes[r.id]=r;fila.push({tab:'edicoes',dados:r})})}
 function excluirReg(tab,id){const r=Object.assign({},db[tab][id]||{id},{del:true});salvarReg(tab,r)}
 
 /* feriados nacionais (e do Pará) já cadastrados; a Gestão pode alterar */
@@ -686,7 +686,6 @@ RENDER.gcad=()=>`<div class="gTiles">
   <button data-ir="gfer" style="--c:#6a4fa3"><span class="gIc">🎉</span><span>Feriados</span></button></div>`;
 RENDER.gconf=()=>`<div class="gTiles">
   <button data-ir="glog" style="--c:#1565c0"><span class="gIc">📜</span><span>Log de usuários</span></button>
-  <button data-ir="gedit" style="--c:#c25e00"><span class="gIc">✏️</span><span>Edições</span></button>
   <button data-ir="gfaltas" style="--c:#b3261e"><span class="gIc">🚫</span><span>Faltas e dias em branco</span></button></div>`;
 
 /* primeiro nome; se dois tiverem o mesmo, acrescenta o sobrenome */
@@ -796,38 +795,58 @@ function exportarEd(tipo){const L=linhasEd();if(!L.length){toast('Nada neste fil
     L.map(e=>[{v:quandoTxt(e.quando),s:5},{v:e.disp||''},{v:e.dtipo||''},{v:e.perfil||''},{v:db.funcs[e.func].nome},{v:dB(e.data),s:5},{v:prazoTxt(prazoEd(e))},{v:CAMPN[e.campo]||e.campo},{v:TIPON[e.tipo]||''},{v:vEd(e.campo,e.antes),s:5},{v:vEd(e.campo,e.depois),s:5}]),[16,20,12,10,28,12,16,15,14,12,12]]]);
   enviarImg(`Edições · ${mesNome(ED.mes)}`,[{cab:`${L.length} alteração(ões)`,cols:[['Editado em',190,'c'],['Aparelho',230,'l'],['Funcionário',260,'l'],['Dia',300,'l'],['Campo',250,'l'],['Antes',130,'c'],['Depois',130,'c']],linhas:L.map(lin),cores:L.map(e=>[null,null,null,prazoEd(e)>0?'#c62828':null,null,'#8a949b',null])}],nome,tipo==='pdf')}
 
-/* ---------- Log de usuários ---------- */
-const LG={mes:mesDe(hoje()),ord:{k:'quando',d:-1}};
-const lgVis=e=>!e.func||!db.funcs[e.func]||liberada(fz(db.funcs[e.func]));
-const lgMes=()=>vivos('edicoes').filter(e=>e.log&&mesDe(chave(new Date(e.quando)))===LG.mes&&lgVis(e));
+/* ---------- Log de usuários (inclui as antigas Edições) ---------- */
+const LOGINI='2026-12-01T03:00:00.000Z'; // antes disso só existiam as Edições (campo a campo)
+const LG={mes:mesDe(hoje()),dia:'',ord:{k:'quando',d:-1}};
+/* edições antigas convertidas para linhas do log */
+const edParaLog=e=>({id:e.id,quando:e.quando,disp:e.disp,dtipo:e.dtipo,perfil:e.perfil,cat:'ponto',acao:e.tipo==='apagou'?'excluiu':e.tipo==='atraso'?'lancou':'alterou',func:e.func,data:e.data,nome:e.nome,mud:[{campo:e.campo,antes:e.antes,depois:e.depois,tipo:e.tipo}],desc:'',velho:true});
+function lgTodos(){return vivos('edicoes').map(e=>e.log?e:(e.quando<LOGINI?edParaLog(e):null)).filter(Boolean)}
+const lgDiaQ=e=>chave(new Date(e.quando));
+const lgPrazo=e=>e.cat==='ponto'&&e.data?Math.max(0,Math.round((dt(lgDiaQ(e))-dt(e.data))/864e5)):0;
+const lgMes=()=>lgTodos().filter(e=>mesDe(lgDiaQ(e))===LG.mes&&(!e.func||!db.funcs[e.func]||liberada(fz(db.funcs[e.func]))));
 const lgAps=()=>[...new Set(lgMes().map(e=>e.disp||'(sem nome)'))].sort(ordPt);
-ENTRAR.glog=()=>{filtroSet(LG,'aps',lgAps());filtroSet(LG,'cats',LOGCAT.map(x=>x[0]));filtroSet(LG,'acs',LOGAC.map(x=>x[0]));filtroSet(LG,'perfs',['Registro','Gestão'])};
-function linhasLog(){ENTRAR.glog();const L=lgMes().filter(e=>LG.aps.has(e.disp||'(sem nome)')&&LG.cats.has(e.cat)&&LG.acs.has(e.acao)&&LG.perfs.has(e.perfil||'Registro'));
-  const o=LG.ord,v=e=>o.k==='disp'?(e.disp||'')+e.quando:o.k==='cat'?(LOGCATN[e.cat]||'')+e.quando:o.k==='nome'?(e.nome||'')+e.quando:e.quando;return L.sort((a,b)=>String(v(a)).localeCompare(String(v(b)),'pt-BR')*o.d)}
+const lgDiaOps=()=>[['','Mês todo'],...[...new Set(lgMes().map(lgDiaQ))].sort().reverse().map(d=>[d,`${SEM[dow(d)]} ${d.slice(8)}/${d.slice(5,7)}`])];
+const lgFOps=()=>funcs().filter(f=>LG.fazendas.has(fz(f))&&LG.setores.has(st(f))).map(f=>[f.id,nomeFz(f)]);
+const LGPERF=[['Registro','Registro'],['Gestão','Gestão']];
+ENTRAR.glog=()=>{filtroSet(LG,'fazendas',fazendas());filtroSet(LG,'setores',setores());filtroSet(LG,'funcs',funcs().map(f=>f.id));filtroSet(LG,'aps',lgAps());filtroSet(LG,'cats',LOGCAT.map(x=>x[0]));filtroSet(LG,'acs',LOGAC.map(x=>x[0]));filtroSet(LG,'perfs',LGPERF.map(x=>x[0]));filtroSet(LG,'prazos',PRAZOS.map(x=>x[0]))};
+function linhasLog(){ENTRAR.glog();
+  const todosF=LG.fazendas.size>=fazendas().length&&LG.setores.size>=setores().length&&LG.funcs.size>=funcs().length;
+  const L=lgMes().filter(e=>{if(LG.dia&&lgDiaQ(e)!==LG.dia)return false;
+    if(e.func&&db.funcs[e.func]){const f=db.funcs[e.func];if(!(LG.fazendas.has(fz(f))&&LG.setores.has(st(f))&&LG.funcs.has(f.id)))return false}else if(!todosF)return false;
+    return LG.aps.has(e.disp||'(sem nome)')&&LG.cats.has(e.cat)&&LG.acs.has(e.acao)&&LG.perfs.has(e.perfil||'Registro')&&LG.prazos.has(String(Math.min(2,lgPrazo(e))))});
+  const o=LG.ord,v=e=>o.k==='disp'?(e.disp||'')+e.quando:o.k==='cat'?(LOGCATN[e.cat]||'')+e.quando:o.k==='nome'?(e.nome||'')+e.quando:o.k==='dia'?(e.data||'')+e.quando:e.quando;
+  return L.sort((a,b)=>String(v(a)).localeCompare(String(v(b)),'pt-BR')*o.d)}
 const LGCOR={lancou:'#2e7d32',alterou:'#c25e00',excluiu:'#c62828'};
-RENDER.glog=()=>{ENTRAR.glog();const L=linhasLog(),ap=lgAps().map(x=>[x,x]),nAp=new Set(L.map(e=>e.disp)).size;
-  return `<section class="panel"><div class="filtros">${navMes(LG.mes)}${filtroHtml('aps','Aparelho',ap.length?txtMulti(LG.aps,ap,'Aparelho'):'Aparelho')}${filtroHtml('perfs','Tela',txtMulti(LG.perfs,[['Registro','Registro'],['Gestão','Gestão']],'Tela'))}${filtroHtml('cats','O quê',txtMulti(LG.cats,LOGCAT,'O quê'))}${filtroHtml('acs','Ação',txtMulti(LG.acs,LOGAC,'Ação'))}</div>
+const mudHtml=e=>(e.mud||[]).filter(m=>m.antes||e.velho).map(m=>`<small class="lgMud"><b>${esc(CAMPN[m.campo]||m.campo)}</b> ${m.antes?`<s>${esc(vEd(m.campo,m.antes))}</s> → `:''}${esc(vEd(m.campo,m.depois))}</small>`).join('');
+RENDER.glog=()=>{ENTRAR.glog();const L=linhasLog(),ap=lgAps().map(x=>[x,x]),nAp=new Set(L.map(e=>e.disp)).size,nAt=L.filter(e=>lgPrazo(e)>0).length,curto=nomesCurtos(L.map(e=>db.funcs[e.func]).filter((f,i,a)=>f&&a.indexOf(f)===i));
+  const diaTxt=LG.dia?lgDiaOps().find(o=>o[0]===LG.dia)?.[1]||dB(LG.dia):'Mês todo',per=LG.dia?`${SEMX[dow(LG.dia)]} ${dB(LG.dia)}`:mesNome(LG.mes);
+  return `<section class="panel"><div class="filtros">${navMes(LG.mes)}${filtroHtml('dia','Dia',diaTxt)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(LG.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(LG.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(LG.funcs,lgFOps(),'Funcionário'))}${filtroHtml('aps','Aparelho',ap.length?txtMulti(LG.aps,ap,'Aparelho'):'Aparelho')}${filtroHtml('perfs','Tela',txtMulti(LG.perfs,LGPERF,'Tela'))}${filtroHtml('cats','O quê',txtMulti(LG.cats,LOGCAT,'O quê'))}${filtroHtml('acs','Ação',txtMulti(LG.acs,LOGAC,'Ação'))}${filtroHtml('prazos','Quando',txtMulti(LG.prazos,PRAZOS,'Quando'))}</div>
     ${botoesExp()}
-    ${L.length?`<div><div class="relCab">Log de usuários · ${mesNome(LG.mes)}<small>Funcionários · FJK · ${L.length} registro(s) · ${nAp} aparelho(s)</small></div><div class="tablebox"><table class="tEd tLog"><thead><tr>${th('Quando · quem','quando',LG.ord)}${th('O quê','cat',LG.ord)}<th>Detalhe</th></tr></thead><tbody>
-      ${L.map(e=>`<tr ${e.cat==='ponto'&&e.func&&e.data?`data-a="lgVer" data-f="${e.func}" data-d="${e.data}" style="cursor:pointer"`:''}><td><b>${quandoTxt(e.quando)}</b><small>📱 ${esc(e.disp||'—')}${e.dtipo?' · '+esc(e.dtipo):''}</small><small>${esc(e.perfil||'')}</small></td>
+    ${L.length?`<div><div class="relCab">Log de usuários · ${per}<small>Funcionários · FJK · ${L.length} registro(s) · ${nAp} aparelho(s)${nAt?` · ${nAt} ponto(s) lançado(s) em dia posterior`:''}</small></div><div class="tablebox"><table class="tEd tLog"><thead><tr>${th('Quando · quem','quando',LG.ord)}${th('O quê','cat',LG.ord)}<th>Detalhe</th></tr></thead><tbody>
+      ${L.map(e=>{const n=lgPrazo(e);return `<tr ${e.cat==='ponto'&&e.func&&e.data&&db.funcs[e.func]?`data-a="lgVer" data-f="${e.func}" data-d="${e.data}" style="cursor:pointer"`:''} class="${n>0?'edAtr':''}"><td><b>${quandoTxt(e.quando)}</b><small>📱 ${esc(e.disp||'—')}${e.dtipo?' · '+esc(e.dtipo):''}</small><small>${esc(e.perfil||'')}</small></td>
         <td><b>${esc(LOGCATN[e.cat]||e.cat)}</b><small style="color:${LGCOR[e.acao]||'#5c6770'};font-weight:800">${esc(LOGACN[e.acao]||e.acao)}</small></td>
-        <td>${e.nome?`<b>${esc(e.nome)}</b>`:''}${e.data?`<small>${dCurta(e.data)}</small>`:''}<small class="lgDesc">${esc(e.desc||'')}</small></td></tr>`).join('')}
+        <td>${e.nome?`<b>${esc(curto[e.func]||e.nome)}</b>`:''}${e.data?`<small>${dCurta(e.data)}${e.cat==='ponto'?` · <span class="${n>0?'neg':''}">${prazoTxt(n)}</span>`:''}</small>`:''}${e.desc?`<small class="lgDesc">${esc(e.desc)}</small>`:''}${mudHtml(e)}</td></tr>`}).join('')}
     </tbody></table></div></div>
-    <p class="note">Mostra tudo o que cada aparelho lançou, alterou ou excluiu: pontos, vales, folha mensal, funcionários, cadastros, conferência, usuários e configurações. O registro começou a ser gravado na versão 80 (01/12/2026); o que foi feito antes aparece só em Edições. Toque num ponto para ver como o dia ficou.</p>`:'<div class="vazioMsg">Nenhum registro neste filtro.</div>'}</section>`};
+    <p class="note">Mostra tudo o que cada aparelho lançou, alterou ou excluiu: pontos (com o antes → depois de cada horário), vales, folha mensal, funcionários, cadastros, conferência, usuários e configurações. Linhas em vermelho claro: ponto lançado ou alterado depois do dia. Até 30/11/2026 só ficavam gravadas as alterações de ponto. Toque num ponto para ver como o dia ficou.</p>`:'<div class="vazioMsg">Nenhum registro neste filtro.</div>'}</section>`};
 function acaoLog(a,b){
-  if(a==='mPasso'){LG.mes=somaMes(LG.mes,Number(b.dataset.n));LG.aps=null;LG.aps_v=null;render();return}
-  if(a==='fAbrir'||a==='fSeta'){const k=b.dataset.f;const O=k==='aps'?lgAps().map(x=>[x,x]):k==='cats'?LOGCAT:k==='acs'?LOGAC:[['Registro','Registro'],['Gestão','Gestão']];
+  if(a==='mPasso'){LG.mes=somaMes(LG.mes,Number(b.dataset.n));LG.dia='';LG.aps=null;LG.aps_v=null;render();return}
+  if((a==='fAbrir'||a==='fSeta')&&b.dataset.f==='dia'){const O=lgDiaOps();
+    if(a==='fAbrir'){abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:LG.dia,muda:v=>{LG.dia=v;render()}});return}
+    let i=O.findIndex(o=>o[0]===LG.dia)+Number(b.dataset.n);if(i<0)i=O.length-1;if(i>=O.length)i=0;LG.dia=O[i][0];render();return}
+  if(a==='fAbrir'||a==='fSeta'){const id=b.dataset.f,k={fazenda:'fazendas',setor:'setores',func:'funcs'}[id]||id;
+    const O=k==='fazendas'?ops(fazendas()):k==='setores'?ops(setores()):k==='funcs'?lgFOps():k==='aps'?lgAps().map(x=>[x,x]):k==='cats'?LOGCAT:k==='acs'?LOGAC:k==='prazos'?PRAZOS:LGPERF;
     if(!O.length){toast('Nenhum aparelho com registro neste mês');return}
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:LG[k],multi:true,muda:s=>{LG[k]=s;renderManter()}});else{setaMulti(LG[k],O,Number(b.dataset.n));render()}return}
   if(a==='ord'){ordenar(LG.ord,b.dataset.k);render();return}
   if(a==='exp'){exportarLog(b.dataset.v);return}
   if(a==='lgVer'){verFuncDia(b.dataset.f,b.dataset.d);return}
 }
-function exportarLog(tipo){const L=linhasLog();if(!L.length){toast('Nada neste filtro');return}const nome=`Log de usuarios ${mesTxt(LG.mes).replace('/','-')}`;
-  if(tipo==='xls')return gExcel(nome,[['Log',['Quando','Aparelho','Tipo do aparelho','Tela','O quê','Ação','Funcionário','Dia','Detalhe'],
-    L.map(e=>[{v:quandoTxt(e.quando),s:5},{v:e.disp||''},{v:e.dtipo||''},{v:e.perfil||''},{v:LOGCATN[e.cat]||e.cat},{v:LOGACN[e.acao]||e.acao},{v:e.nome||''},{v:e.data?dB(e.data):'',s:5},{v:e.desc||''}]),[16,20,12,10,14,10,26,12,60]]]);
-  enviarImg(`Log de usuários · ${mesNome(LG.mes)}`,[{cab:`${L.length} registro(s)`,cols:[['Quando',190,'c'],['Aparelho',220,'l'],['O quê',170,'l'],['Ação',120,'l'],['Funcionário',230,'l'],['Detalhe',520,'l']],
-    linhas:L.map(e=>[quandoTxt(e.quando),(e.disp||'—')+(e.dtipo?' ('+e.dtipo+')':''),LOGCATN[e.cat]||e.cat,LOGACN[e.acao]||e.acao,(e.nome||'')+(e.data?' · '+dCurta(e.data):''),e.desc||'']),cores:L.map(e=>[null,null,null,LGCOR[e.acao]||null,null,null])}],nome,tipo==='pdf')}
+const mudTxt=e=>(e.mud||[]).map(m=>`${CAMPN[m.campo]||m.campo}: ${m.antes?vEd(m.campo,m.antes)+' → ':''}${vEd(m.campo,m.depois)}`).join('; ');
+function exportarLog(tipo){const L=linhasLog();if(!L.length){toast('Nada neste filtro');return}const nome=`Log de usuarios ${LG.dia?dB(LG.dia).replace(/\//g,'-'):mesTxt(LG.mes).replace('/','-')}`;
+  if(tipo==='xls')return gExcel(nome,[['Log',['Quando','Aparelho','Tipo do aparelho','Tela','O quê','Ação','Funcionário','Dia do ponto','Prazo','Detalhe','Alterações (antes → depois)'],
+    L.map(e=>[{v:quandoTxt(e.quando),s:5},{v:e.disp||''},{v:e.dtipo||''},{v:e.perfil||''},{v:LOGCATN[e.cat]||e.cat},{v:LOGACN[e.acao]||e.acao},{v:e.nome||''},{v:e.data?dB(e.data):'',s:5},{v:e.cat==='ponto'&&e.data?prazoTxt(lgPrazo(e)):''},{v:e.desc||''},{v:mudTxt(e)}]),[16,20,12,10,14,10,26,12,16,50,50]]]);
+  enviarImg(`Log de usuários · ${LG.dia?dB(LG.dia):mesNome(LG.mes)}`,[{cab:`${L.length} registro(s)`,cols:[['Quando',190,'c'],['Aparelho',210,'l'],['O quê',160,'l'],['Ação',110,'l'],['Funcionário · dia',260,'l'],['Detalhe',600,'l']],
+    linhas:L.map(e=>[quandoTxt(e.quando),(e.disp||'—')+(e.dtipo?' ('+e.dtipo+')':''),LOGCATN[e.cat]||e.cat,LOGACN[e.acao]||e.acao,(e.nome||'')+(e.data?' · '+dCurta(e.data)+(e.cat==='ponto'?' · '+prazoTxt(lgPrazo(e)):''):''),[e.desc,mudTxt(e)].filter(Boolean).join(' | ')]),cores:L.map(e=>[null,null,null,LGCOR[e.acao]||null,lgPrazo(e)>0?'#c62828':null,null])}],nome,tipo==='pdf')}
 
 /* ---------- Faltas e dias em branco (com OK de conferido) ---------- */
 const SITFC={falta:'Faltas',atestado:'Atest.',ferias:'Férias',folga:'Folgas',branco:'Branco'};
@@ -1367,7 +1386,7 @@ document.addEventListener('click',e=>{
   const ir_=e.target.closest('[data-ir]');if(ir_&&!e.target.closest('.janela')){ir(ir_.dataset.ir);return}
   const b=e.target.closest('[data-a]');if(!b||e.target.closest('.janela')||e.target.closest('.lista')||e.target.closest('.teclado'))return;
   const a=b.dataset.a;if(a==='dEsc')return;
-  if(a==='mHoje'){const o={glog:LG,gfolha:FO,grel:RE,gedit:ED,gfaltas:FA,gvales:VA,gacerto:AC}[tela];if(o){o.mes=mesDe(hoje());if(o===FA)FA.dia='';if(o===ED){ED.aps=null;ED.aps_v=null}if(o===LG){LG.aps=null;LG.aps_v=null}render()}return}
+  if(a==='mHoje'){const o={glog:LG,gfolha:FO,grel:RE,gedit:ED,gfaltas:FA,gvales:VA,gacerto:AC}[tela];if(o){o.mes=mesDe(hoje());if(o===FA)FA.dia='';if(o===ED){ED.aps=null;ED.aps_v=null}if(o===LG){LG.dia='';LG.aps=null;LG.aps_v=null}render()}return}
   if(tela==='reg'||tela==='gdia')acaoDia(a,b);
   else if(tela==='gfolha')acaoFolha(a,b);
   else if(tela==='grel')acaoRel(a,b);
