@@ -375,3 +375,6 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .diaria{gap:4px;max-width:100%}.diaria button{flex:1 1 0;min-width:0;font-size:.8rem;padding:2px 2px;white-space:nowrap}
 .tdDia{padding:4px 2px!important}.diaria button{font-size:.76rem;padding:2px 0}
 .tDia{min-width:0}.tDia col.cE{width:54px}@media (min-width:700px){.tDia col.cE{width:80px}}
+.tEx{font-size:.78rem}.tEx td,.tEx th{padding:4px 5px}.tEx td:nth-child(2){white-space:normal}.tEx tr.exSub td{background:#eef2e0;font-weight:800}.tEx tr.exInfo td{color:#5c6770;font-style:italic}
+.tEx tr.grp td{background:#1f2a33;color:#fff;font-weight:800}.exFil{margin-bottom:6px}
+.tLog .lgDesc{color:#1f2a33;font-weight:600;white-space:normal}
