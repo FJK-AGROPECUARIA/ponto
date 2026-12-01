@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='78';
+const VERSAO='79';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -505,7 +505,7 @@ const D={dia:hoje(),setores:null,ord:{k:'nome',d:1},ent:'',sai:''};
    Registro de Ponto: vê até 2 dias atrás e edita só até ontem. Gestão: edita qualquer dia (antes de ontem pede a senha de edição). */
 function podeLiberar(dia){return perfil==='gest'||dia>=somaDias(hoje(),-1)}
 function podeEditarDia(dia){return dia>=hoje()||(D.edit===dia&&podeLiberar(dia))}
-ENTRAR.reg=()=>{D.dia=hoje();D.edit=null;preencherPadrao()};
+ENTRAR.reg=()=>{D.dia=D.irDia||hoje();D.irDia=null;D.edit=null;preencherPadrao()};
 ENTRAR.gdia=()=>{D.edit=null;preencherPadrao()};
 function preencherPadrao(){const c=cfg(),u=ler('rp_ultPre',{}),d=dow(D.dia),k=d===6?'sab':d===0?'dom':'sem';
   D.ent=(u[k]&&u[k].ent)||(d===0?'':c.ent);D.sai=(u[k]&&u[k].sai)||(d===0?'':d===6?c.saiSab:c.sai)}
@@ -1480,7 +1480,7 @@ setInterval(()=>{if(document.visibilityState==='visible'){sincronizar();checarVe
 /* aviso de ponto não lançado: 18h, 19h e 20h, só nos aparelhos marcados em Configurações › Usuários */
 const HORAS_AVISO=[18,19,20];
 const avisaEste=()=>{if(!disp)return false;const p=db.cad['perm-'+disp.id];return !!(p&&!p.del&&p.avisar)};
-function faltamLancar(){const d=hoje();if(dow(d)===0||feriado(d))return [];
+function faltamLancar(d){d=d||hoje();if(dow(d)===0||feriado(d))return [];
   return ativos().filter(f=>liberada(fz(f))&&(f.criado||'')<=d).filter(f=>{const p=ponto(d,f.id);if(!marcaPonto(f))return !(p&&p.sit);return !(p&&(p.sit||(p.ent&&p.sai)))})}
 function notificar(tit,txt){try{if(!('Notification' in window)||Notification.permission!=='granted')return false;
   const op={body:txt,icon:'icone-192.png',badge:'icone-192.png',tag:'ponto-aviso',renotify:true};
@@ -1488,8 +1488,14 @@ function notificar(tit,txt){try{if(!('Notification' in window)||Notification.per
 function checarAviso(){if(!avisaEste())return;const h=new Date().getHours();if(!HORAS_AVISO.includes(h))return;const k='rp_aviso_'+hoje()+'_'+h;if(ler(k,''))return;
   const L=faltamLancar();if(!L.length)return;gravar(k,'1');const nc=nomesCurtos(L),nomes=L.slice(0,6).map(f=>nc[f.id]).join(', ')+(L.length>6?` e mais ${L.length-6}`:'');
   const txt=`Falta lançar o ponto de ${L.length} funcionário(s) hoje: ${nomes}.`;notificar('Funcionários · ponto pendente',txt);
-  if(document.visibilityState==='visible')janela(`<h3>🔔 Ponto pendente</h3><p class="note">${esc(txt)}</p><div class="jBtns"><button data-q="c">Depois</button><button class="primary" data-q="r">Lançar agora</button></div>`,(j,fq)=>j.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;fq();if(b.dataset.q==='r'&&acesso().reg){D.dia=hoje();ir('reg')}}))}
-setInterval(checarAviso,30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(checarAviso,2500)});setTimeout(checarAviso,6000);
+  if(document.visibilityState==='visible')janela(`<h3>🔔 Ponto pendente</h3><p class="note">${esc(txt)}</p><div class="jBtns"><button data-q="c">Depois</button><button class="primary" data-q="r">Lançar agora</button></div>`,(j,fq)=>j.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;fq();if(b.dataset.q==='r'&&acesso().reg){D.irDia=hoje();ir('reg')}}))}
+/* ao entrar no app: avisa se ficou funcionário sem ponto no último dia de expediente (dia anterior) */
+function diaAnteriorExp(){let d=somaDias(hoje(),-1);for(let i=0;i<4&&(dow(d)===0||feriado(d));i++)d=somaDias(d,-1);return d}
+let ultAvisoAnt=0;
+function checarAvisoAnterior(){if(!avisaEste()||Date.now()-ultAvisoAnt<10*60000)return;if(document.querySelector('.fundo'))return;const d=diaAnteriorExp(),L=faltamLancar(d);if(!L.length)return;ultAvisoAnt=Date.now();
+  const nc=nomesCurtos(L),nomes=L.slice(0,8).map(f=>nc[f.id]).join(', ')+(L.length>8?` e mais ${L.length-8}`:''),qd=`${SEM[dow(d)]} ${dB(d)}`;
+  janela(`<h3>🔔 Ponto do dia anterior</h3><p class="note">Ficou faltando registrar o ponto de <b>${L.length} funcionário(s)</b> em ${esc(qd)}: ${esc(nomes)}.</p><div class="jBtns"><button data-q="c">Depois</button><button class="primary" data-q="r">Lançar agora</button></div>`,(j,fq)=>j.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;fq();if(b.dataset.q==='r'&&acesso().reg){D.irDia=d;ir('reg')}}))}
+setInterval(checarAviso,30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(checarAvisoAnterior,3000)});setTimeout(checarAvisoAnterior,7000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(checarAviso,2500)});setTimeout(checarAviso,6000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- início ---------- */
