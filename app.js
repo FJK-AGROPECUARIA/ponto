@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='94';
+const VERSAO='95';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -297,7 +297,7 @@ function ir(t){
   if(VOLTA&&VOLTA.para!==t)VOLTA=null;fecharTudo();const ant=tela;tela=t;if(TELAS[t]&&ant===TELAS[t].pai)zerarFiltros(t);document.body.classList.toggle('naInicio',t==='inicio');
   const bar=$('barra');bar.hidden=t==='inicio';
   if(t!=='inicio')$('barraTxt').textContent='☰ '+caminho(t).map(x=>`${TELAS[x].ic} ${TELAS[x].tit}`).join(' › ');
-  if(t==='inicio'){perfil=null;edLib=false;mostraDisp()}
+  if(t==='inicio'){perfil=null;mostraDisp()}
   if(ENTRAR[t])ENTRAR[t]();
   render();window.scrollTo(0,0);
 }
@@ -507,7 +507,9 @@ function pedirSenha(tit,senha){return new Promise(res=>{fecharTec();let v='';
   const kd=e=>{if(/^\d$/.test(e.key)){e.preventDefault();t.querySelector(`[data-s="${e.key}"]`).click()}else if(e.key==='Backspace')t.querySelector('[data-s=x]').click();else if(e.key==='Enter')t.querySelector('[data-s=ok]').click();else if(e.key==='Escape')fim(false)};
   document.addEventListener('keydown',kd);
 })}
-async function liberarEdicao(){if(edLib)return true;if(await pedirSenha('Senha para editar',cfg().sEdit)){edLib=true;return true}return false}
+/* senha de edição vale por 1 hora neste aparelho (mesmo fechando o app) */
+const ED_VALE=60*60000;
+async function liberarEdicao(){const t=Number(ler('rp_edLib',0))||0;if(Date.now()-t<ED_VALE)return true;if(await pedirSenha('Senha para editar',cfg().sEdit)){gravar('rp_edLib',Date.now());return true}return false}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-entrar]');if(!b)return;const m=b.dataset.entrar;
   if(!disp){identificar(()=>{});return}
   if(m==='reg'&&await senhaTurno('reg','Senha do Registro de Ponto',cfg().sReg)){perfil='reg';ir('reg')}
