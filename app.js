@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='84';
+const VERSAO='85';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -85,8 +85,8 @@ const ativos=()=>funcs().filter(f=>f.ativo!==false);
 const marcaPonto=f=>!!f&&f.ponto!==false;
 /* salário fechado: no Registro marca só o dia (Dia completo / Meio dia / Faltou); falta desconta o dia na folha mensal */
 /* "marcar trabalhado automaticamente" (cadastro do funcionário; padrão ligado na Fazenda JK): dia sem lançamento conta como trabalhado —
-   segunda a sexta dia completo, sábado meio dia; domingo e feriado não. Vale a partir de 01/12/2026 (ou do mês em que foi ligado). */
-const AUTO_INI0='2026-12-01';
+   segunda a sexta dia completo, sábado meio dia; domingo e feriado não. Vale a partir de 01/11/2026 (ou do mês em que foi ligado). */
+const AUTO_INI0='2026-11-01';
 const autoLig=f=>!!f&&(f.autoTrab!=null?f.autoTrab===true:/\bJK\b/i.test(f.fazenda||''));
 const autoTrab=f=>!marcaPonto(f)&&autoLig(f);
 function sitAuto(f,d){if(!autoTrab(f)||d>hoje()||d<(f.autoIni||AUTO_INI0)||d<(f.criado||'')||dow(d)===0||feriado(d))return '';return dow(d)===6?'meio':'trab'}
