@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='109';
+const VERSAO='110';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -239,6 +239,9 @@ function statusNuvem(){const el=$('nuvem');if(!el)return;
 async function enviarFila(){
   if(!apiUrl()||enviando||!fila.length){statusNuvem();return}
   enviando=true;statusNuvem();
+  /* junta alterações do mesmo registro (fica só a mais nova): o servidor não aceitava o mesmo registro novo duas vezes no mesmo envio */
+  {const ult={};fila.forEach((x,i)=>{const k=x.tab+'|'+(x.dados&&x.dados.id);if(!ult[k]||String(x.dados.alt||'')>=String(fila[ult[k]].dados.alt||''))ult[k]=i});
+   const f2=fila.filter((x,i)=>ult[x.tab+'|'+(x.dados&&x.dados.id)]===i);if(f2.length!==fila.length){fila.splice(0,fila.length,...f2);gravar(K.fila,fila)}}
   try{while(fila.length){const lote=fila.slice(0,60);
       const r=await fetch(apiUrl(),{method:'POST',body:JSON.stringify({acao:'lote',ops:lote,disp:disp&&disp.nome})});
       const j=await r.json();if(!j.ok)throw new Error(j.erro||'erro');
