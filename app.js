@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='102';
+const VERSAO='103';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1108,8 +1108,8 @@ function linhasAc(){ENTRAR.gacerto();const L=funcs().filter(f=>AC.fazendas.has(f
 RENDER.gacerto=()=>{
   ENTRAR.gacerto();const L=linhasAc(),T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));const semSal=L.filter(x=>!x.sal).length,br=L.reduce((s,x)=>s+x.t.semReg,0),curto=nomesCurtos(L.map(x=>x.f));
   return `<section class="panel"><div class="filtros">${navMes(AC.mes)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(AC.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(AC.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(AC.funcs,acFOps(),'Todos'))}</div>
-    <div class="chips modoAc"><button data-a="acModo" data-v="lista" class="${AC.modo!=='indiv'?'sel':''}">📋 Listagem total</button><button data-a="acModo" data-v="indiv" class="${AC.modo==='indiv'?'sel':''}">🧾 Acerto individual</button></div>
-    ${botoesExp()}${AC.modo==='indiv'?'<p class="note">PDF: o acerto de cada funcionário do filtro, um por página, com campo de assinatura. Foto: todos os acertos numa imagem. Excel: a listagem total.</p>':''}
+    <div class="chips modoAc"><button data-a="acModo" data-v="lista" class="${AC.modo!=='indiv'?'sel':''}">📋 Listagem total</button><button data-a="acModo" data-v="indiv" class="${AC.modo==='indiv'?'sel':''}">🧾 Folhas individuais</button></div>
+    ${botoesExp()}${AC.modo==='indiv'?'<p class="note">PDF: a folha (recibo) de cada funcionário do filtro, uma por página, com campo de assinatura. Foto: todas as folhas numa imagem. Excel: a listagem total.</p>':''}
     ${semSal?`<div class="alertaBr">⚠ ${semSal} funcionário(s) sem salário cadastrado (Gestão › Funcionários).</div>`:''}
     ${br?`<div class="alertaBr">⚠ ${br} dia(s) útil(eis) em branco no mês: não são descontados. Confira em Conferência.</div>`:''}
     ${L.length?`<div><div class="relCab">Folha mensal · ${mesNome(AC.mes)}<small>Funcionários · FJK${AC.mes===mesDe(hoje())?' · mês em andamento (horas até hoje)':''}</small></div><div class="tablebox"><table class="tFa"><thead><tr>${th('Nome','nome',AC.ord)}${th('Salário','salMes',AC.ord,'c')}${th('Extras','valHE',AC.ord,'c')}${th('Vales','vales',AC.ord,'c')}${th('A pagar','receber',AC.ord,'c')}</tr></thead><tbody>
@@ -1216,9 +1216,9 @@ function acaoAc(a,b){
   if(a==='acVer')verAcerto(b.dataset.f);
 }
 function exportarAc(tipo){const L=linhasAc();if(!L.length){toast('Nada neste filtro');return}const nome=`Folha mensal ${mesTxt(AC.mes).replace('/','-')}`;
-  if(AC.modo==='indiv'&&tipo!=='xls'){const nI=`Acertos ${mesTxt(AC.mes).replace('/','-')}`;
+  if(AC.modo==='indiv'&&tipo!=='xls'){const nI=`Folhas individuais ${mesTxt(AC.mes).replace('/','-')}`;
     if(tipo==='pdf')return pdfVarias(L.map(x=>({tit:`Folha · ${x.f.nome} · ${mesNome(AC.mes)}`,sec:secoesAcerto(x)})),nI);
-    return enviarImg(`Acertos · ${mesNome(AC.mes)}`,[].concat(...L.map(x=>secoesAcerto(x,true))),nI,false)}
+    return enviarImg(`Folhas individuais · ${mesNome(AC.mes)}`,[].concat(...L.map(x=>secoesAcerto(x,true))),nI,false)}
   const T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));
   if(tipo==='xls')return gExcel(nome,[['Folha',['Nome','Fazenda','Setor','Salário líquido','Valor da hora','Faltas','DSR/feriado perdido','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Horas a menos (h)','Valor saldo de horas','Gratificação','Vales','A receber','Horas','Pagamento','Observação'],
     [...L.map(x=>[{v:x.f.nome},{v:fzC(x.f)},{v:st(x.f)},{v:x.sal,s:20},{v:x.vh,s:20},{v:x.t.faltas,s:4},{v:x.dsr+x.ferPerd,s:4},{v:x.dias,s:4},{v:x.salMes,s:20},{v:x.t.heU/1440,s:16},{v:x.t.heE/1440,s:16},{v:x.t.menos/1440,s:16},{v:x.valHE,s:20},{v:x.grat,s:20},{v:x.vales,s:20},{v:x.receber,s:20},{v:x.destino==='banco'?'Banco de horas ('+hmS(x.he)+')':x.destino==='parcial'?'Parcial · banco '+hmS(x.bancoNovo):'Em dinheiro'},{v:x.pago?`Pago ${dB(x.rec.dataPag||'')} ${FORMAN[x.rec.forma||'pix']} ${brl(x.valorPagoEf)}${x.difPag?(x.difPag>0?' · crédito ':' · adiantamento ')+brl(Math.abs(x.difPag)):''}`:'Pendente'},{v:x.rec.obs||''}]),
