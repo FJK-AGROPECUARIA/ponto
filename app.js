@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='118';
+const VERSAO='119';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1382,6 +1382,7 @@ function formFunc(id){
     <div class="${id?'g2':''}">${f.tipoPag==='diaria'?`<div><span class="rot">Valor da diária</span><button class="campo" data-tec="1" data-j="diaria">${f.diaria?rs(f.diaria):'<span class="vazio">R$ 0,00</span>'}</button></div>`:`<div><span class="rot">Salário líquido (mensal)</span><button class="campo" data-tec="1" data-j="sal">${f.sal?rs(f.sal):'<span class="vazio">R$ 0,00</span>'}</button></div>`}${id?`<div><span class="rot">Folhas e pagamentos</span><button class="campo" data-j="extrato" style="justify-content:center"><b>📄 Extrato</b></button></div>`:''}</div>`:''}
     <div><span class="rot">Ponto</span><div class="chips"><button data-j="pt1" class="${f.ponto!==false?'sel':''}">🕐 Registrar pontos</button><button data-j="pt0" class="${f.ponto===false?'sel':''}">💼 Salário fixo/diária</button></div><p class="note" style="margin:4px 0 0">Salário fixo/diária: no Registro marca só Dia completo, Meio dia ou Faltou; na folha mensal entra o salário fixo (ou as diárias trabalhadas, se for diarista), sem horas.</p></div>
     ${f.ponto===false?`<div><span class="rot">Lançamento dos dias</span><div class="chips"><button data-j="au1" class="${autoLig(f)?'sel':''}">✓ Marcar trabalhado automaticamente</button><button data-j="au0" class="${autoLig(f)?'':'sel'}">✋ Lançar manualmente</button></div><p class="note" style="margin:4px 0 0">Automático: todo dia conta como trabalhado (segunda a sexta dia completo, sábado meio dia; domingo e feriado não). No fim do mês, na Folha mensal, altera-se só os dias diferentes.</p></div>`:''}
+    <div><span class="rot">Aviso de ponto pendente</span><div class="chips"><button data-j="av1" class="${f.avisar!==false?'sel':''}">🔔 Avisar</button><button data-j="av0" class="${f.avisar===false?'sel':''}">🔕 Não avisar</button></div><p class="note" style="margin:4px 0 0">Não avisar: este funcionário fica fora dos avisos de ponto não lançado (18h, 19h, 20h e do dia anterior ao abrir o app).</p></div>
     <div><span class="rot">Situação</span><div class="chips"><button data-j="at" class="${f.ativo!==false?'sel':''}">Ativo</button><button data-j="in" class="${f.ativo===false?'sel':''}">Inativo</button></div></div>
     <div class="jBtns"><button data-j="c">Cancelar</button><button class="primary" data-j="s">Salvar</button>${id?'<button class="vermelho" data-j="x">Excluir</button>':''}</div>`;
   janela(html(),(j,fechar)=>{
@@ -1399,6 +1400,7 @@ function formFunc(id){
       if(k==='extrato'){verExtrato(f.id);return}
       if(k==='pt1'){f.ponto=true;redes()}if(k==='pt0'){f.ponto=false;redes()}
       if(k==='au1'){f.autoTrab=true;if(!f.autoIni)f.autoIni=hoje().slice(0,8)+'01';redes()}if(k==='au0'){f.autoTrab=false;redes()}
+      if(k==='av1'){f.avisar=true;redes()}if(k==='av0'){f.avisar=false;redes()}
       if(k==='at'){f.ativo=true;redes()}if(k==='in'){f.ativo=false;redes()}
       if(k==='c')fechar();
       if(k==='s'){f.nome=f.nome.trim();if(!f.nome){toast('Informe o nome');return}
@@ -1714,7 +1716,7 @@ setInterval(()=>{if(document.visibilityState==='visible'){sincronizar();checarVe
 const HORAS_AVISO=[18,19,20];
 const avisaEste=()=>{if(!disp)return false;const p=db.cad['perm-'+disp.id];return !!(p&&!p.del&&p.avisar)};
 function faltamLancar(d){d=d||hoje();if(dow(d)===0||feriado(d))return [];
-  return ativos().filter(f=>liberada(fz(f))&&(f.criado||'')<=d).filter(f=>{const p=ponto(d,f.id);if(!marcaPonto(f))return !sitFixo(f,d);return !(p&&(p.sit||(p.ent&&p.sai)))})}
+  return ativos().filter(f=>f.avisar!==false&&liberada(fz(f))&&(f.criado||'')<=d).filter(f=>{const p=ponto(d,f.id);if(!marcaPonto(f))return !sitFixo(f,d);return !(p&&(p.sit||(p.ent&&p.sai)))})}
 function notificar(tit,txt){try{if(!('Notification' in window)||Notification.permission!=='granted')return false;
   const op={body:txt,icon:'icone-192.png',badge:'icone-192.png',tag:'ponto-aviso',renotify:true};
   if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(tit,op)).catch(()=>{try{new Notification(tit,op)}catch(e){}});else new Notification(tit,op);return true}catch(e){return false}}
