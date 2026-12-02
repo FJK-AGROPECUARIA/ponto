@@ -470,3 +470,5 @@ body.soPess .gIniBar,body.soPess #btnVoltarIni,body.soPess #inicio{display:none!
 /* v134: tudo do app em LETRA MAIÚSCULA (menus, filtros, tabelas, botões, janelas) */
 body,body *{text-transform:uppercase!important}::placeholder{text-transform:uppercase}
 .fLbl{word-break:normal;overflow-wrap:normal;hyphens:none;font-size:.6rem!important;letter-spacing:0!important;min-width:0}
+/* v135: com tudo em maiúscula, letras um pouco menores (proporção) */
+html{font-size:14.5px}body{font-size:14.5px}button.grande{font-size:1.15rem!important;padding:20px 14px}.gTiles button{font-size:1rem}
