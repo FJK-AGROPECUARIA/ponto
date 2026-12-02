@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='88';
+const VERSAO='89';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -91,7 +91,7 @@ const marcaPonto=f=>!!f&&f.ponto!==false;
 const AUTO_INI0='2026-11-01';
 const autoLig=f=>!!f&&(f.autoTrab!=null?f.autoTrab===true:/\bJK\b/i.test(f.fazenda||''));
 const autoTrab=f=>!marcaPonto(f)&&autoLig(f);
-function sitAuto(f,d){if(!autoTrab(f)||d>hoje()||d<(f.autoIni||AUTO_INI0)||d<(f.criado||'')||dow(d)===0||feriado(d))return '';return dow(d)===6?'meio':'trab'}
+function sitAuto(f,d){if(!autoTrab(f)||d>hoje()||d<(f.autoIni||AUTO_INI0)||dow(d)===0||feriado(d))return '';return dow(d)===6?'meio':'trab'}
 function sitFixo(f,d){const p=ponto(d,f.id);return p&&p.sit?p.sit:sitAuto(f,d)}
 /* valor do dia para diarista; desconto para salário mensal fixo (meio dia de segunda a sexta desconta meio dia; sábado meio dia é o normal) */
 const valDia=s=>s==='trab'?1:s==='meio'?0.5:0;
