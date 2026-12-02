@@ -379,3 +379,12 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .tEx tr.grp td{background:#1f2a33;color:#fff;font-weight:800}.exFil{margin-bottom:6px}
 .tLog .lgDesc{color:#1f2a33;font-weight:600;white-space:normal}
 .lgMud{display:block;color:#1f2a33}.lgMud s{color:#9aa4ab}
+
+.diaria .dMeio.sel{background:#ef6c00;border-color:#ef6c00;color:#fff}
+.diaria.auto button.sel{opacity:.6}
+.gdSem,.gdGrade{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.gdSem span{font-size:.72rem;font-weight:800;color:#5c6770}
+.gd{border:2px solid var(--line);background:#fff;border-radius:8px;padding:3px 0;display:flex;flex-direction:column;align-items:center;line-height:1.1;color:#5c6770}
+.gd b{font-size:.8rem}.gd small{font-size:.85rem;font-weight:800}
+.gd-trab{background:#2e7d32;border-color:#2e7d32;color:#fff}.gd-meio{background:#ef6c00;border-color:#ef6c00;color:#fff}.gd-falta{background:#c62828;border-color:#c62828;color:#fff}
+.gd.gdAuto{opacity:.6}.gd.gdFer{border-style:dashed}.gd:disabled{cursor:default}
