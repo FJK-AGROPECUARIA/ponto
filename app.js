@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='107';
+const VERSAO='108';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1185,7 +1185,9 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
 /* foto do acerto (recibo): salário, horas, descontos, total líquido e pagamento */
 /* mês por extenso com o período: Dezembro/2026 (01/12/2026 a 31/12/2026) */
 const mesPer=m=>{const D=diasDoMes(m);return `${mesNome(m)} (${dB(D[0])} a ${dB(D[D.length-1])})`};
-function fotoAcerto(x){const f=x.f;enviarImg(`Folha · ${f.nome} · ${mesPer(x.mes)}`,secoesAcerto(x),`Folha ${f.nome} ${mesNome(x.mes)}`)}
+const nomeComp=f=>(f.nomeCompleto||'').trim()||f.nome;
+const titFolhaPag=(f,mes)=>`${nomeComp(f)}\nFolha de pagamento · ${mesPer(mes)}`;
+function fotoAcerto(x){const f=x.f;enviarImg(titFolhaPag(f,x.mes),secoesAcerto(x),`Folha ${f.nome} ${mesNome(x.mes)}`)}
 /* acerto (recibo) de um funcionário: salário, horas, descontos, total líquido, pagamento e assinatura */
 function secoesAcerto(x,comNome){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).sort((a,b)=>a.data.localeCompare(b.data)),cols=[['',470,'l'],['',230,'r']],VERM='#c62828',VERDE='#2e7d32';
   const s1=[],c1=[],ad=(L,C,t,v,cor)=>{L.push([t,v]);C.push([null,cor||null])};
@@ -1205,7 +1207,7 @@ function secoesAcerto(x,comNome){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).s
   else ad(s3,c3,'Situação','Pendente');
   if(R.obs)ad(s3,c3,'Obs.: '+R.obs,'');
   return [
-    {cab:`${comNome?f.nome+' · ':''}${fzC(f)} · ${st(f)}`,cols,linhas:s1,cores:c1,total:['TOTAL DO MÊS',rs(totMes)]},
+    {cab:`${comNome?nomeComp(f)+' · ':''}${fzC(f)} · ${st(f)}`,cols,linhas:s1,cores:c1,total:['TOTAL DO MÊS',rs(totMes)]},
     {cab:'Descontos',cols,linhas:s2,cores:c2,total:['TOTAL LÍQUIDO',rs(x.receber)]},
     {cab:'Pagamento',cols,linhas:s3,cores:c3},assinSec(f)]}
 function acaoAc(a,b){
@@ -1220,7 +1222,7 @@ function acaoAc(a,b){
 }
 function exportarAc(tipo){const L=linhasAc();if(!L.length){toast('Nada neste filtro');return}const nome=`Folha mensal ${mesTxt(AC.mes).replace('/','-')}`;
   if(AC.modo==='indiv'&&tipo!=='xls'){const nI=`Folhas individuais ${mesTxt(AC.mes).replace('/','-')}`;
-    if(tipo==='pdf')return pdfVarias(L.map(x=>({tit:`Folha · ${x.f.nome} · ${mesPer(AC.mes)}`,sec:secoesAcerto(x)})),nI);
+    if(tipo==='pdf')return pdfVarias(L.map(x=>({tit:titFolhaPag(x.f,AC.mes),sec:secoesAcerto(x)})),nI);
     return enviarImg(`Folhas individuais · ${mesPer(AC.mes)}`,[].concat(...L.map(x=>secoesAcerto(x,true))),nI,false)}
   const T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));
   if(tipo==='xls')return gExcel(nome,[['Folha',['Nome','Fazenda','Setor','Salário líquido','Valor da hora','Faltas','DSR/feriado perdido','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Horas a menos (h)','Valor saldo de horas','Gratificação','Vales','A receber','Horas','Pagamento','Observação'],
@@ -1352,6 +1354,7 @@ function formFunc(id){
   const f=Object.assign({id:uid(),nome:'',fazenda:ultF,setor:ult,ativo:true,criado:hoje()},id?db.funcs[id]:{});
   const html=()=>`<h3>${id?'Editar funcionário':'Novo funcionário'}</h3>
     <div><span class="rot">Nome</span><button class="campo" data-tec="1" data-j="nome">${f.nome?esc(f.nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
+    <div><span class="rot">Nome completo (opcional · sai na folha de pagamento)</span><button class="campo" data-tec="1" data-j="nomeC">${f.nomeCompleto?esc(f.nomeCompleto):'<span class="vazio">Toque para digitar</span>'}</button></div>
     <div class="g2"><div><span class="rot">Fazenda</span><div class="fCaixa" data-f="jFaz"><button class="campo" data-j="fazenda">${f.fazenda?esc(f.fazenda):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div>
     <div><span class="rot">Setor</span><div class="fCaixa" data-f="jSetor"><button class="campo" data-j="setor">${f.setor?esc(f.setor):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div></div>
     ${perfil==='gest'?`<div><span class="rot">Pagamento</span><div class="chips"><button data-j="tp0" class="${f.tipoPag!=='diaria'?'sel':''}">💵 Salário mensal</button><button data-j="tp1" class="${f.tipoPag==='diaria'?'sel':''}">📅 Diarista</button></div></div>
@@ -1363,6 +1366,7 @@ function formFunc(id){
   janela(html(),(j,fechar)=>{
     const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
     j.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(!b||e.target.closest('.lista'))return;const k=b.dataset.j;
+      if(k==='nomeC')abrirTec({tipo:'abc',tit:'Nome completo do funcionário',valor:f.nomeCompleto||'',alvo:b,ao:v=>{f.nomeCompleto=v;b.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'},ok:v=>{f.nomeCompleto=(v||'').trim().toUpperCase();redes()}});
       if(k==='nome')abrirTec({tipo:'abc',tit:'Nome do funcionário',valor:f.nome,alvo:b,ao:v=>{f.nome=v;b.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'},ok:v=>{f.nome=v;redes()}});
       if(k==='fazenda'){const O=[['','(em branco)'],...ops(fazendas().filter(s=>s!=='Sem fazenda'))];O.push(['__novo','＋ Nova fazenda…']);
         abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:f.fazenda,muda:v=>{if(v==='__novo'){novoCad('fazenda',n=>{f.fazenda=n;redes()});return}f.fazenda=v;redes()}})}
@@ -1563,14 +1567,14 @@ function exportarRel(tipo){const L=linhasRel(),LF=linhasRelF();if(!L.length&&!LF
 function hx(v){if(!v)return {v:''};const m=/^([+-]?)(\d+):(\d\d)$/.exec(v);if(!m)return {v};const n=(Number(m[2])*60+Number(m[3]))*(m[1]==='-'?-1:1)/1440;return m[1]?{v,s:5}:{v:n,s:3}}
 
 /* ---------- imagem dos relatórios (mesmo desenho do Tratos) ---------- */
-function gImagem(titulo,secoes){
+function gImagem(titulo,secoes){const [tit1,sub1]=String(titulo).split('\n');titulo=tit1;
   const W0=Math.max(560,...secoes.map(s=>s.cols.reduce((a,c)=>a+c[1],0))),M=30,W=M*2+W0,RH=44,F='-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
   let H=120;secoes.forEach(s=>{if(s.assin){H+=150;return}H+=50+(s.cols.some(c=>c[0])?40:6)+RH*s.linhas.length+(s.total?52:0)+24});H+=20;
   const es=Math.min(2,Math.sqrt(15e6/(W*H)));if(es<0.7){const e=new Error('grande');e.grande=true;throw e}
   const cv=document.createElement('canvas');cv.width=Math.floor(W*es);cv.height=Math.floor(H*es);const c=cv.getContext('2d');c.scale(es,es);
   c.fillStyle='#ffffff';c.fillRect(0,0,W,H);c.fillStyle='#11253d';c.fillRect(0,0,W,90);c.fillStyle='#a7bc09';c.fillRect(0,90,W,6);
   c.textBaseline='middle';c.fillStyle='#ffffff';let fs=30;c.font=`700 ${fs}px ${F}`;while(c.measureText(titulo).width>W-2*M&&fs>18){fs--;c.font=`700 ${fs}px ${F}`}c.fillText(titulo,M,40);
-  c.font=`600 16px ${F}`;c.fillStyle='#c8dd1e';c.fillText('Funcionários · FJK',M,70);
+  c.font=`600 16px ${F}`;c.fillStyle='#c8dd1e';c.fillText(sub1!=null?sub1:'Funcionários · FJK',M,70);
   let y=120;
   secoes.forEach(s=>{if(s.assin){/* campo para assinatura do funcionário */const lw=Math.min(520,W-2*M-40),x0=(W-lw)/2;y+=80;c.fillStyle='#11253d';c.fillRect(x0,y,lw,2);
       c.textAlign='center';c.font=`600 17px ${F}`;c.fillText('Assinatura do funcionário · '+s.assin,W/2,y+24);c.textAlign='left';y+=70;return}
