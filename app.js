@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='98';
+const VERSAO='99';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -722,7 +722,7 @@ const folhaTodos=()=>{opsFuncs();return funcs().filter(f=>f.ativo!==false&&FO.fa
 function opsFuncs(){const L=opsFuncsBase();return L.length>1?[[TODOS_F,'Todos'],...L]:L}
 function opsFuncsBase(){filtroSet(FO,'fazendas',fazendas());filtroSet(FO,'setores',setores());return funcs().filter(f=>FO.fazendas.has(fz(f))&&FO.setores.has(st(f))).map(f=>[f.id,nomeFz(f)+(f.ativo===false?' (inativo)':'')])}
 RENDER.gfolha=()=>{
-  const fo=opsFuncs();if(FO.fid&&!fo.some(x=>x[0]===FO.fid))FO.fid=null;
+  const fo=opsFuncs();if(FO.fid&&!fo.some(x=>x[0]===FO.fid))FO.fid=null;if(!FO.fid&&fo.length>1)FO.fid=TODOS_F; // abre já em Todos
   if(FO.fid===TODOS_F){const L=folhaTodos(),filtT=`${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FO.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(FO.setores,ops(setores()),'Setor'))}`;
     const partes=L.map(f=>{FO.fid=f.id;const h=RENDER.gfolha(),i=h.indexOf('<div><div class="relCab">'),j=h.lastIndexOf('<p class="note">');return i<0?'':h.slice(i,j>i?j:h.lastIndexOf('</section>'))});FO.fid=TODOS_F;
     return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtT}${filtroHtml('func','Funcionário','Todos')}</div>${botoesExp()}
@@ -807,7 +807,7 @@ RENDER.grel=()=>{
   ENTRAR.grel();const fOps=relFOps();
   const L=linhasRel(),T={dias:0,faltas:0,trab:0,heU:0,heE:0,menos:0,saldo:0,semReg:0};L.forEach(({t})=>Object.keys(T).forEach(k=>T[k]+=t[k]));
   const LF=linhasRelF(),TF=totF(LF);
-  return `<section class="panel"><div class="filtros">${navMes(RE.mes)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(RE.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(RE.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(RE.funcs,fOps,'Funcionário'))}</div>${botoesExp()}
+  return `<section class="panel"><div class="filtros">${navMes(RE.mes)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(RE.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(RE.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(RE.funcs,fOps,'Todos'))}</div>${botoesExp()}
    ${L.length?`<div><div class="relCab">Horas extras · ${mesNome(RE.mes)}<small>Funcionários · FJK${RE.mes===mesDe(hoje())?' · até hoje':''}</small></div><div class="tablebox"><table><thead><tr>${th('Nome','nome',RE.ord)}${th('Fazenda','fazenda',RE.ord)}${th('Setor','setor',RE.ord)}${th('Dias','dias',RE.ord,'c')}${th('Faltas','faltas',RE.ord,'c')}${th('Sem lanç.','semReg',RE.ord,'c')}${th('Trabalhadas','trab',RE.ord,'c')}${th('Extras úteis','heU',RE.ord,'c')}${th('Extras dom./fer.','heE',RE.ord,'c')}${th('A menos','menos',RE.ord,'c')}${th('Saldo','saldo',RE.ord,'c')}</tr></thead><tbody>
     ${L.map(({f,t})=>`<tr data-a="rFunc" data-f="${f.id}" style="cursor:pointer"><td><b>${esc(f.nome)}</b></td><td>${esc(fzC(f))}</td><td>${esc(st(f))}</td><td class="c">${t.dias}</td><td class="c ${t.faltas?'neg':''}">${t.faltas}</td><td class="c ${t.semReg?'neg':''}">${t.semReg}</td><td class="c">${hm(t.trab)}</td><td class="c pos">${hm(t.heU)}</td><td class="c pos">${hm(t.heE)}</td><td class="c ${t.menos?'neg':''}">${hm(t.menos)}</td><td class="c ${clsS(t.saldo)}">${hmS(t.saldo)}</td></tr>`).join('')}
     <tr class="tot"><td>TOTAL</td><td></td><td></td><td class="c">${T.dias}</td><td class="c">${T.faltas}</td><td class="c">${T.semReg}</td><td class="c">${hm(T.trab)}</td><td class="c">${hm(T.heU)}</td><td class="c">${hm(T.heE)}</td><td class="c">${hm(T.menos)}</td><td class="c">${hmS(T.saldo)}</td></tr></tbody></table></div></div>
