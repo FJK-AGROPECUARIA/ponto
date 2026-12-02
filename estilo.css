@@ -415,3 +415,8 @@ button.amarelo{background:#f9a825;border-color:#f9a825;color:#1f2a30}
 .sitBox .sitFx{width:100%}
 
 .fundo{overscroll-behavior:contain}.janela{-webkit-overflow-scrolling:touch}
+
+/* v117: linha com algo para conferir (almoço/saída fora do horário, falta horário) fica toda em vermelho */
+.tFolha tr.lnConf td{background:#fbd5d5!important;color:#b3261e;font-weight:700}
+.tFolha tr.lnConf td .hc{background:#fff}
+.tFolha tr.lnConf td span[style*="--warn"]{color:#b3261e!important}
