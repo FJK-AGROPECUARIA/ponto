@@ -410,3 +410,6 @@ button.amarelo{background:#f9a825;border-color:#f9a825;color:#1f2a30}
 .folhaTodos{margin-bottom:22px}
 
 .modoAc{display:flex;gap:8px;margin:6px 0}.modoAc button,.chips.modoAc button{flex:1 1 0;min-width:0;min-height:36px;padding:4px 6px;font-weight:800;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.1}
+
+.sitBox{display:inline-flex;align-items:center;justify-content:center;min-width:150px;min-height:38px;padding:3px;border:2px dashed #9aa4ab;border-radius:10px;background:#fff;cursor:pointer}
+.sitBox .sitFx{width:100%}
