@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='117';
+const VERSAO='118';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -320,13 +320,19 @@ function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord})
 function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloat(getComputedStyle(b).top)||6;document.documentElement.style.setProperty('--barH',(t+b.offsetHeight+5)+'px')}
   document.querySelectorAll('#tela .tablebox').forEach(x=>{const tb=x.querySelector('table');x.classList.toggle('stk',!!tb&&tb.scrollWidth<=x.clientWidth+16)})}catch(e){}}
 window.addEventListener('resize',()=>fixaTitulos());
-function render(){setTimeout(fixaTitulos,0);guardaOrdem();aplicaSoRegistro();if(tela!=='inicio'&&disp&&((perfil==='gest'&&!acesso().gest)||(perfil==='reg'&&!acesso().reg))){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
+function render(){setTimeout(fixaTitulos,0);setTimeout(()=>confereTrava(false),0);guardaOrdem();aplicaSoRegistro();if(tela!=='inicio'&&disp&&((perfil==='gest'&&!acesso().gest)||(perfil==='reg'&&!acesso().reg))){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
-const ocupado=()=>!!document.querySelector('.teclado,.fundo,.lista');
+/* v118: ocupado = janela/teclado/lista aberta, campo em edição, ou mexeu no app nos últimos 2 minutos (aí espera para atualizar a versão ou redesenhar a tela) */
+var ULT_MEXEU=0;['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>{ULT_MEXEU=Date.now()},true));
+const ocupado=()=>{if(document.querySelector('.teclado,.fundo,.senhaFundo,.lista,.txInline input,.txIn'))return true;const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return true;if(document.documentElement.classList.contains('txOn'))return true;return Date.now()-ULT_MEXEU<120000};
 
 /* ---------- janelas (quadro no padrão do sistema) ---------- */
 /* trava a tela de trás de verdade (no iPhone só overflow:hidden não basta: arrastar movia a página por baixo e a janela/botões saíam do lugar) */
 function travarTela(){const b=document.body;if(b.classList.contains('travado'))return;const y=window.scrollY||0;b.dataset.travY=y;b.style.top=(-y)+'px';b.classList.add('travado')}
+/* v118: se a tela ficou travada sem nenhuma janela aberta (janela fechada por outro caminho), destrava sozinho */
+function confereTrava(rolar){const b=document.body;if(!b.classList.contains('travado')||document.querySelector('.fundo,.senhaFundo'))return;if(rolar)destravarTela();else{b.classList.remove('travado');b.style.top=''}}
+document.addEventListener('touchstart',()=>confereTrava(true),{capture:true,passive:true});document.addEventListener('pointerdown',()=>confereTrava(true),true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)confereTrava(true)});
 function destravarTela(){const b=document.body;if(!b.classList.contains('travado'))return;const y=Number(b.dataset.travY||0);b.classList.remove('travado');b.style.top='';window.scrollTo(0,y)}
 function janela(html,montar,obrig){
   const f=document.createElement('div');f.className='fundo';f.innerHTML=`<div class="janela"><button class="jFechar" aria-label="Fechar">✕</button>${html}</div>`;
