@@ -467,3 +467,6 @@ body.soPess .gIniBar,body.soPess #btnVoltarIni,body.soPess #inicio{display:none!
 .uCk.on{background:#1f8f4e;border-color:#1f8f4e}.uCk.uPess{color:#1f8f4e;background:#fff;font-size:.85rem}.uCk.uPess.on{background:#1f8f4e;color:#fff}
 .uEdBt{display:inline-block;width:auto;padding:8px 16px;margin:2px 0 8px}
 .uCk.off{color:#c62828;border-color:#e0a3a3;background:#fff}.uCk.uPess.off{color:#c62828}
+/* v134: tudo do app em LETRA MAIÚSCULA (menus, filtros, tabelas, botões, janelas) */
+body,body *{text-transform:uppercase!important}::placeholder{text-transform:uppercase}
+.fLbl{word-break:normal;overflow-wrap:normal;hyphens:none;font-size:.6rem!important;letter-spacing:0!important;min-width:0}
