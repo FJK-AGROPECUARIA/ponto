@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='101';
+const VERSAO='102';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1064,7 +1064,7 @@ function exportarVa(tipo){const L=linhasVa();if(!L.length){toast('Nada neste fil
    salário do mês = salário ÷ 30 × dias pagos (30 − faltas − dias antes do início do controle)
    horas extras pagas sem acréscimo (valor da hora × horas) · menos os vales do mês */
 const HORAS_MES=220;
-const AC={mes:mesDe(hoje()),ord:{k:'nome',d:1}};
+const AC={mes:mesDe(hoje()),ord:{k:'nome',d:1},modo:'lista'};
 const acFOps=()=>funcs().filter(f=>AC.fazendas.has(fz(f))&&AC.setores.has(st(f))).map(f=>[f.id,nomeFz(f)]);
 ENTRAR.gacerto=()=>{filtroSet(AC,'fazendas',fazendas());filtroSet(AC,'setores',setores());filtroSet(AC,'funcs',funcs().map(f=>f.id))};
 const acRec=(mes,fid)=>{const r=db.cad['acerto-'+mes+'|'+fid];return r&&!r.del?r:null};
@@ -1107,7 +1107,9 @@ function linhasAc(){ENTRAR.gacerto();const L=funcs().filter(f=>AC.fazendas.has(f
   return L.sort((a,b)=>{const p=v(a),q=v(b);return (typeof p==='number'?p-q:ordPt(String(p),String(q)))*o.d})}
 RENDER.gacerto=()=>{
   ENTRAR.gacerto();const L=linhasAc(),T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));const semSal=L.filter(x=>!x.sal).length,br=L.reduce((s,x)=>s+x.t.semReg,0),curto=nomesCurtos(L.map(x=>x.f));
-  return `<section class="panel"><div class="filtros">${navMes(AC.mes)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(AC.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(AC.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(AC.funcs,acFOps(),'Todos'))}</div>${botoesExp()}
+  return `<section class="panel"><div class="filtros">${navMes(AC.mes)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(AC.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(AC.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(AC.funcs,acFOps(),'Todos'))}</div>
+    <div class="chips modoAc"><button data-a="acModo" data-v="lista" class="${AC.modo!=='indiv'?'sel':''}">📋 Listagem total</button><button data-a="acModo" data-v="indiv" class="${AC.modo==='indiv'?'sel':''}">🧾 Acerto individual</button></div>
+    ${botoesExp()}${AC.modo==='indiv'?'<p class="note">PDF: o acerto de cada funcionário do filtro, um por página, com campo de assinatura. Foto: todos os acertos numa imagem. Excel: a listagem total.</p>':''}
     ${semSal?`<div class="alertaBr">⚠ ${semSal} funcionário(s) sem salário cadastrado (Gestão › Funcionários).</div>`:''}
     ${br?`<div class="alertaBr">⚠ ${br} dia(s) útil(eis) em branco no mês: não são descontados. Confira em Conferência.</div>`:''}
     ${L.length?`<div><div class="relCab">Folha mensal · ${mesNome(AC.mes)}<small>Funcionários · FJK${AC.mes===mesDe(hoje())?' · mês em andamento (horas até hoje)':''}</small></div><div class="tablebox"><table class="tFa"><thead><tr>${th('Nome','nome',AC.ord)}${th('Salário','salMes',AC.ord,'c')}${th('Extras','valHE',AC.ord,'c')}${th('Vales','vales',AC.ord,'c')}${th('A pagar','receber',AC.ord,'c')}</tr></thead><tbody>
@@ -1180,7 +1182,9 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
       if(k==='s'){if(pagoDe(R)&&!R.difDest&&difR()){perguntaDif(salvar);return}salvar()}
     })})}
 /* foto do acerto (recibo): salário, horas, descontos, total líquido e pagamento */
-function fotoAcerto(x){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).sort((a,b)=>a.data.localeCompare(b.data)),cols=[['',470,'l'],['',230,'r']],VERM='#c62828',VERDE='#2e7d32';
+function fotoAcerto(x){const f=x.f;enviarImg(`Folha · ${f.nome} · ${mesNome(x.mes)}`,secoesAcerto(x),`Folha ${f.nome} ${mesNome(x.mes)}`)}
+/* acerto (recibo) de um funcionário: salário, horas, descontos, total líquido, pagamento e assinatura */
+function secoesAcerto(x,comNome){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).sort((a,b)=>a.data.localeCompare(b.data)),cols=[['',470,'l'],['',230,'r']],VERM='#c62828',VERDE='#2e7d32';
   const s1=[],c1=[],ad=(L,C,t,v,cor)=>{L.push([t,v]);C.push([null,cor||null])};
   ad(s1,c1,'Salário líquido',rs(x.sal));if(x.fechado)ad(s1,c1,'Salário fixo/diária (sem horas)','');
   if(x.t.faltas)ad(s1,c1,`Faltas: ${x.t.faltas}${x.dsr?` · DSR: ${x.dsr}`:''}${x.ferPerd?` · feriado: ${x.ferPerd}`:''} · dias pagos ${x.dias}/30`,x.desc?'− '+rs(x.sal/30*x.desc):'',x.desc?VERM:null);
@@ -1197,11 +1201,12 @@ function fotoAcerto(x){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).sort((a,b)=
     if(d)ad(s3,c3,d>0?(R.difDest==='nao'?'Pago a menos – ficou como desconto':'Pago a menos – crédito para o mês seguinte'):(R.difDest==='nao'?'Pago a mais – não descontado':'Pago a mais – adiantamento no mês seguinte'),rs(Math.abs(d)),d>0?VERM:VERDE)}
   else ad(s3,c3,'Situação','Pendente');
   if(R.obs)ad(s3,c3,'Obs.: '+R.obs,'');
-  enviarImg(`Folha · ${f.nome} · ${mesNome(x.mes)}`,[
-    {cab:`${fzC(f)} · ${st(f)}`,cols,linhas:s1,cores:c1,total:['TOTAL DO MÊS',rs(totMes)]},
+  return [
+    {cab:`${comNome?f.nome+' · ':''}${fzC(f)} · ${st(f)}`,cols,linhas:s1,cores:c1,total:['TOTAL DO MÊS',rs(totMes)]},
     {cab:'Descontos',cols,linhas:s2,cores:c2,total:['TOTAL LÍQUIDO',rs(x.receber)]},
-    {cab:'Pagamento',cols,linhas:s3,cores:c3},assinSec(f)],`Folha ${f.nome} ${mesNome(x.mes)}`)}
+    {cab:'Pagamento',cols,linhas:s3,cores:c3},assinSec(f)]}
 function acaoAc(a,b){
+  if(a==='acModo'){AC.modo=b.dataset.v;render();return}
   if(a==='mPasso'){AC.mes=somaMes(AC.mes,Number(b.dataset.n));render();return}
   if(a==='fAbrir'||a==='fSeta'){const id=b.dataset.f,k={fazenda:'fazendas',setor:'setores',func:'funcs'}[id];
     const O=k==='fazendas'?ops(fazendas()):k==='setores'?ops(setores()):acFOps();
@@ -1211,6 +1216,9 @@ function acaoAc(a,b){
   if(a==='acVer')verAcerto(b.dataset.f);
 }
 function exportarAc(tipo){const L=linhasAc();if(!L.length){toast('Nada neste filtro');return}const nome=`Folha mensal ${mesTxt(AC.mes).replace('/','-')}`;
+  if(AC.modo==='indiv'&&tipo!=='xls'){const nI=`Acertos ${mesTxt(AC.mes).replace('/','-')}`;
+    if(tipo==='pdf')return pdfVarias(L.map(x=>({tit:`Folha · ${x.f.nome} · ${mesNome(AC.mes)}`,sec:secoesAcerto(x)})),nI);
+    return enviarImg(`Acertos · ${mesNome(AC.mes)}`,[].concat(...L.map(x=>secoesAcerto(x,true))),nI,false)}
   const T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));
   if(tipo==='xls')return gExcel(nome,[['Folha',['Nome','Fazenda','Setor','Salário líquido','Valor da hora','Faltas','DSR/feriado perdido','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Horas a menos (h)','Valor saldo de horas','Gratificação','Vales','A receber','Horas','Pagamento','Observação'],
     [...L.map(x=>[{v:x.f.nome},{v:fzC(x.f)},{v:st(x.f)},{v:x.sal,s:20},{v:x.vh,s:20},{v:x.t.faltas,s:4},{v:x.dsr+x.ferPerd,s:4},{v:x.dias,s:4},{v:x.salMes,s:20},{v:x.t.heU/1440,s:16},{v:x.t.heE/1440,s:16},{v:x.t.menos/1440,s:16},{v:x.valHE,s:20},{v:x.grat,s:20},{v:x.vales,s:20},{v:x.receber,s:20},{v:x.destino==='banco'?'Banco de horas ('+hmS(x.he)+')':x.destino==='parcial'?'Parcial · banco '+hmS(x.bancoNovo):'Em dinheiro'},{v:x.pago?`Pago ${dB(x.rec.dataPag||'')} ${FORMAN[x.rec.forma||'pix']} ${brl(x.valorPagoEf)}${x.difPag?(x.difPag>0?' · crédito ':' · adiantamento ')+brl(Math.abs(x.difPag)):''}`:'Pendente'},{v:x.rec.obs||''}]),
