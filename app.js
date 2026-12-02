@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='129';
+const VERSAO='130';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -278,7 +278,7 @@ function mostraHoje(){const u=ler(K.ult,''),d=u?new Date(u):null;
 
 /* ---------- navegação (barra com o caminho; clicar volta para a tela anterior) ---------- */
 const TELAS={
-  reg:{tit:'Registro de Ponto',ic:'🕐',pai:'inicio'},
+  reg:{tit:'Registro de Ponto',ic:'🗓️',pai:'inicio'},
   gest:{tit:'Gestão',ic:'📊',pai:'inicio'},
   gdia:{tit:'Pontos do dia',ic:'📅',pai:'gest'},
   gfolha:{tit:'Pontos do mês',ic:'🗓',pai:'gest'},
@@ -1501,7 +1501,7 @@ async function acaoCfg(a,b){
       <div><span class="rot">Nome do responsável</span><button class="campo" data-tec="1" data-p="nome">${nome?esc(nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
       <div><span class="rot">Tipo do aparelho</span><div class="chips chipsP">${['Celular','Tablet','Computador'].map(t=>`<button data-p="tipo" data-v="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div>
       <div><span class="rot">Situação do aparelho</span><div class="chips chipsP"><button data-p="ativo" data-v="1" class="${inat?'':'sel'}">✓ Ativo</button><button data-p="ativo" data-v="0" class="${inat?'selV':''}">🚫 Inativo</button></div>${inat?'<p class="note neg" style="margin:4px 0 0">Inativo: este aparelho não entra em nada (Registro, Ponto pessoal e Gestão ficam bloqueados).</p>':''}</div>
-      <div><span class="rot">Telas liberadas</span><div class="chips"><button data-p="acc" data-v="reg" class="${aReg?'sel':''}">${aReg?'✓ ':''}🕐 Registro de Ponto</button><button data-p="acc" data-v="gest" class="${aGest?'sel':''}">${aGest?'✓ ':''}📊 Gestão</button></div></div>
+      <div><span class="rot">Telas liberadas</span><div class="chips"><button data-p="acc" data-v="reg" class="${aReg?'sel':''}">${aReg?'✓ ':''}🗓️ Registro de Ponto</button><button data-p="acc" data-v="gest" class="${aGest?'sel':''}">${aGest?'✓ ':''}📊 Gestão</button></div></div>
       <div><span class="rot">Aviso de ponto não lançado</span><div class="chips"><button data-p="avis" class="${aAvis?'sel':''}">${aAvis?'✓ ':''}🔔 Avisar às 18h, 19h e 20h</button></div></div>
       <div class="quadro"><span class="rot">⏱️ Ponto pessoal: funcionários que batem o próprio ponto neste aparelho (com foto e localização)</span>
       ${(()=>{const F=ativos().slice().sort((x,y)=>x.nome.localeCompare(y.nome)),nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),Fv=F.filter(f=>!ppBusca||nrm(nomeFz(f)).includes(nrm(ppBusca)));return `${F.length>1?`<div class="lsTodos"><button class="on" data-p="ppTodos">Marcar todos</button><button class="off" data-p="ppNenhum">Desmarcar todos</button></div>`:''}${F.length>6?`<button class="campo" data-tec="1" data-p="ppBusca" style="margin-bottom:6px">${ppBusca?esc(ppBusca):'<span class="vazio">🔎 Procurar funcionário</span>'}</button>`:''}<div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:220px;overflow:auto;min-width:0"><div class="lsOps">${Fv.map(f=>`<button class="lsOp ${pess.has(f.id)?'sel':''}" data-p="ppF" data-v="${f.id}"><span class="ck">${pess.has(f.id)?'✓':''}</span>${esc(nomeFz(f))}</button>`).join('')}</div></div><p class="note" style="margin:4px 0 0">${pess.size?`${pess.size} marcado(s): aparece o botão "Registrar ponto pessoal" no menu deste aparelho.`:'Nenhum marcado: o botão "Registrar ponto pessoal" não aparece neste aparelho.'}</p>`})()}</div>
