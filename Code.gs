@@ -136,8 +136,10 @@ function doPost(e) {
         const v = linhaDe(t, r, rec);
         delete r._nome;
         v[3] = JSON.stringify(r);
-        if (a) { sh.getRange(a.lin, 1, 1, v.length).setValues([v]); a.alt = String(r.alt || ''); }
-        else { novas.push(v); idx[r.id] = { lin: -1, alt: String(r.alt || '') }; }
+        /* mesmo registro novo mais de uma vez no mesmo envio: atualiza a linha que ainda vai ser criada (antes dava erro e travava a fila do aparelho) */
+        if (a && a.lin === -1) { novas[a.nova] = v; a.alt = String(r.alt || ''); }
+        else if (a) { sh.getRange(a.lin, 1, 1, v.length).setValues([v]); a.alt = String(r.alt || ''); }
+        else { novas.push(v); idx[r.id] = { lin: -1, nova: novas.length - 1, alt: String(r.alt || '') }; }
       });
       if (novas.length) sh.getRange(sh.getLastRow() + 1, 1, novas.length, novas[0].length).setValues(novas);
     });
