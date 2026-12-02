@@ -461,38 +461,3 @@ body.soPess .gIniBar,body.soPess #btnVoltarIni,body.soPess #inicio{display:none!
 .chipsP{flex-wrap:nowrap!important}.chipsP button{font-size:.85rem;padding:6px 12px;flex:1 1 0;min-width:0}
 .chipsP button.selV{background:#c62828;color:#fff;border-color:#c62828}
 .tInfoAp{width:100%;font-size:.8rem;border-collapse:collapse}.tInfoAp td{padding:3px 4px;border-bottom:1px solid #eceef0;vertical-align:top;white-space:normal;word-break:break-word}.tInfoAp td:first-child{color:#5d6b7a;width:38%;font-weight:600}
-.tUsu td{vertical-align:middle}.tUsu td.uNome{cursor:pointer}.tUsu th{font-size:.6rem!important;line-height:1.15}
-.uOn{color:#1f8f4e;font-weight:800}.uOff{color:#c62828;font-weight:800}
-.uCk{width:30px;height:30px;border-radius:7px;border:2px solid #9aa4ab;background:#fff;font-weight:800;font-size:1rem;padding:0;line-height:1;color:#fff}
-.uCk.on{background:#1f8f4e;border-color:#1f8f4e}.uCk.uPess{color:#1f8f4e;background:#fff;font-size:.85rem}.uCk.uPess.on{background:#1f8f4e;color:#fff}
-.uEdBt{display:inline-block;width:auto;padding:8px 16px;margin:2px 0 8px}
-.uCk.off{color:#c62828;border-color:#e0a3a3;background:#fff}.uCk.uPess.off{color:#c62828}
-/* v134: tudo do app em LETRA MAIÚSCULA (menus, filtros, tabelas, botões, janelas) */
-body,body *{text-transform:uppercase!important}::placeholder{text-transform:uppercase}
-.fLbl{word-break:normal;overflow-wrap:normal;hyphens:none;font-size:.6rem!important;letter-spacing:0!important;min-width:0}
-/* v135: com tudo em maiúscula, letras um pouco menores (proporção) */
-html{font-size:14.5px}body{font-size:14.5px}button.grande{font-size:1.15rem!important;padding:20px 14px}.gTiles button{font-size:1rem}
-/* v136: busca e texto digitados no próprio campo, com ✕ (cancelar) e ✓ (ok); ajustes de tamanho com maiúsculas */
-.lsBuscaBox{display:flex;gap:5px;align-items:center}.lsBuscaBox .lsBusca{flex:1;min-width:0;width:auto}
-.lsX,.lsOk,.txX,.txOk{flex:none;width:34px;height:34px;border-radius:9px;border:0;color:#fff;font-weight:800;font-size:1rem;padding:0;display:flex;align-items:center;justify-content:center}
-.lsX,.txX{background:#c62828}.lsOk,.txOk{background:#2e7d32}
-.txWrap{display:flex;gap:5px;align-items:center;width:100%}.txWrap .txInline{flex:1;min-width:0;width:auto}
-.lsTodos button{font-size:.68rem;padding:4px 8px}
-.tFixo .diaria button,.tFixo .tdDia .diaria button{font-size:.72rem!important;padding:4px 2px!important;min-height:44px}
-.tDia td.nm{font-size:.78rem!important}.tDia td.nm small{font-size:.62rem!important}
-.tDia td.c small{font-size:.6rem}
-.gIniBar{font-size:.82rem}
-.modoAc button{font-size:.74rem!important;padding:6px 6px!important;white-space:nowrap}
-.uEdBt{width:auto!important;display:inline-flex!important;justify-content:center;align-self:flex-start;padding:7px 18px!important;font-size:.85rem!important}
-/* v137: ajuste geral das letras com maiúsculas (onde quebrava linha que antes não quebrava) */
-.btsDia button{font-size:.78rem!important}
-td.c{letter-spacing:-.01em}
-.tAcerto td,.tAc td{font-size:.76rem}
-.resumo b{font-size:1rem}
-.relCab{font-size:.92rem}.relCab small{font-size:.62rem}
-.lista .lsOp{font-size:.82rem}
-.ppCh button{font-size:.86rem!important}
-button.grande{font-size:15.5px!important}
-.gTiles button{font-size:13.5px!important;letter-spacing:.04em}
-.tFa td{font-size:.76rem!important}.tFa td small{font-size:.62rem!important}
-.janela .lista .lsOp{font-size:.76rem}

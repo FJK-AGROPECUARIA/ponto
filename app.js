@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='137';
+const VERSAO='129';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -278,7 +278,7 @@ function mostraHoje(){const u=ler(K.ult,''),d=u?new Date(u):null;
 
 /* ---------- navegação (barra com o caminho; clicar volta para a tela anterior) ---------- */
 const TELAS={
-  reg:{tit:'Registro de Ponto',ic:'🗓️',pai:'inicio'},
+  reg:{tit:'Registro de Ponto',ic:'🕐',pai:'inicio'},
   gest:{tit:'Gestão',ic:'📊',pai:'inicio'},
   gdia:{tit:'Pontos do dia',ic:'📅',pai:'gest'},
   gfolha:{tit:'Pontos do mês',ic:'🗓',pai:'gest'},
@@ -318,7 +318,7 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,nomeFz(f)]);
-function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos'}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.edSal=false;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
+function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null}if(t==='gpess'){PP.funcs=null;PP.st='todos'}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.edSal=false;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 /* títulos das tabelas presos logo abaixo da barra do menu ao rolar (só nas tabelas que cabem na largura da tela) */
 function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloat(getComputedStyle(b).top)||6;document.documentElement.style.setProperty('--barH',(t+b.offsetHeight+5)+'px')}
@@ -326,8 +326,6 @@ function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloa
 window.addEventListener('resize',()=>fixaTitulos());
 function render(){setTimeout(fixaTitulos,0);setTimeout(()=>confereTrava(false),0);guardaOrdem();aplicaSoRegistro();if(tela!=='inicio'&&disp&&((perfil==='gest'&&!acesso().gest)||(perfil==='reg'&&!acesso().reg)||(perfil==='pess'&&!acesso().pess.length))){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
-/* v133: tudo que se digita no app fica em LETRA MAIÚSCULA */
-document.addEventListener('input',e=>{const t=e.target;if(!t||!(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&/^(text|search|)$/i.test(t.type||''))))return;const v=t.value,u=v.toLocaleUpperCase('pt-BR');if(v===u)return;let s=null,f=null;try{s=t.selectionStart;f=t.selectionEnd}catch(x){}t.value=u;try{if(s!=null)t.setSelectionRange(s,f)}catch(x){}},true);
 /* v118: ocupado = janela/teclado/lista aberta, campo em edição, ou mexeu no app nos últimos 2 minutos (aí espera para atualizar a versão ou redesenhar a tela) */
 var ULT_MEXEU=0;['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>{ULT_MEXEU=Date.now()},true));
 const ocupado=()=>{if(document.querySelector('.teclado,.fundo,.senhaFundo,.lista,.txInline input,.txIn'))return true;const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return true;if(document.documentElement.classList.contains('txOn'))return true;return Date.now()-ULT_MEXEU<120000};
@@ -385,19 +383,15 @@ function abrirTec(op){
 /* campo de letras com o teclado do aparelho: escreve direto no próprio campo, sem abrir outro quadro */
 function abrirTextoNoCampo(op){const al=op.alvo,i=document.createElement('input');i.type='text';i.className=(al.className||'')+' txInline';i.value=op.valor||'';
   ['autocomplete','autocorrect'].forEach(k=>i.setAttribute(k,'off'));i.setAttribute('autocapitalize','characters');i.setAttribute('spellcheck','false');i.setAttribute('enterkeyhint','done');
-  if(al.style.cssText)i.style.cssText=al.style.cssText;al.style.display='none';const wr=document.createElement('div');wr.className='txWrap';wr.appendChild(i);
-  wr.insertAdjacentHTML('beforeend','<button type="button" class="txX" aria-label="Cancelar">✕</button><button type="button" class="txOk" aria-label="OK">✓</button>');al.after(wr);let fim=false;
-  const orig=op.valor||'';wr.querySelectorAll('button').forEach(x=>x.addEventListener('pointerdown',ev=>ev.preventDefault()));
-  wr.querySelector('.txOk').onclick=ev=>{ev.stopPropagation();i.blur()};
-  wr.querySelector('.txX').onclick=ev=>{ev.stopPropagation();i.value=orig;if(op.ao)op.ao(orig);fim=true;wr.remove();al.style.display=''};
+  if(al.style.cssText)i.style.cssText=al.style.cssText;al.style.display='none';al.after(i);let fim=false;
   i.focus();try{const n=i.value.length;i.setSelectionRange(n,n)}catch(e){}
   i.oninput=()=>{if(op.ao)op.ao(i.value)};
-  const conclui=()=>{if(fim)return;fim=true;const v=i.value;wr.remove();al.style.display='';al.innerHTML=v?esc(v):'<span class="vazio">Digitar</span>';if(op.ao)op.ao(v);else if(op.ok)setTimeout(()=>op.ok(v),250)};
-  i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}if(e.key==='Escape'){fim=true;wr.remove();al.style.display=''}};
+  const conclui=()=>{if(fim)return;fim=true;const v=i.value;i.remove();al.style.display='';al.innerHTML=v?esc(v):'<span class="vazio">Digitar</span>';if(op.ao)op.ao(v);else if(op.ok)setTimeout(()=>op.ok(v),250)};
+  i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}if(e.key==='Escape'){fim=true;i.remove();al.style.display=''}};
   i.onblur=()=>setTimeout(conclui,0);
   [300,700].forEach(t=>setTimeout(()=>{if(!fim)mostrarAlvo(i,null)},t))}
 function abrirTexto(op){
-  if(op.alvo&&op.alvo.classList&&op.alvo.classList.contains('campo')&&document.body.contains(op.alvo))return abrirTextoNoCampo(op);
+  if(op.alvo&&op.alvo.classList&&op.alvo.classList.contains('campo')&&op.tit!=='Procurar'&&document.body.contains(op.alvo))return abrirTextoNoCampo(op);
   const el=document.createElement('div');el.className='teclado tecTexto';
   el.innerHTML=`<div class="tecTopo"><span>${esc(op.tit)}</span></div><input type="text" class="txIn" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" value="${esc(op.valor||'')}">
     <div class="tecAcoes"><button class="tecCan" data-k="can">✕ Cancelar</button><button class="tecVol" data-k="limpar">Limpar</button><button class="tecOk" data-k="ok">✓ OK</button></div>`;
@@ -490,20 +484,17 @@ function abrirLista(op){
   fecharTec();
   const l=document.createElement('div');l.className='lista';op.alvo.appendChild(l);
   let busca='';
-  const sel=op.multi?new Set(op.sel):op.sel;const nrmL=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  l.innerHTML=`${op.ops.length>6?`<div class="lsBuscaBox"><input type="text" class="lsBusca" data-ls="buscaIn" placeholder="🔍 Digite para procurar" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button class="lsX" data-ls="bX" aria-label="Limpar">✕</button><button class="lsOk" data-ls="bOk" aria-label="OK">✓</button></div>`:''}
-    ${op.multi&&op.ops.length>1?`<div class="lsTodos"><button class="on" data-ls="todos">Marcar todos</button><button class="off" data-ls="nenhum">Desmarcar todos</button></div>`:''}<div class="lsOps"></div>`;
-  const des=()=>{const q=nrmL(busca);const os=op.ops.filter(o=>!q||nrmL(o[1]).includes(q));
-    l.querySelector('.lsOps').innerHTML=os.map(o=>{const s=op.multi?sel.has(o[0]):sel===o[0];return `<button class="lsOp ${s?'sel':''}" data-ls="op" data-v="${esc(o[0])}">${op.multi?`<span class="ck">${s?'✓':''}</span>`:''}${esc(o[1])}</button>`}).join('')||'<p class="note" style="padding:6px">Nada encontrado</p>'};
-  {const bi=l.querySelector('[data-ls=buscaIn]');if(bi){bi.oninput=()=>{busca=bi.value;des()};bi.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();bi.blur()}};
-    l.querySelectorAll('.lsX,.lsOk').forEach(x=>x.addEventListener('pointerdown',ev=>ev.preventDefault()))}}
+  const sel=op.multi?new Set(op.sel):op.sel;
+  const des=()=>{const q=busca.toLowerCase();const os=op.ops.filter(o=>!q||String(o[1]).toLowerCase().includes(q));
+    l.innerHTML=`${op.ops.length>6?`<div class="campo lsBusca" data-tec="1" data-ls="busca">${busca?esc(busca):'<span class="vazio">🔍 Digite para procurar</span>'}</div>`:''}
+    ${op.multi&&op.ops.length>1?`<div class="lsTodos"><button class="on" data-ls="todos">Marcar todos</button><button class="off" data-ls="nenhum">Desmarcar todos</button></div>`:''}
+    <div class="lsOps">${os.map(o=>{const s=op.multi?sel.has(o[0]):sel===o[0];return `<button class="lsOp ${s?'sel':''}" data-ls="op" data-v="${esc(o[0])}">${op.multi?`<span class="ck">${s?'✓':''}</span>`:''}${esc(o[1])}</button>`}).join('')||'<p class="note" style="padding:6px">Nada encontrado</p>'}</div>`;
+    if(!TOUCH&&op.ops.length>6){const c=l.querySelector('[data-ls=busca]');c.outerHTML=`<input type="text" class="lsBusca" data-ls="buscaPc" placeholder="🔍 Digite para procurar" value="${esc(busca)}">`;const i=l.querySelector('[data-ls=buscaPc]');i.oninput=()=>{busca=i.value;const p=i.selectionStart;des();const n=l.querySelector('[data-ls=buscaPc]');n.focus();n.setSelectionRange(p,p)}}};
   des();
   const r=op.alvo.getBoundingClientRect(),abaixo=window.innerHeight-r.bottom,acima=r.top;
   const naJan=!!op.alvo.closest('.janela');l.classList.add(!naJan&&abaixo<260&&acima>abaixo?'cima':'baixo');if(naJan)setTimeout(()=>l.scrollIntoView({block:'nearest',behavior:'smooth'}),30);if(r.left+250>window.innerWidth-8)l.classList.add('dir');
   l.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-ls]');if(!b)return;const k=b.dataset.ls;
-    if(k==='buscaIn')return;
-    if(k==='bX'){const bi=l.querySelector('[data-ls=buscaIn]');bi.value='';busca='';des();bi.blur();return}
-    if(k==='bOk'){l.querySelector('[data-ls=buscaIn]').blur();return}
+    if(k==='busca'){abrirTec({tipo:'abc',tit:'Procurar',valor:busca,alvo:b,ao:v=>{busca=v;des()},ok:v=>{busca=v;des()}});return}
     if(k==='todos'){op.ops.forEach(o=>sel.add(o[0]));op.muda(sel);des();return}
     if(k==='nenhum'){sel.clear();op.muda(sel);des();return}
     if(k==='op'){const v=b.dataset.v;if(op.multi){sel.has(v)?sel.delete(v):sel.add(v);op.muda(sel);des()}else{l.remove();op.muda(v)}}});
@@ -1482,55 +1473,22 @@ RENDER.gbak=()=>`<section class="panel"><h2>Nuvem (Google Script)</h2>
     <div class="row"><button data-a="sinc">⟳ Sincronizar agora</button><button data-a="backup">💾 Backup manual</button></div>
     <p class="note">O backup automático é feito todo dia de madrugada na pasta do Google Drive.</p></section>`;
 /* v128: filtros de Usuários (tipo de aparelho e situação) */
-const UF={tipos:null,sits:null,noms:null};const UF_SITS=[['lib','Liberado'],['pend','Aguardando liberação'],['inat','Inativo']];const ufSit=x=>acessoDe(x.id).inativo?'inat':pendentes().includes(x)?'pend':'lib';
+const UF={tipos:null,sits:null};const UF_SITS=[['lib','Liberado'],['pend','Aguardando liberação'],['inat','Inativo']];const ufSit=x=>acessoDe(x.id).inativo?'inat':pendentes().includes(x)?'pend':'lib';
 const ufTipos=()=>[...new Set(vivos('aparelhos').map(x=>x.tipo||'Sem tipo'))].sort();
 const ufTxt=(s,ops)=>!s?'Todos':s.size===1?esc((ops.find(o=>s.has(o[0]))||['',''])[1]):s.size+' marcados';
-document.addEventListener('click',e=>{const b=e.target.closest('[data-uf]');if(!b||tela!=='gusu'||b.dataset.uf==='ed')return;const k=b.dataset.uf;
-  const ops=k==='tipo'?ufTipos().map(t=>[t,t]):k==='nome'?vivos('aparelhos').slice().sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})).map(x=>[x.id,(x.nome||'')+' · '+(x.tipo||'')]):UF_SITS,cur=k==='tipo'?UF.tipos:k==='nome'?UF.noms:UF.sits;
-  abrirLista({alvo:b.closest('.fCaixa'),multi:true,ops,sel:cur||new Set(ops.map(o=>o[0])),muda:s=>{const v=s.size===ops.length?null:new Set(s);if(k==='tipo')UF.tipos=v;else if(k==='nome')UF.noms=v;else UF.sits=v;renderManter()}})});
-RENDER.gusu=()=>{const ap=vivos('aparelhos').filter(x=>(!UF.noms||UF.noms.has(x.id))&&(!UF.tipos||UF.tipos.has(x.tipo||'Sem tipo'))&&(!UF.sits||UF.sits.has(ufSit(x)))).sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})||String(y.ultimo||'').localeCompare(String(x.ultimo||'')));
-  const tOps=ufTipos().map(t=>[t,t]),ed=!!UF.ed,o=UF.ord||{k:'nome',d:1};
-  const val=x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null;return {nome:String(x.nome||'').toLowerCase(),ativo:c.inativo?0:1,reg:(pv?(pv.reg!==undefined?!!pv.reg:true):c.reg)?1:0,gest:(pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest)?1:0,pess:pv&&Array.isArray(pv.pess)?pv.pess.length:0,avis:pv&&pv.avisar?1:0}[o.k]};
-  if(o.k!=='nome'||o.d<0)ap.sort((x,y)=>{const a1=val(x),b1=val(y);return (a1<b1?-1:a1>b1?1:0)*o.d||String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})});
-  const thU=(t,k,c)=>`<th class="${c||''} ${o.k===k?'ord':''}" data-uo="${k}" style="cursor:pointer"><span class="sa">${o.k===k?(o.d>0?'▲':'▼'):'⇅'}</span>${t}</th>`;
-  const cel=(id,k,on,txt)=>ed?`<td class="c"><button class="uCk ${on?'on':'off'}" data-ue="${k}" data-d="${id}">${on?'✓':'✕'}</button></td>`:`<td class="c">${on?`<span class="uOn">${txt||'✓'}</span>`:'<span class="uOff">✕</span>'}</td>`;
-  const nOps=vivos('aparelhos').slice().sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})).map(x=>[x.id,(x.nome||'')+' · '+(x.tipo||'')]);
-  return `<section class="panel"><div class="filtros"><div class="fLin"><span class="fLbl">Nome</span><div class="fCaixa"><button class="campo" data-uf="nome"><span>${ufTxt(UF.noms,nOps)}</span><span>▾</span></button></div></div><div class="fLin"><span class="fLbl">Tipo de aparelho</span><div class="fCaixa"><button class="campo" data-uf="tipo"><span>${ufTxt(UF.tipos,tOps)}</span><span>▾</span></button></div></div>
+document.addEventListener('click',e=>{const b=e.target.closest('[data-uf]');if(!b||tela!=='gusu')return;const k=b.dataset.uf;
+  const ops=k==='tipo'?ufTipos().map(t=>[t,t]):UF_SITS,cur=k==='tipo'?UF.tipos:UF.sits;
+  abrirLista({alvo:b.closest('.fCaixa'),multi:true,ops,sel:cur||new Set(ops.map(o=>o[0])),muda:s=>{const v=s.size===ops.length?null:new Set(s);if(k==='tipo')UF.tipos=v;else UF.sits=v;renderManter()}})});
+RENDER.gusu=()=>{const ap=vivos('aparelhos').filter(x=>(!UF.tipos||UF.tipos.has(x.tipo||'Sem tipo'))&&(!UF.sits||UF.sits.has(ufSit(x)))).sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})||String(y.ultimo||'').localeCompare(String(x.ultimo||'')));
+  const tag=(on,t)=>`<span class="tagAc ${on?'on':''}">${on?'✓':'✕'} ${t}</span>`;
+  const tOps=ufTipos().map(t=>[t,t]);
+  return `<section class="panel"><div class="filtros"><div class="fLin"><span class="fLbl">Tipo de aparelho</span><div class="fCaixa"><button class="campo" data-uf="tipo"><span>${ufTxt(UF.tipos,tOps)}</span><span>▾</span></button></div></div>
     <div class="fLin"><span class="fLbl">Situação</span><div class="fCaixa"><button class="campo" data-uf="sit"><span>${ufTxt(UF.sits,UF_SITS)}</span><span>▾</span></button></div></div></div>
-    ${ed?`<button class="verde uEdBt" data-uf="ed">🔒 Concluir edição</button>`:`<button class="amarelo uEdBt" data-uf="ed">✏️ Editar</button>`}
-    ${ap.length?`<div class="tablebox"><table class="tFa tUsu"><thead><tr>${thU('Usuário','nome')}${thU('Ativo','ativo','c')}${thU('🗓️<br>Registro','reg','c')}${thU('📊<br>Gestão','gest','c')}${thU('⏱️<br>Pessoal','pess','c')}${thU('🔔<br>Aviso','avis','c')}</tr></thead><tbody>
-    ${ap.map(x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null,pend=!c.inativo&&!c.reg&&!c.gest&&!c.pess.length,
-      reg=pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest=pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,nP=pv&&Array.isArray(pv.pess)?pv.pess.length:0;
-      return `<tr class="${pend?'lnPend':''}" style="${c.inativo?'opacity:.6':''}"><td class="uNome" data-a="perm" data-d="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')}${disp&&x.id===disp.id?' · este':''}</small>${pend?'<small class="neg">Aguardando liberação</small>':''}</td>
-        ${cel(x.id,'ativo',!c.inativo)}${cel(x.id,'reg',reg)}${cel(x.id,'gest',gest)}<td class="c">${ed?`<button class="uCk uPess ${nP?'on':'off'}" data-ue="pess" data-d="${x.id}">${nP||'✕'}</button>`:nP?`<span class="uOn">${nP}</span>`:'<span class="uOff">✕</span>'}</td>${cel(x.id,'avis',!!(pv&&pv.avisar))}</tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho com esses filtros.</p>'}
-    <p class="note">${ed?'Toque nos quadrados para marcar ou desmarcar. Em Pessoal, toque para escolher os funcionários. Toque no nome para abrir o cadastro completo.':'Toque no nome para abrir o cadastro completo do aparelho.'}</p>
+    <p class="note">Aparelho novo entra sem acesso a nada. Toque no usuário para liberar o Registro de Ponto, o Ponto pessoal e/ou a Gestão e as fazendas.</p>
+    ${ap.length?`<div class="tablebox"><table class="tFa"><thead><tr><th>Usuário</th><th class="c">Acesso</th></tr></thead><tbody>
+    ${ap.map(x=>{const c=acessoDe(x.id),p=permDe(x.id),pend=!c.inativo&&!c.reg&&!c.gest&&!c.pess.length;return `<tr data-a="perm" data-d="${x.id}" style="cursor:pointer${c.inativo?';opacity:.6':''}" class="${pend?'lnPend':''}"><td><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')} · cód. <b>${codAp(x.id)}</b>${disp&&x.id===disp.id?' · este aparelho':''}</small><small>${esc((x.ua&&infoAparelhoUA(x.ua))||'')}</small><small>Fazendas: ${p?esc(p.join(', ')||'nenhuma'):'todas'}</small><small>1º acesso ${x.primeiro?dB(x.primeiro.slice(0,10)):'—'} · último ${x.ultimo?dB(x.ultimo.slice(0,10)):'—'}</small></td>
+      <td class="c">${c.inativo?'<b style="color:#5d6b7a">🚫 Inativo</b>':pend?'<b class="neg">Aguardando liberação</b>':tag(c.reg,'Registro')+tag(c.gest,'Gestão')+(c.pess.length?`<span class="tagAc on">⏱️ Ponto pessoal (${c.pess.length})</span>`:'')}${(()=>{const pp=db.cad['perm-'+x.id];return pp&&!pp.del&&pp.avisar?'<span class="tagAc on">🔔 Aviso</span>':''})()}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho com esses filtros.</p>'}
     <button data-a="meuDisp">✏️ Alterar a identificação deste aparelho</button></section>`};
-/* v131: edição rápida em Usuários (quadrados de marcar em cada aparelho) */
-function salvaPermRapida(id,k){const pp=db.cad['perm-'+id],pv=pp&&!pp.del?pp:null,c=acessoDe(id);
-  const r=Object.assign({id:'perm-'+id,tipo:'perm',disp:id,fazendas:null},pv||{},{reg:pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest:pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest});delete r.del;delete r.soReg;
-  if(k==='reg')r.reg=!r.reg;if(k==='gest')r.gest=!r.gest;if(k==='avis')r.avisar=!r.avisar;if(k==='ativo')r.inativo=!r.inativo;
-  if(disp&&id===disp.id&&k==='gest'&&!r.gest){aviso('Não permitido','Não dá para tirar a Gestão deste próprio aparelho por aqui (você perderia o acesso).');return}
-  if(disp&&id===disp.id&&k==='ativo'&&r.inativo){aviso('Não permitido','Não dá para inativar este próprio aparelho.');return}
-  salvarReg('cad',r);aplicaSoRegistro();const y=window.scrollY;render();window.scrollTo(0,y)}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-uo]');if(!b||tela!=='gusu')return;const k=b.dataset.uo,o=UF.ord||{k:'nome',d:1};UF.ord={k,d:o.k===k?-o.d:(k==='nome'?1:-1)};render()});
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-uf="ed"],[data-ue]');if(!b||tela!=='gusu')return;
-  if(b.dataset.uf==='ed'){if(!UF.ed&&!await liberarEdicao())return;UF.ed=!UF.ed;render();return}
-  if(b.dataset.ue==='pess'){ppEscolher(b.dataset.d);return}
-  salvaPermRapida(b.dataset.d,b.dataset.ue)});
-/* só a escolha dos funcionários do ponto pessoal daquele aparelho */
-function ppEscolher(id){const ap=db.aparelhos[id];if(!ap)return;const pp=db.cad['perm-'+id],pv=pp&&!pp.del?pp:null,pess=new Set(pv&&Array.isArray(pv.pess)?pv.pess:[]);let busca='';
-  const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const html=()=>{const F=ativos().slice().sort((x,y)=>x.nome.localeCompare(y.nome)),Fv=F.filter(f=>!busca||nrm(nomeFz(f)).includes(nrm(busca)));return `<h3>⏱️ Ponto pessoal · ${esc(ap.nome||'')}</h3><p class="note" style="margin-top:0">Funcionários que batem o próprio ponto neste aparelho (${esc(ap.tipo||'')} · cód. ${codAp(id)}).</p>
-    ${F.length>1?`<div class="lsTodos"><button class="on" data-q="todos">Marcar todos</button><button class="off" data-q="nenhum">Desmarcar todos</button></div>`:''}${F.length>6?`<button class="campo" data-tec="1" data-q="busca" style="margin-bottom:6px">${busca?esc(busca):'<span class="vazio">🔎 Procurar funcionário</span>'}</button>`:''}
-    <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:50vh;overflow:auto;min-width:0"><div class="lsOps">${Fv.map(f=>`<button class="lsOp ${pess.has(f.id)?'sel':''}" data-q="f" data-v="${f.id}"><span class="ck">${pess.has(f.id)?'✓':''}</span>${esc(nomeFz(f))}</button>`).join('')}</div></div>
-    <p class="note" style="margin:4px 0 0">${pess.size} marcado(s).</p><div class="jBtns"><button data-q="c">Cancelar</button><button class="primary" data-q="s">Salvar</button></div>`};
-  janela(html(),(j,fq)=>{const redes=()=>{const sc=(j.querySelector('.lsOps')||{}).parentElement;const t=sc?sc.scrollTop:0;j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fq;const s2=j.querySelector('.lsOps');if(s2)s2.parentElement.scrollTop=t};
-    j.addEventListener('click',e=>{const x=e.target.closest('[data-q]');if(!x)return;const q=x.dataset.q;
-      if(q==='f'){const v=x.dataset.v;pess.has(v)?pess.delete(v):pess.add(v);redes();return}
-      if(q==='todos'||q==='nenhum'){j.querySelectorAll('[data-q=f]').forEach(o=>{if(o.hidden)return;if(q==='todos')pess.add(o.dataset.v);else pess.delete(o.dataset.v)});redes();return}
-      if(q==='busca'){const filtra=v=>j.querySelectorAll('[data-q=f]').forEach(o=>{o.hidden=!!v&&!nrm(o.textContent).includes(nrm(v))});abrirTec({tipo:'abc',tit:'Procurar funcionário',valor:busca,alvo:x,ao:v=>{busca=v||'';filtra(busca)},ok:v=>{busca=v||'';redes()}});return}
-      if(q==='c'){fq();return}
-      if(q==='s'){const c=acessoDe(id),r=Object.assign({id:'perm-'+id,tipo:'perm',disp:id,fazendas:null},pv||{},{reg:pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest:pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,pess:[...pess]});delete r.del;delete r.soReg;salvarReg('cad',r);fq();aplicaSoRegistro();const y=window.scrollY;render();window.scrollTo(0,y)}})})}
 async function acaoCfg(a,b){
   if(!await liberarEdicao())return;const c=cfg();
   if(a==='cfgDSR'){salvarReg('cfg',Object.assign(c,{descDSR:b.dataset.v==='1'}));render();return}
@@ -1543,7 +1501,7 @@ async function acaoCfg(a,b){
       <div><span class="rot">Nome do responsável</span><button class="campo" data-tec="1" data-p="nome">${nome?esc(nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
       <div><span class="rot">Tipo do aparelho</span><div class="chips chipsP">${['Celular','Tablet','Computador'].map(t=>`<button data-p="tipo" data-v="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div>
       <div><span class="rot">Situação do aparelho</span><div class="chips chipsP"><button data-p="ativo" data-v="1" class="${inat?'':'sel'}">✓ Ativo</button><button data-p="ativo" data-v="0" class="${inat?'selV':''}">🚫 Inativo</button></div>${inat?'<p class="note neg" style="margin:4px 0 0">Inativo: este aparelho não entra em nada (Registro, Ponto pessoal e Gestão ficam bloqueados).</p>':''}</div>
-      <div><span class="rot">Telas liberadas</span><div class="chips"><button data-p="acc" data-v="reg" class="${aReg?'sel':''}">${aReg?'✓ ':''}🗓️ Registro de Ponto</button><button data-p="acc" data-v="gest" class="${aGest?'sel':''}">${aGest?'✓ ':''}📊 Gestão</button></div></div>
+      <div><span class="rot">Telas liberadas</span><div class="chips"><button data-p="acc" data-v="reg" class="${aReg?'sel':''}">${aReg?'✓ ':''}🕐 Registro de Ponto</button><button data-p="acc" data-v="gest" class="${aGest?'sel':''}">${aGest?'✓ ':''}📊 Gestão</button></div></div>
       <div><span class="rot">Aviso de ponto não lançado</span><div class="chips"><button data-p="avis" class="${aAvis?'sel':''}">${aAvis?'✓ ':''}🔔 Avisar às 18h, 19h e 20h</button></div></div>
       <div class="quadro"><span class="rot">⏱️ Ponto pessoal: funcionários que batem o próprio ponto neste aparelho (com foto e localização)</span>
       ${(()=>{const F=ativos().slice().sort((x,y)=>x.nome.localeCompare(y.nome)),nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),Fv=F.filter(f=>!ppBusca||nrm(nomeFz(f)).includes(nrm(ppBusca)));return `${F.length>1?`<div class="lsTodos"><button class="on" data-p="ppTodos">Marcar todos</button><button class="off" data-p="ppNenhum">Desmarcar todos</button></div>`:''}${F.length>6?`<button class="campo" data-tec="1" data-p="ppBusca" style="margin-bottom:6px">${ppBusca?esc(ppBusca):'<span class="vazio">🔎 Procurar funcionário</span>'}</button>`:''}<div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:220px;overflow:auto;min-width:0"><div class="lsOps">${Fv.map(f=>`<button class="lsOp ${pess.has(f.id)?'sel':''}" data-p="ppF" data-v="${f.id}"><span class="ck">${pess.has(f.id)?'✓':''}</span>${esc(nomeFz(f))}</button>`).join('')}</div></div><p class="note" style="margin:4px 0 0">${pess.size?`${pess.size} marcado(s): aparece o botão "Registrar ponto pessoal" no menu deste aparelho.`:'Nenhum marcado: o botão "Registrar ponto pessoal" não aparece neste aparelho.'}</p>`})()}</div>
