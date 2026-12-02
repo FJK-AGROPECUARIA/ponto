@@ -455,3 +455,4 @@ button.amarelo{background:#f9a825;border-color:#f9a825;color:#1f2a30}
 .ppObs{width:100%;min-height:3.4em;resize:none;font:inherit;font-size:1.05rem;line-height:1.35;padding:10px 12px;display:block;white-space:pre-wrap}
 
 .ppData{text-align:center;font-size:1.6rem;font-weight:800}
+.ppDev{background:#f3f4f6;border-radius:10px;padding:8px 10px;font-size:.88rem;line-height:1.35;margin:4px 0}.ppDev small{color:#5d6b7a}
