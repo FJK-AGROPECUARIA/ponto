@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='104';
+const VERSAO='105';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1671,10 +1671,12 @@ async function compartilharArquivo(blob,nome,tipo){
 
 /* ---------- atualização automática do app ---------- */
 async function checarVersao(forcar){try{const v=String((await (await fetch('versao.json?t='+Date.now(),{cache:'no-store'})).json()).versao||'');
-  if(!v||v===VERSAO)return;if(!forcar&&ocupado())return;
+  if(!v||v===VERSAO)return 'igual';if(!forcar&&ocupado())return 'ocupado';if(forcar)toast(`Versão nova (v${v}) encontrada. Atualizando o app…`,4000);
   try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}
-  location.reload()}catch(e){}}
-$('btnAtualizar').onclick=()=>{checarVersao(true);sincronizar(true)};
+  location.reload();return 'nova'}catch(e){return 'erro'}}
+/* ⟳: confere a versão do app (recarrega se houver nova) e busca os dados; mostra o resultado */
+$('btnAtualizar').onclick=async()=>{const r=await checarVersao(true);if(r==='nova')return;await sincronizar(true);
+  toast(r==='erro'||!online?'Sem conexão agora. Os dados salvos no aparelho continuam valendo.':`Dados atualizados. O app já está na versão mais recente (v${VERSAO}).`,3500)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checarVersao();sincronizar()}});
 window.addEventListener('online',()=>sincronizar());
 setInterval(()=>{if(document.visibilityState==='visible'){sincronizar();checarVersao()}},60000);
