@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='103';
+const VERSAO='104';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -483,7 +483,8 @@ document.addEventListener('pointerdown',e=>{if(e.target.closest('.lista')||e.tar
 /* filtro no padrão Tratos: nome, setas ◀ ▶ e caixa */
 function filtroHtml(id,rot,txt,tag){return `<div class="fLin"><span class="fLbl">${rot}</span><button class="gSeta" data-a="fSeta" data-f="${id}" data-n="-1">◀</button><div class="fCaixa" data-f="${id}"><button class="campo" data-a="fAbrir" data-f="${id}"><span>${txt}</span>${tag?`<i>${tag}</i>`:''}</button></div><button class="gSeta" data-a="fSeta" data-f="${id}" data-n="1">▶</button></div>`}
 /* texto de um filtro de várias opções */
-function txtMulti(sel,ops,nome){const n=ops.filter(o=>sel.has(o[0])).length;if(n===ops.length)return nome;if(!n)return 'Nenhum';if(n===1){const o=ops.find(o=>sel.has(o[0]));return o[1]}return `${n} selecionados`}
+/* filtro com tudo marcado mostra "Todos" (pedido em 02/12/2026) */
+function txtMulti(sel,ops,nome){const n=ops.filter(o=>sel.has(o[0])).length;if(n===ops.length)return 'Todos';if(!n)return 'Nenhum';if(n===1){const o=ops.find(o=>sel.has(o[0]));return o[1]}return `${n} selecionados`}
 /* setas num filtro de várias opções: passa para uma opção de cada vez (no fim, volta a todas) */
 function setaMulti(sel,ops,n){const vs=ops.map(o=>o[0]);let i=sel.size===1?vs.indexOf([...sel][0]):-1;i+=n;sel.clear();if(i<0||i>=vs.length){vs.forEach(v=>sel.add(v));if(i<-1)return}else sel.add(vs[i])}
 /* filtro de data: ◀ caixa ▶ */
