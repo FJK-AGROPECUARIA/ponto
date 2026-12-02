@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='96';
+const VERSAO='97';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1678,3 +1678,5 @@ if(TOUCH)document.body.classList.add('toque');{const r=ler('rp_resTec',0);if(r>r
 cadIniciais();feriadosIniciais();{const o=ler('rp_ordem',null);if(o){if(o.D&&(o.D.k==='nome'||o.D.k==='setor'))D.ord=o.D;if(o.RE)RE.ord=o.RE;if(o.FU)FU.ord=o.FU}guardaOrdem.u=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord})}mostraDisp();mostraHoje();statusNuvem();
 if(!disp)identificar();else marcaAcesso();
 sincronizar();
+/* fazenda GERAL (pedida em 02/12/2026): criada uma vez, com código fixo para não duplicar entre aparelhos */
+setTimeout(()=>{try{if(!db.cad['fz-geral']&&!vivos('cad').some(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz('GERAL')))salvarReg('cad',{id:'fz-geral',tipo:'fazenda',nome:'GERAL'})}catch(e){}},8000);
