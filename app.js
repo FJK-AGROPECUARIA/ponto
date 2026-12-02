@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='119';
+const VERSAO='120';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -71,16 +71,16 @@ const liberada=nome=>{const p=permitidas();return !p||p.some(x=>chaveFz(x)===cha
 /* acesso por usuário (Gestão › Configurações › Usuários): aparelho novo entra sem acesso a nada até ser liberado */
 const ANTES_LIBERACAO='2026-11-29T18:40:00Z'; // aparelhos que já usavam o app antes da liberação por usuário continuam com o acesso que tinham
 const acessoDe=id=>{const p=db.cad['perm-'+id],ap=db.aparelhos[id];
-  if(!p||p.del){if(ap&&ap.primeiro&&ap.primeiro<ANTES_LIBERACAO)return {reg:true,gest:true};return vivos('cad').some(c=>c.tipo==='perm')?{reg:false,gest:false}:{reg:true,gest:true}} // sistema novo sem ninguém liberado: libera tudo
-  return {reg:p.reg!==undefined?!!p.reg:true,gest:p.gest!==undefined?!!p.gest:!p.soReg}};
-const acesso=()=>disp?acessoDe(disp.id):{reg:false,gest:false};
+  if(!p||p.del){if(ap&&ap.primeiro&&ap.primeiro<ANTES_LIBERACAO)return {reg:true,gest:true,pess:[]};return vivos('cad').some(c=>c.tipo==='perm')?{reg:false,gest:false,pess:[]}:{reg:true,gest:true,pess:[]}} // sistema novo sem ninguém liberado: libera tudo
+  return {reg:p.reg!==undefined?!!p.reg:true,gest:p.gest!==undefined?!!p.gest:!p.soReg,pess:Array.isArray(p.pess)?p.pess:[]}};
+const acesso=()=>disp?acessoDe(disp.id):{reg:false,gest:false,pess:[]};
 const soRegistro=()=>!acesso().gest;
-const pendentes=()=>vivos('aparelhos').filter(x=>{const c=acessoDe(x.id);return !c.reg&&!c.gest});
-function aplicaSoRegistro(){const c=acesso(),r=document.querySelector('[data-entrar="reg"]'),g=document.querySelector('[data-entrar="gest"]'),d=$('iniDisp');if(!disp)return;
+const pendentes=()=>vivos('aparelhos').filter(x=>{const c=acessoDe(x.id);return !c.reg&&!c.gest&&!c.pess.length});
+function aplicaSoRegistro(){const c=acesso(),r=document.querySelector('[data-entrar="reg"]'),g=document.querySelector('[data-entrar="gest"]'),pe=document.querySelector('[data-entrar="pess"]'),d=$('iniDisp');if(pe)pe.hidden=!(disp&&c.pess.length);if(!disp)return;
   if(r)r.hidden=!c.reg;if(g)g.hidden=!c.gest;let s=$('semAcesso');
-  if(!c.reg&&!c.gest){if(!s&&d){s=document.createElement('div');s.id='semAcesso';s.className='semAcesso';d.before(s)}if(s)s.innerHTML=`<b>🔒 Aguardando liberação do acesso</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')}) ainda não foi liberado. Peça ao responsável para liberar em Gestão › Configurações › Usuários.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>`}
+  if(!c.reg&&!c.gest&&!c.pess.length){if(!s&&d){s=document.createElement('div');s.id='semAcesso';s.className='semAcesso';d.before(s)}if(s)s.innerHTML=`<b>🔒 Aguardando liberação do acesso</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')}) ainda não foi liberado. Peça ao responsável para liberar em Gestão › Configurações › Usuários.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>`}
   else if(s)s.remove()}
-document.addEventListener('click',async e=>{if(!e.target.closest('[data-a2=verAcesso]'))return;await sincronizar(true);aplicaSoRegistro();if(!acesso().reg&&!acesso().gest)toast('Ainda não liberado')});
+document.addEventListener('click',async e=>{if(!e.target.closest('[data-a2=verAcesso]'))return;await sincronizar(true);aplicaSoRegistro();if(!acesso().reg&&!acesso().gest&&!acesso().pess.length)toast('Ainda não liberado')});
 const funcs=()=>vivos('funcs').filter(f=>liberada(f.fazenda||'Sem fazenda')).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
 const ativos=()=>funcs().filter(f=>f.ativo!==false);
 /* marca ponto (padrão) ou salário fechado: sem ponto, sem horas e sem falta; na folha mensal entra só o salário fixo */
@@ -254,7 +254,7 @@ async function enviarFila(){
 async function sincronizar(manual){
   if(!apiUrl()){statusNuvem();return}
   if(sincronizando)return;sincronizando=true;const bt=$('btnAtualizar');if(manual)bt.classList.add('girando');
-  try{await enviarFila();
+  try{await enviarFila();enviarFotos();
     const desde=ler(K.sync,'');
     const r=await fetch(apiUrl()+'?acao=listar&desde='+encodeURIComponent(desde),{cache:'no-store'});const j=await r.json();
     if(!j.ok)throw new Error(j.erro);
@@ -320,7 +320,7 @@ function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord})
 function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloat(getComputedStyle(b).top)||6;document.documentElement.style.setProperty('--barH',(t+b.offsetHeight+5)+'px')}
   document.querySelectorAll('#tela .tablebox').forEach(x=>{const tb=x.querySelector('table');x.classList.toggle('stk',!!tb&&tb.scrollWidth<=x.clientWidth+16)})}catch(e){}}
 window.addEventListener('resize',()=>fixaTitulos());
-function render(){setTimeout(fixaTitulos,0);setTimeout(()=>confereTrava(false),0);guardaOrdem();aplicaSoRegistro();if(tela!=='inicio'&&disp&&((perfil==='gest'&&!acesso().gest)||(perfil==='reg'&&!acesso().reg))){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
+function render(){setTimeout(fixaTitulos,0);setTimeout(()=>confereTrava(false),0);guardaOrdem();aplicaSoRegistro();if(tela!=='inicio'&&disp&&((perfil==='gest'&&!acesso().gest)||(perfil==='reg'&&!acesso().reg)||(perfil==='pess'&&!acesso().pess.length))){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
 /* v118: ocupado = janela/teclado/lista aberta, campo em edição, ou mexeu no app nos últimos 2 minutos (aí espera para atualizar a versão ou redesenhar a tela) */
 var ULT_MEXEU=0;['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>{ULT_MEXEU=Date.now()},true));
@@ -532,6 +532,7 @@ const ED_VALE=60*60000;
 async function liberarEdicao(){const t=Number(ler('rp_edLib',0))||0;if(Date.now()-t<ED_VALE)return true;if(await pedirSenha('Senha para editar',cfg().sEdit)){gravar('rp_edLib',Date.now());return true}return false}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-entrar]');if(!b)return;const m=b.dataset.entrar;
   if(!disp){identificar(()=>{});return}
+  if(m==='pess'){if(!acesso().pess.length){aviso('Sem acesso','Este aparelho não tem funcionário liberado para o ponto pessoal.');return}perfil='pess';ir('pess');return}
   if(m==='reg'&&await senhaTurno('reg','Senha do Registro de Ponto',cfg().sReg)){perfil='reg';ir('reg')}
   if(m==='gest'&&!acesso().gest){aviso('Sem acesso','Este aparelho não tem acesso à Gestão.');return}
   if(m==='reg'&&!acesso().reg){aviso('Sem acesso','Este aparelho não tem acesso ao Registro de Ponto.');return}
@@ -716,6 +717,7 @@ RENDER.gest=()=>`<div class="gTiles">
   <button data-ir="gacerto" style="--c:#2e7d32"><span class="gIc">🧾</span><span>Folha mensal</span></button>
   <button data-ir="gvales" style="--c:#0e7c86"><span class="gIc">💵</span><span>Vales</span></button>
   <button data-ir="gcad" style="--c:#7b5e3b"><span class="gIc">🗂</span><span>Cadastros</span></button>
+  <button data-ir="gpess" style="--c:#6a4fa3"><span class="gIc">📸</span><span>Pontos pessoais${(()=>{try{const n=vivos('pontos').filter(p=>ppTem(p)&&(p.bat.sol||[]).some(s=>!s.ok)).length;return n?` <b class="ppBadge">${n}</b>`:''}catch(e){return ''}})()}</span></button>
   <button data-ir="gconf" style="--c:#b3261e"><span class="gIc">🔎</span><span>Conferência</span></button>
   <button data-ir="gcfg" style="--c:#3b444b"><span class="gIc">⚙️</span><span>Configurações</span></button></div>`;
 RENDER.gcad=()=>`<div class="gTiles">
@@ -1479,12 +1481,14 @@ async function acaoCfg(a,b){
   if(a==='cfgH'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:'Horário',valor:c[k],alvo:b,validar:v=>k==='saiSab'?(min(v)<=min(c.ent)?'A saída do sábado tem que ser depois da entrada':''):validaOrdem({ent:c.ent,almI:c.almI,almF:c.almF,sai:c.sai,[k]:''},k,v),ok:v=>{if(!v)return;salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='cfgS'){const k=b.dataset.k;abrirTec({tipo:'num',tit:'Nova senha',valor:'',alvo:b,ok:v=>{if(!/^\d{4,8}$/.test(v)){toast('A senha deve ter de 4 a 8 números');return}salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='meuDisp')identificar(()=>render());
-  if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual?todas.filter(n=>atual.some(x=>chaveFz(x)===chaveFz(n))):todas);let nome=ap.nome||'',tipo=ap.tipo||'',ac=acessoDe(id),aReg=ac.reg,aGest=ac.gest,pAt=db.cad['perm-'+id],aAvis=!!(pAt&&!pAt.del&&pAt.avisar);
+  if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual?todas.filter(n=>atual.some(x=>chaveFz(x)===chaveFz(n))):todas);let nome=ap.nome||'',tipo=ap.tipo||'',ac=acessoDe(id),aReg=ac.reg,aGest=ac.gest,pAt=db.cad['perm-'+id],aAvis=!!(pAt&&!pAt.del&&pAt.avisar),pess=new Set(ac.pess),ppBusca='';
     const html=()=>`<h3>Usuário</h3>
       <div class="g2"><div><span class="rot">Nome do responsável</span><button class="campo" data-tec="1" data-p="nome">${nome?esc(nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
       <div><span class="rot">Tipo do aparelho</span><div class="chips">${['Celular','Tablet','Computador'].map(t=>`<button data-p="tipo" data-v="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div></div>
       <div><span class="rot">Telas liberadas</span><div class="chips"><button data-p="acc" data-v="reg" class="${aReg?'sel':''}">${aReg?'✓ ':''}🕐 Registro de Ponto</button><button data-p="acc" data-v="gest" class="${aGest?'sel':''}">${aGest?'✓ ':''}📊 Gestão</button></div></div>
       <div><span class="rot">Aviso de ponto não lançado</span><div class="chips"><button data-p="avis" class="${aAvis?'sel':''}">${aAvis?'✓ ':''}🔔 Avisar às 18h, 19h e 20h</button></div><p class="note" style="margin:4px 0 0">Avisa neste aparelho quando ainda faltar lançar o ponto de algum funcionário no dia (dias de expediente). Para chegar a notificação no iPhone, o app precisa estar instalado na tela de início e com as notificações permitidas.</p></div>
+      <div class="quadro"><span class="rot">📸 Ponto pessoal: funcionários que batem o próprio ponto neste aparelho (com foto e localização)</span>
+      ${(()=>{const F=ativos().slice().sort((x,y)=>x.nome.localeCompare(y.nome)),Fv=F.filter(f=>!ppBusca||f.nome.toLowerCase().includes(ppBusca.toLowerCase()));return `${F.length>6?`<button class="campo" data-tec="1" data-p="ppBusca" style="margin-bottom:6px">${ppBusca?esc(ppBusca):'<span class="vazio">🔎 Procurar funcionário</span>'}</button>`:''}<div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:220px;overflow:auto;min-width:0"><div class="lsOps">${Fv.map(f=>`<button class="lsOp ${pess.has(f.id)?'sel':''}" data-p="ppF" data-v="${f.id}"><span class="ck">${pess.has(f.id)?'✓':''}</span>${esc(nomeFz(f))}</button>`).join('')}</div></div><p class="note" style="margin:4px 0 0">${pess.size?`${pess.size} marcado(s): aparece o botão "Registrar ponto pessoal" no menu deste aparelho.`:'Nenhum marcado: o botão "Registrar ponto pessoal" não aparece neste aparelho.'}</p>`})()}</div>
       <div class="quadro"><span class="rot">Fazendas liberadas (só vê e lança os funcionários das marcadas)</span>${todas.length>1?`<div class="lsTodos"><button class="on" data-p="todos">Marcar todos</button><button class="off" data-p="nenhum">Desmarcar todos</button></div>`:''}
       <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:none;min-width:0"><div class="lsOps">${todas.map(n=>`<button class="lsOp ${sel.has(n)?'sel':''}" data-p="op" data-v="${esc(n)}"><span class="ck">${sel.has(n)?'✓':''}</span>${esc(n)}</button>`).join('')}</div></div></div>
       <div class="jBtns"><button data-p="c">Cancelar</button><button class="primary" data-p="s">Salvar</button><button class="vermelho" data-p="x">Excluir</button></div>
@@ -1495,13 +1499,15 @@ async function acaoCfg(a,b){
         if(k==='tipo'){tipo=x.dataset.v;redes();return}
         if(k==='acc'){if(x.dataset.v==='reg')aReg=!aReg;else aGest=!aGest;redes();return}
         if(k==='avis'){aAvis=!aAvis;if(aAvis&&disp&&disp.id===id&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission().then(()=>redes())}catch(e){}}redes();return}
+        if(k==='ppF'){const v=x.dataset.v;pess.has(v)?pess.delete(v):pess.add(v);redes();return}
+        if(k==='ppBusca'){abrirTec({tipo:'abc',tit:'Procurar funcionário',valor:ppBusca,alvo:x,ao:v=>{ppBusca=v},ok:v=>{ppBusca=v||'';redes()}});return}
         if(k==='todos'){todas.forEach(n=>sel.add(n));redes()}if(k==='nenhum'){sel.clear();redes()}
         if(k==='op'){const v=x.dataset.v;sel.has(v)?sel.delete(v):sel.add(v);redes()}
         if(k==='c')fechar();
         if(k==='x'){confirmarExcluir(`Excluir o aparelho <b>${esc(ap.nome||'')}</b> (${esc(ap.tipo||'')})?${disp&&disp.id===id?' É este aparelho: ele vai pedir a identificação de novo.':''}`,()=>{excluirReg('aparelhos',id);if(db.cad['perm-'+id])excluirReg('cad','perm-'+id);fechar();if(disp&&disp.id===id){disp=null;gravar(K.disp,null);ir('inicio');identificar(()=>{})}else render()});return}
         if(k==='s'){if(!sel.size){toast('Marque pelo menos uma fazenda');return}if(!nome.trim()){toast('Informe o nome do responsável');return}
           if(nome.trim()!==ap.nome||tipo!==ap.tipo){salvarReg('aparelhos',Object.assign({},ap,{nome:nome.trim(),tipo}));if(disp&&disp.id===id){disp=Object.assign({},disp,{nome:nome.trim(),tipo});gravar(K.disp,disp)}}
-          salvarReg('cad',{id:'perm-'+id,tipo:'perm',disp:id,fazendas:sel.size===todas.length?null:[...sel],reg:aReg,gest:aGest,avisar:aAvis});fechar();aplicaSoRegistro();render()}})})}
+          salvarReg('cad',{id:'perm-'+id,tipo:'perm',disp:id,fazendas:sel.size===todas.length?null:[...sel],reg:aReg,gest:aGest,avisar:aAvis,pess:[...pess]});fechar();aplicaSoRegistro();render()}})})}
   if(a==='cfgApi'){if(TOUCH&&navigator.clipboard&&navigator.clipboard.readText){try{const t=(await navigator.clipboard.readText()).trim();if(/^https:\/\/script\.google\.com\/.+\/exec$/.test(t)){perguntar('Usar o link copiado?',esc(t),'Usar','#1f8f4e',()=>{gravar(K.api,t);gravar(K.sync,'');render();sincronizar(true)});return}}catch(e){}}
     abrirTec({tipo:'abc',tit:'Link do Google Script',valor:apiUrl(),alvo:b,ok:v=>{gravar(K.api,v.trim());gravar(K.sync,'');render();sincronizar(true)}})}
   if(a==='sinc'){await sincronizar(true);render()}
@@ -1726,12 +1732,125 @@ function checarAviso(){if(!avisaEste())return;const h=new Date().getHours();if(!
   if(document.visibilityState==='visible')janela(`<h3>🔔 Ponto pendente</h3><p class="note">${esc(txt)}</p><div class="jBtns"><button data-q="c">Depois</button><button class="primary" data-q="r">Lançar agora</button></div>`,(j,fq)=>j.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;fq();if(b.dataset.q==='r'&&acesso().reg){D.irDia=hoje();ir('reg')}}))}
 /* ao entrar no app: avisa se ficou funcionário sem ponto no último dia de expediente (dia anterior) */
 function diaAnteriorExp(){let d=somaDias(hoje(),-1);for(let i=0;i<4&&(dow(d)===0||feriado(d));i++)d=somaDias(d,-1);return d}
-let ultAvisoAnt=0;
-function checarAvisoAnterior(){if(!avisaEste()||Date.now()-ultAvisoAnt<10*60000)return;if(document.querySelector('.fundo'))return;const d=diaAnteriorExp(),L=faltamLancar(d);if(!L.length)return;ultAvisoAnt=Date.now();
+function checarAvisoAnterior(){if(!avisaEste()||Date.now()-(Number(ler('rp_ultAvisoAnt',0))||0)<60*60000)return;if(document.querySelector('.fundo'))return;const d=diaAnteriorExp(),L=faltamLancar(d);if(!L.length)return;gravar('rp_ultAvisoAnt',Date.now());
   const nc=nomesCurtos(L),nomes=L.slice(0,8).map(f=>nc[f.id]).join(', ')+(L.length>8?` e mais ${L.length-8}`:''),qd=`${SEM[dow(d)]} ${dB(d)}`;
   janela(`<h3>🔔 Ponto do dia anterior</h3><p class="note">Ficou faltando registrar o ponto de <b>${L.length} funcionário(s)</b> em ${esc(qd)}: ${esc(nomes)}.</p><div class="jBtns"><button data-q="c">Depois</button><button class="primary" data-q="r">Lançar agora</button></div>`,(j,fq)=>j.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;fq();if(b.dataset.q==='r'&&acesso().reg){D.irDia=d;ir('reg')}}))}
 setInterval(checarAviso,30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(checarAvisoAnterior,3000)});setTimeout(checarAvisoAnterior,7000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(checarAviso,2500)});setTimeout(checarAviso,6000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- v120: PONTO PESSOAL (o próprio funcionário bate o ponto: hora real + foto selfie + localização) ---------- */
+const PP_ETAPAS=[['ent','Entrada','☀️'],['almI','Saída para o almoço','🍽'],['almF','Volta do almoço','🔙'],['sai','Saída (fim do dia)','🏁']];
+const PP_ETN=Object.fromEntries(PP_ETAPAS.map(e=>[e[0],e[1]]));
+const PP={fid:null,mes:null,funcs:null,funcs_v:null,st:'todos'};
+const ppLiberados=()=>{const c=acesso();return (c.pess||[]).map(id=>db.funcs[id]).filter(f=>f&&!f.del&&f.ativo!==false)};
+const hmAgora=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+/* próxima batida do dia: entrada → (almoço saída → volta) → saída; almoço é opcional (sem bater, fica o almoço padrão 12:00–14:00) */
+function ppProximas(p){p=p||{};if(!p.ent)return ['ent'];if(p.sai)return [];
+  if(!p.almI||p.almI==='-')return p.almI==='-'?['sai']:['almI','sai'];if(!p.almF)return ['almF'];return ['sai']}
+/* fotos: ficam guardadas no aparelho até subir para a nuvem (Google Drive) */
+const K_FOTOS='rp_fotosFila';
+async function enviarFotos(){const q=ler(K_FOTOS,{});const ids=Object.keys(q);if(!ids.length||!apiUrl())return;
+  for(const id of ids){try{const r=await fetch(apiUrl(),{method:'POST',body:JSON.stringify({acao:'foto',id,img:q[id]})});const j=await r.json();if(!j.ok)break;const q2=ler(K_FOTOS,{});delete q2[id];gravar(K_FOTOS,q2)}catch(e){break}}}
+const FOTO_CACHE={};
+async function pegaFoto(id){if(!id)return null;const q=ler(K_FOTOS,{});if(q[id])return q[id];if(FOTO_CACHE[id])return FOTO_CACHE[id];
+  try{const j=await (await fetch(apiUrl()+'?acao=foto&id='+encodeURIComponent(id),{cache:'no-store'})).json();if(j.ok&&j.img){FOTO_CACHE[id]=j.img;return j.img}}catch(e){}return null}
+/* reduz a foto (cabe na nuvem e sobe rápido mesmo com internet fraca) */
+function reduzFoto(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const M=640,s=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.62))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('foto'))};im.src=u})}
+function pegaLocal(){return new Promise(ok=>{if(!navigator.geolocation){ok(null);return}let feito=false;const fim=v=>{if(!feito){feito=true;ok(v)}};
+  setTimeout(()=>fim(null),20000);navigator.geolocation.getCurrentPosition(p=>fim({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),prec:Math.round(p.coords.accuracy||0)}),()=>fim(null),{enableHighAccuracy:true,timeout:18000,maximumAge:0})})}
+/* bater: abre a câmera (selfie); a hora é a hora real do momento da foto e não pode ser mudada */
+let PP_LOC=null;
+function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); // já começa a buscar o local enquanto tira a foto
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','user');inp.style.display='none';document.body.appendChild(inp);
+  inp.onchange=async()=>{const file=inp.files&&inp.files[0];inp.remove();if(!file)return;
+    const quando=new Date(),dia=chave(quando),hora=pad(quando.getHours())+':'+pad(quando.getMinutes());
+    janela(`<div class="ppSalvando"><div class="ppGira">⏳</div><b>Registrando o ponto…</b><span>Pegando a localização. Aguarde.</span></div>`,()=>{},true);
+    let img=null;try{img=await reduzFoto(file)}catch(e){}
+    const loc=await PP_LOC;fecharTudo();
+    const p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
+    if(p[k]&&p[k]!=='-'){aviso('Já registrado',`${PP_ETN[k]} de hoje já foi registrada às ${p[k]}.`);render();return}
+    const fotoId=img?('pp-'+dia+'-'+fid+'-'+k+'-'+uid()):'';
+    if(img){const q=ler(K_FOTOS,{});q[fotoId]=img;gravar(K_FOTOS,q)}
+    p[k]=hora;if(p.sit&&p.sit!=='feriado')p.sit='';
+    p.bat=Object.assign({},p.bat||{});p.bat[k]={t:quando.toISOString(),foto:fotoId,loc:loc||null,ap:disp?disp.nome:''};
+    salvarReg('pontos',p);enviarFotos();render();
+    janela(`<div class="ppOk"><div class="ppOkIc">✅</div><b>${esc(PP_ETN[k])} registrada</b><div class="ppOkH">${hora}</div><span>${esc(f.nome)} · ${SEM[dow(dia)]} ${dB(dia)}</span>${loc?'<span>📍 Local registrado</span>':'<span class="neg">📍 Sem localização (GPS desligado ou não permitido)</span>'}${img?'':'<span class="neg">📷 A foto não foi salva</span>'}</div><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,fq)=>j.querySelector('[data-j=ok]').onclick=fq)};
+  inp.click()}
+/* tela do ponto pessoal: bem simples, botões grandes */
+TELAS.pess={tit:'Ponto pessoal',ic:'📸',pai:'inicio'};
+TELAS.gpess={tit:'Pontos pessoais',ic:'📸',pai:'gest'};
+RENDER.pess=()=>{const L=ppLiberados();if(!L.length)return `<section class="panel"><p class="note">Nenhum funcionário liberado para este aparelho.</p></section>`;
+  if(!PP.fid||!L.some(f=>f.id===PP.fid))PP.fid=L.length===1?L[0].id:null;
+  if(!PP.fid)return `<section class="panel ppTela"><h2 class="ppTit">Quem vai bater o ponto?</h2>${L.map(f=>`<button class="ppNome" data-pp="quem" data-f="${f.id}">👤 ${esc(f.nome)}</button>`).join('')}</section>`;
+  const f=db.funcs[PP.fid],d=hoje(),p=ponto(d,f.id)||{},prox=ppProximas(p),sols=(p.bat&&p.bat.sol)||[];
+  const cel=k=>{const v=p[k]&&p[k]!=='-'?p[k]:'',b=p.bat&&p.bat[k];return `<div class="ppEt ${v?'ok':''}"><span>${PP_ETAPAS.find(e=>e[0]===k)[2]} ${PP_ETN[k]}</span><b>${v||((k==='almI'||k==='almF')&&!p.almI&&p.sai?'padrão':'—')}</b>${v&&b?'<small>📷📍</small>':''}</div>`};
+  return `<section class="panel ppTela">
+    ${L.length>1?`<button class="ppTroca" data-pp="trocar">👤 ${esc(f.nome)} · trocar</button>`:`<div class="ppQuem">👤 ${esc(f.nome)}</div>`}
+    <div class="ppRel"><span id="ppRel">${hmAgora()}</span><small>${SEM[dow(d)]} ${dB(d)}</small></div>
+    ${p.sit&&!p.ent?`<p class="ppAvi">Hoje está lançado como <b>${esc(SITN[p.sit]||p.sit)}</b>.</p>`:''}
+    <div class="ppBotoes">${prox.map(k=>`<button class="ppBater ${k==='sai'?'fim':k==='ent'?'ini':'alm'}" data-pp="bater" data-k="${k}">📸 ${k==='ent'?'BATER ENTRADA':k==='almI'?'SAIR PARA O ALMOÇO':k==='almF'?'VOLTEI DO ALMOÇO':'BATER SAÍDA'}</button>`).join('')}
+    ${!prox.length&&p.ent?`<div class="ppFeito">✅ Ponto de hoje completo</div>`:''}</div>
+    ${prox.includes('almI')&&prox.includes('sai')?`<p class="ppDica">Se não bater o almoço, fica o almoço padrão (12:00 às 14:00).</p>`:''}
+    <div class="ppEts">${PP_ETAPAS.map(e=>cel(e[0])).join('')}</div>
+    <p class="ppDica">Ao tocar no botão abre a câmera: tire uma selfie mostrando o local. A hora registrada é a hora real, não dá para mudar.</p>
+    ${sols.length?`<div class="ppSols">${sols.map(s=>`<div class="${s.ok?'ok':''}">📝 ${esc(s.txt)}<small>${s.ok?'✓ Ajustado pelo administrador':'Aguardando o administrador'}</small></div>`).join('')}</div>`:''}
+    <button class="ppErro" data-pp="erro">📝 Bati errado / esqueci de bater</button>
+  </section>`};
+setInterval(()=>{const el=document.getElementById('ppRel');if(el)el.textContent=hmAgora()},5000);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!b||tela!=='pess')return;const k=b.dataset.pp;
+  if(k==='quem'){PP.fid=b.dataset.f;render();return}
+  if(k==='trocar'){PP.fid=null;render();return}
+  if(k==='bater'){ppBater(PP.fid,b.dataset.k);return}
+  if(k==='erro'){const fid=PP.fid,f=db.funcs[fid];let txt='';
+    janela(`<h3>📝 Avisar o administrador</h3><p class="note">Escreva o que aconteceu. Ex.: "Esqueci de bater a entrada, cheguei às 7:00". O administrador confere e ajusta.</p>
+      <div><span class="rot">O que aconteceu</span><button class="campo" data-tec="1" data-j="t"><span class="vazio">Toque para escrever</span></button></div>
+      <div class="jBtns"><button data-j="c">Cancelar</button><button class="primary" data-j="s">Enviar</button></div>`,(j,fq)=>j.addEventListener('click',ev=>{const x=ev.target.closest('[data-j]');if(!x)return;
+      if(x.dataset.j==='t'){abrirTec({tipo:'abc',tit:'O que aconteceu',valor:txt,alvo:x,ao:v=>{txt=v},ok:v=>{txt=v||'';x.innerHTML=txt?esc(txt):'<span class="vazio">Toque para escrever</span>'}});return}
+      if(x.dataset.j==='c'){fq();return}
+      if(x.dataset.j==='s'){if(!txt.trim()){toast('Escreva o que aconteceu');return}const d=hoje(),p=Object.assign({id:d+'|'+fid,data:d,func:fid},ponto(d,fid)||{});delete p.del;
+        p.bat=Object.assign({},p.bat||{});p.bat.sol=[...(p.bat.sol||[]),{t:agora(),txt:txt.trim(),ap:disp?disp.nome:'',ok:false}];salvarReg('pontos',p);fq();render();aviso('Enviado','O administrador vai conferir e ajustar o seu ponto.')}}))}
+});
+/* ---------- Gestão › Pontos pessoais: confere foto e local de cada batida ---------- */
+const ppTem=p=>p&&!p.del&&p.bat&&(PP_ETAPAS.some(e=>p.bat[e[0]])||(p.bat.sol||[]).length);
+const ppPend=p=>PP_ETAPAS.some(e=>p.bat[e[0]]&&!p.bat[e[0]].conf)||(p.bat.sol||[]).some(s=>!s.ok);
+RENDER.gpess=()=>{if(!PP.mes)PP.mes=mesDe(hoje());
+  const todos=vivos('pontos').filter(p=>ppTem(p)&&p.data.startsWith(PP.mes)&&db.funcs[p.func]&&liberada(fz(db.funcs[p.func])));
+  const fOps=[...new Set(todos.map(p=>p.func))].map(id=>db.funcs[id]).sort((a,b)=>a.nome.localeCompare(b.nome));
+  let L=todos.filter(p=>!PP.funcs||PP.funcs.has(p.func));if(PP.st==='pend')L=L.filter(ppPend);
+  L.sort((a,b)=>b.data.localeCompare(a.data)||db.funcs[a.func].nome.localeCompare(db.funcs[b.func].nome));
+  const nc=nomesCurtos(fOps),nPend=todos.filter(ppPend).length,nSol=todos.filter(p=>(p.bat.sol||[]).some(s=>!s.ok)).length;
+  const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return `<td class="c"><span style="color:#8a949c">${v||((k==='almI'||k==='almF')&&p.ent&&!p.almI?'<small>padrão</small>':'—')}</span></td>`;
+    const ed=v&&b.t&&v!==new Date(b.t).toTimeString().slice(0,5);
+    return `<td class="c"><button class="ppCel ${b.conf?'conf':''}" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b>${v||'—'}</b><small>${b.foto?'📷':'⚠📷'}${b.loc?'📍':'⚠📍'}${b.conf?' ✓':''}</small>${ed?'<small class="neg">ajustado</small>':''}</button></td>`};
+  return `<section class="panel"><div class="filtros">${navMes(PP.mes)}<div class="fLin"><span class="fLbl">Funcionário</span><div class="fCaixa" data-f="ppF"><button class="campo" data-pg="fF">${!PP.funcs?'Todos':PP.funcs.size===1?esc(db.funcs[[...PP.funcs][0]].nome):PP.funcs.size+' marcados'}<span>▾</span></button></div></div>
+    <div class="chips"><button data-pg="st" data-v="todos" class="${PP.st==='todos'?'sel':''}">Todos</button><button data-pg="st" data-v="pend" class="${PP.st==='pend'?'sel':''}">Só a conferir</button></div></div>
+    <div class="resumo"><div><small>Dias</small><b>${todos.length}</b></div><div><small>A conferir</small><b style="color:var(--warn)">${nPend}</b></div><div><small>Avisos de erro</small><b class="${nSol?'neg':''}">${nSol}</b></div></div>
+    ${L.length?`<div class="tablebox"><table class="tPess"><thead><tr><th class="c">Dia</th><th>Funcionário</th>${PP_ETAPAS.map(e=>`<th class="c">${e[0]==='ent'?'Entrada':e[0]==='almI'?'Alm.<br>início':e[0]==='almF'?'Alm.<br>fim':'Saída'}</th>`).join('')}<th>Situação</th></tr></thead><tbody>
+    ${L.map(p=>{const sol=(p.bat.sol||[]).filter(s=>!s.ok),pend=ppPend(p);return `<tr class="${sol.length?'lnConf':''}"><td class="c"><b>${p.data.slice(8)}/${p.data.slice(5,7)}</b> <small>${SEM[dow(p.data)]}</small></td><td>${esc(nc[p.func]||db.funcs[p.func].nome)}</td>${PP_ETAPAS.map(e=>cel(p,e[0])).join('')}
+      <td>${sol.map(s=>`<div>📝 ${esc(s.txt)} <button class="ppResolv" data-pg="sol" data-id="${esc(p.id)}" data-t="${esc(s.t)}">Ajustar</button></div>`).join('')}${!sol.length?(pend?'<span style="color:var(--warn)">⚠ a conferir</span>':'<span class="pos">✓ conferido</span>'):''}</td></tr>`}).join('')}
+    </tbody></table></div>`:`<p class="note">Nenhum ponto pessoal ${PP.st==='pend'?'a conferir ':''}em ${mesNome(PP.mes)}.</p>`}
+    <p class="note">Toque no horário para ver a foto e o local daquela batida e marcar como conferido. ⚠ = sem foto ou sem localização. "padrão" = não bateu o almoço (fica 12:00–14:00).</p></section>`};
+function ppSalvarBat(id,mud){const p=Object.assign({},db.pontos[id]);p.bat=JSON.parse(JSON.stringify(p.bat||{}));mud(p);salvarReg('pontos',p);render()}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],[data-a="mPasso"],[data-a="mHoje"]');if(!b||tela!=='gpess')return;
+  if(b.dataset.a==='mPasso'){PP.mes=somaMes(PP.mes,Number(b.dataset.n));render();return}
+  if(b.dataset.a==='mHoje'){PP.mes=mesDe(hoje());render();return}
+  const k=b.dataset.pg;
+  if(k==='st'){PP.st=b.dataset.v;render();return}
+  if(k==='fF'){const ids=[...new Set(vivos('pontos').filter(p=>ppTem(p)&&p.data.startsWith(PP.mes)&&db.funcs[p.func]).map(p=>p.func))].sort((a,c)=>db.funcs[a].nome.localeCompare(db.funcs[c].nome));
+    abrirLista({alvo:b.closest('.fCaixa'),multi:true,ops:ids.map(id=>[id,db.funcs[id].nome]),sel:PP.funcs||new Set(ids),muda:s=>{PP.funcs=s.size===ids.length?null:new Set(s);renderManter()}});return}
+  if(k==='sol'){const id=b.dataset.id,t=b.dataset.t,p=db.pontos[id];if(!p)return;
+    perguntar('Aviso do funcionário',`<b>${esc(db.funcs[p.func].nome)}</b> · ${dB(p.data)}<br>${esc(((p.bat.sol||[]).find(s=>s.t===t)||{}).txt||'')}<br><br>Ajuste os horários em Pontos do dia (lápis do dia) e depois marque como ajustado.`,'✓ Marcar ajustado','#1f8f4e',()=>ppSalvarBat(id,q=>{q.bat.sol=(q.bat.sol||[]).map(s=>s.t===t?Object.assign({},s,{ok:true,okPor:disp?disp.nome:'',okEm:agora()}):s)}));return}
+  if(k==='ver'){const id=b.dataset.id,et=b.dataset.k,p=db.pontos[id],bt=p&&p.bat&&p.bat[et];if(!bt)return;const f=db.funcs[p.func],q=new Date(bt.t),l=bt.loc;
+    const mapa=l?`<iframe class="ppMapa" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${l.lng-0.004},${l.lat-0.003},${l.lng+0.004},${l.lat+0.003}&layer=mapnik&marker=${l.lat},${l.lng}"></iframe><a class="ppMapaLk" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener">📍 Abrir no Google Maps</a><small>Precisão aproximada: ${l.prec||'?'} m</small>`:'<p class="neg">📍 Sem localização nesta batida.</p>';
+    janela(`<h3>${esc(PP_ETN[et])} · ${esc(f.nome)}</h3><p class="note">Batido em ${SEM[dow(p.data)]} ${dB(chave(q))} às <b>${pad(q.getHours())}:${pad(q.getMinutes())}:${pad(q.getSeconds())}</b>${bt.ap?` · aparelho ${esc(bt.ap)}`:''}${p[et]&&p[et]!==pad(q.getHours())+':'+pad(q.getMinutes())?`<br><span class="neg">Horário no ponto foi ajustado para ${esc(p[et])}.</span>`:''}</p>
+      <div class="ppFoto" id="ppFoto">${bt.foto?'Carregando a foto…':'<span class="neg">📷 Sem foto nesta batida.</span>'}</div>${mapa}
+      ${bt.conf?`<p class="note pos">✓ Conferido por ${esc(bt.confPor||'')}${bt.confEm?' em '+dB(bt.confEm.slice(0,10)):''}</p>`:''}
+      <div class="jBtns"><button data-j="c">Fechar</button>${bt.conf?'<button data-j="d" class="btCancelar">Desmarcar conferido</button>':'<button class="primary" data-j="ok">✓ Conferido</button>'}</div>`,(j,fq)=>{
+      if(bt.foto)pegaFoto(bt.foto).then(img=>{const el=j.querySelector('#ppFoto');if(el)el.innerHTML=img?`<img src="${img}" alt="Foto da batida">`:'<span class="neg">Não foi possível carregar a foto (ainda não chegou na nuvem ou sem internet).</span>'});
+      j.addEventListener('click',ev=>{const x=ev.target.closest('[data-j]');if(!x)return;if(x.dataset.j==='c')fq();
+        if(x.dataset.j==='ok'){fq();ppSalvarBat(id,q2=>{q2.bat[et]=Object.assign({},q2.bat[et],{conf:true,confPor:disp?disp.nome:'',confEm:agora()})})}
+        if(x.dataset.j==='d'){fq();ppSalvarBat(id,q2=>{const o=Object.assign({},q2.bat[et]);delete o.conf;delete o.confPor;delete o.confEm;q2.bat[et]=o})}})});return}
+});
 
 /* ---------- início ---------- */
 if(TOUCH)document.body.classList.add('toque');{const r=ler('rp_resTec',0);if(r>resTec){resTec=r;document.documentElement.style.setProperty('--resTec',r+'px')}}

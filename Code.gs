@@ -97,6 +97,7 @@ function doGet(e) {
   try {
     if (acao === 'ping') return saida({ ok: true });
     if (acao === 'backup') { backup('MANUAL'); return saida({ ok: true }); }
+    if (acao === 'foto') { const it = pastaFotos().getFilesByName(String(p.id || '') + '.jpg'); if (!it.hasNext()) return saida({ ok: false, erro: 'foto não encontrada' }); return saida({ ok: true, img: 'data:image/jpeg;base64,' + Utilities.base64Encode(it.next().getBlob().getBytes()) }); }
     if (acao === 'listar') {
       /* nada gravado desde a última busca do aparelho: responde na hora, sem abrir a planilha */
       const ug = PropertiesService.getScriptProperties().getProperty('ULT_GRAV');
@@ -117,7 +118,18 @@ function doGet(e) {
   } catch (err) { return saida({ ok: false, erro: String(err) }); }
 }
 
+/* fotos do ponto pessoal (selfie de cada batida): ARQUIVOS/FOTOS PONTO PESSOAL */
+function pastaFotos() { return pasta('FOTOS PONTO PESSOAL', pastas().arq); }
+function salvarFoto(op) {
+  const id = String(op.id || '').replace(/[^\w.-]/g, ''), m = String(op.img || '').match(/^data:image\/\w+;base64,(.+)$/);
+  if (!id || !m) return saida({ ok: false, erro: 'foto inválida' });
+  const pf = pastaFotos();
+  if (!pf.getFilesByName(id + '.jpg').hasNext()) pf.createFile(Utilities.newBlob(Utilities.base64Decode(m[1]), 'image/jpeg', id + '.jpg'));
+  return saida({ ok: true });
+}
 function doPost(e) {
+  let op0 = null; try { op0 = JSON.parse(e.postData.contents); } catch (x) { }
+  if (op0 && op0.acao === 'foto') { try { return salvarFoto(op0); } catch (err) { return saida({ ok: false, erro: String(err) }); } }
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
