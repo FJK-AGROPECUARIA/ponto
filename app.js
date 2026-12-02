@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='112';
+const VERSAO='113';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -236,6 +236,8 @@ function statusNuvem(){const el=$('nuvem');if(!el)return;
   if(!apiUrl()){el.textContent='Nuvem: não ligada';el.style.color='#b26a00';return}
   if(fila.length){el.textContent=`Nuvem: ${fila.length} aguardando envio`;el.style.color='#b26a00';return}
   el.textContent=online===false?'sem internet':'Nuvem ok ✓';el.style.color=online===false?'#c62828':'#2e7d32';}
+/* ao concluir a edição: envia na hora como ficou (vale o último toque de cada dia) e avisa se algo ficou pendente */
+async function concluirEnvio(){await enviarFila();if(fila.length)aviso('Alterações aguardando envio',`${fila.length} alteração(ões) ficaram salvas neste aparelho e serão enviadas assim que houver internet.`)}
 async function enviarFila(){
   if(!apiUrl()||enviando||!fila.length){statusNuvem();return}
   enviando=true;statusNuvem();
@@ -624,7 +626,7 @@ async function acaoDia(a,b){
   if(a==='exp'){if(perfil!=='reg')exportarDia(b.dataset.v);return}
   if(a==='novoF'){formFunc(null);return}
   if(a==='edDia'){if(perfil==='gest'&&dia<somaDias(hoje(),-1)&&!await liberarEdicao())return;D.edit=dia;render();return}
-  if(a==='edFim'){D.edit=null;render();return}
+  if(a==='edFim'){D.edit=null;render();concluirEnvio();return}
   if(!podeEditarDia(dia)){if(a==='func'){verFuncDia(b.dataset.f,dia);return}if(podeLiberar(dia))toast('Toque em ✏️ Editar este dia para alterar');else toast('Somente consulta: este dia só pode ser alterado pela Gestão');return}
   if(a==='pre'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:k==='ent'?'Entrada de todos':'Saída de todos',valor:D[k],alvo:b,rapidos:rapidos(k),validar:v=>validaOrdem({ent:k==='ent'?'':D.ent,sai:k==='sai'?'':D.sai},k,v),ok:v=>{D[k]=v;render()}});return}
   if(a==='aplicar'){
@@ -782,7 +784,7 @@ async function acaoFolha(a,b){
   if(a==='fSeta'){const o=opsFuncs().map(x=>x[0]);let i=o.indexOf(FO.fid)+Number(b.dataset.n);if(i<0)i=o.length-1;if(i>=o.length)i=0;FO.fid=o[i];render();return}
   if(a==='exp'){exportarFolha(b.dataset.v);return}
   if(a==='fxEd'){if(!await liberarEdicao())return;FO.edFx=FO.fid+'|'+FO.mes;render();return}
-  if(a==='fxFim'){FO.edFx=null;render();return}
+  if(a==='fxFim'){FO.edFx=null;render();concluirEnvio();return}
   if(a==='fDiaQ'||a==='fHora'){if(FO.edFx!==FO.fid+'|'+FO.mes){toast('Toque em ✏️ Editar os dias para alterar');return}const f=db.funcs[FO.fid];
     if(a==='fHora'){editarHora(b);return}if(!marcaPonto(f)){escolherDiaFixo(f,b.dataset.d);return}if(b.dataset.d>hoje())return;editarFuncDia(FO.fid,b.dataset.d);return}
   if(a==='fDia'){const f=db.funcs[FO.fid];if(!marcaPonto(f)){if(FO.edFx!==f.id+'|'+FO.mes){toast('Toque em ✏️ Editar os dias para alterar');return}const y=window.scrollY;trocaDiaFixo(f,b.dataset.d);render();window.scrollTo(0,y);return}if(b.dataset.d>hoje())return;if(FO.edFx!==FO.fid+'|'+FO.mes){toast('Toque em ✏️ Editar os dias para alterar');return}editarFuncDia(FO.fid,b.dataset.d);return}
