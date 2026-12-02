@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='114';
+const VERSAO='115';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1692,9 +1692,8 @@ async function checarVersao(forcar){try{const v=String((await (await fetch('vers
   location.reload();return 'nova'}catch(e){return 'erro'}}
 /* ⟳: confere a versão do app (recarrega se houver nova) e busca os dados; mostra o resultado */
 $('btnAtualizar').onclick=async()=>{const bt=$('btnAtualizar');bt.classList.add('girando');
-  const r=await checarVersao(true);if(r==='nova')return;
-  /* se já havia uma atualização automática em andamento, espera ela terminar em vez de dar o resultado antes */
-  const t0=ler(K.ult,'');await sincronizar(true);for(let i=0;i<40&&sincronizando;i++)await new Promise(ok=>setTimeout(ok,500));
+  /* versão e dados ao mesmo tempo (mais rápido); se já havia uma atualização automática em andamento, espera ela terminar */
+  const t0=ler(K.ult,'');const [r]=await Promise.all([checarVersao(true),sincronizar(true)]);if(r==='nova')return;for(let i=0;i<40&&sincronizando;i++)await new Promise(ok=>setTimeout(ok,500));
   bt.classList.remove('girando');const okSync=online&&ler(K.ult,'')!==t0;
   toast(!okSync?'Não foi possível buscar os dados agora. Os dados salvos no aparelho continuam valendo; tente de novo em instantes.':r==='igual'?`Dados atualizados. O app já está na versão mais recente (v${VERSAO}).`:'Dados atualizados.',3500)};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checarVersao();sincronizar()}});

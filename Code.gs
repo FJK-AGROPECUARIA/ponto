@@ -98,6 +98,9 @@ function doGet(e) {
     if (acao === 'ping') return saida({ ok: true });
     if (acao === 'backup') { backup('MANUAL'); return saida({ ok: true }); }
     if (acao === 'listar') {
+      /* nada gravado desde a última busca do aparelho: responde na hora, sem abrir a planilha */
+      const ug = PropertiesService.getScriptProperties().getProperty('ULT_GRAV');
+      if (p.desde && ug && ug < p.desde) return saida({ ok: true, dados: {}, ate: p.desde, nada: true });
       const ss = planilha(), desde = p.desde || '', dados = {};
       const ate = new Date().toISOString();
       Object.keys(ABAS).forEach(t => {
@@ -122,6 +125,7 @@ function doPost(e) {
     const ss = planilha();
     const ops = op.acao === 'lote' ? op.ops : [op];
     const rec = new Date().toISOString();
+    PropertiesService.getScriptProperties().setProperty('ULT_GRAV', rec); // marca que houve gravação (a busca dos aparelhos usa)
     const porTab = {};
     ops.forEach(o => { if (ABAS[o.tab]) (porTab[o.tab] = porTab[o.tab] || []).push(o.dados); });
     let nomes = null;
