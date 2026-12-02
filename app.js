@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='130';
+const VERSAO='131';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -318,7 +318,7 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,nomeFz(f)]);
-function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null}if(t==='gpess'){PP.funcs=null;PP.st='todos'}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.edSal=false;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
+function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos'}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.edSal=false;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 /* títulos das tabelas presos logo abaixo da barra do menu ao rolar (só nas tabelas que cabem na largura da tela) */
 function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloat(getComputedStyle(b).top)||6;document.documentElement.style.setProperty('--barH',(t+b.offsetHeight+5)+'px')}
@@ -1476,19 +1476,36 @@ RENDER.gbak=()=>`<section class="panel"><h2>Nuvem (Google Script)</h2>
 const UF={tipos:null,sits:null};const UF_SITS=[['lib','Liberado'],['pend','Aguardando liberação'],['inat','Inativo']];const ufSit=x=>acessoDe(x.id).inativo?'inat':pendentes().includes(x)?'pend':'lib';
 const ufTipos=()=>[...new Set(vivos('aparelhos').map(x=>x.tipo||'Sem tipo'))].sort();
 const ufTxt=(s,ops)=>!s?'Todos':s.size===1?esc((ops.find(o=>s.has(o[0]))||['',''])[1]):s.size+' marcados';
-document.addEventListener('click',e=>{const b=e.target.closest('[data-uf]');if(!b||tela!=='gusu')return;const k=b.dataset.uf;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-uf]');if(!b||tela!=='gusu'||b.dataset.uf==='ed')return;const k=b.dataset.uf;
   const ops=k==='tipo'?ufTipos().map(t=>[t,t]):UF_SITS,cur=k==='tipo'?UF.tipos:UF.sits;
   abrirLista({alvo:b.closest('.fCaixa'),multi:true,ops,sel:cur||new Set(ops.map(o=>o[0])),muda:s=>{const v=s.size===ops.length?null:new Set(s);if(k==='tipo')UF.tipos=v;else UF.sits=v;renderManter()}})});
 RENDER.gusu=()=>{const ap=vivos('aparelhos').filter(x=>(!UF.tipos||UF.tipos.has(x.tipo||'Sem tipo'))&&(!UF.sits||UF.sits.has(ufSit(x)))).sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})||String(y.ultimo||'').localeCompare(String(x.ultimo||'')));
-  const tag=(on,t)=>`<span class="tagAc ${on?'on':''}">${on?'✓':'✕'} ${t}</span>`;
-  const tOps=ufTipos().map(t=>[t,t]);
+  const tOps=ufTipos().map(t=>[t,t]),ed=!!UF.ed,o=UF.ord||{k:'nome',d:1};
+  const val=x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null;return {nome:String(x.nome||'').toLowerCase(),ativo:c.inativo?0:1,reg:(pv?(pv.reg!==undefined?!!pv.reg:true):c.reg)?1:0,gest:(pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest)?1:0,pess:pv&&Array.isArray(pv.pess)?pv.pess.length:0,avis:pv&&pv.avisar?1:0}[o.k]};
+  if(o.k!=='nome'||o.d<0)ap.sort((x,y)=>{const a1=val(x),b1=val(y);return (a1<b1?-1:a1>b1?1:0)*o.d||String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})});
+  const thU=(t,k,c)=>`<th class="${c||''} ${o.k===k?'ord':''}" data-uo="${k}" style="cursor:pointer"><span class="sa">${o.k===k?(o.d>0?'▲':'▼'):'⇅'}</span>${t}</th>`;
+  const cel=(id,k,on,txt)=>ed?`<td class="c"><button class="uCk ${on?'on':''}" data-ue="${k}" data-d="${id}">${on?'✓':''}</button></td>`:`<td class="c">${on?`<span class="uOn">${txt||'✓'}</span>`:'<span class="uOff">✕</span>'}</td>`;
   return `<section class="panel"><div class="filtros"><div class="fLin"><span class="fLbl">Tipo de aparelho</span><div class="fCaixa"><button class="campo" data-uf="tipo"><span>${ufTxt(UF.tipos,tOps)}</span><span>▾</span></button></div></div>
     <div class="fLin"><span class="fLbl">Situação</span><div class="fCaixa"><button class="campo" data-uf="sit"><span>${ufTxt(UF.sits,UF_SITS)}</span><span>▾</span></button></div></div></div>
-    <p class="note">Aparelho novo entra sem acesso a nada. Toque no usuário para liberar o Registro de Ponto, o Ponto pessoal e/ou a Gestão e as fazendas.</p>
-    ${ap.length?`<div class="tablebox"><table class="tFa"><thead><tr><th>Usuário</th><th class="c">Acesso</th></tr></thead><tbody>
-    ${ap.map(x=>{const c=acessoDe(x.id),p=permDe(x.id),pend=!c.inativo&&!c.reg&&!c.gest&&!c.pess.length;return `<tr data-a="perm" data-d="${x.id}" style="cursor:pointer${c.inativo?';opacity:.6':''}" class="${pend?'lnPend':''}"><td><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')} · cód. <b>${codAp(x.id)}</b>${disp&&x.id===disp.id?' · este aparelho':''}</small><small>${esc((x.ua&&infoAparelhoUA(x.ua))||'')}</small><small>Fazendas: ${p?esc(p.join(', ')||'nenhuma'):'todas'}</small><small>1º acesso ${x.primeiro?dB(x.primeiro.slice(0,10)):'—'} · último ${x.ultimo?dB(x.ultimo.slice(0,10)):'—'}</small></td>
-      <td class="c">${c.inativo?'<b style="color:#5d6b7a">🚫 Inativo</b>':pend?'<b class="neg">Aguardando liberação</b>':tag(c.reg,'Registro')+tag(c.gest,'Gestão')+(c.pess.length?`<span class="tagAc on">⏱️ Ponto pessoal (${c.pess.length})</span>`:'')}${(()=>{const pp=db.cad['perm-'+x.id];return pp&&!pp.del&&pp.avisar?'<span class="tagAc on">🔔 Aviso</span>':''})()}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho com esses filtros.</p>'}
+    ${ed?`<button class="verde uEdBt" data-uf="ed">🔒 Concluir edição</button>`:`<button class="amarelo uEdBt" data-uf="ed">✏️ Editar</button>`}
+    ${ap.length?`<div class="tablebox"><table class="tFa tUsu"><thead><tr>${thU('Usuário','nome')}${thU('Ativo','ativo','c')}${thU('🗓️<br>Registro','reg','c')}${thU('📊<br>Gestão','gest','c')}${thU('⏱️<br>Pessoal','pess','c')}${thU('🔔<br>Aviso','avis','c')}</tr></thead><tbody>
+    ${ap.map(x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null,pend=!c.inativo&&!c.reg&&!c.gest&&!c.pess.length,
+      reg=pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest=pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,nP=pv&&Array.isArray(pv.pess)?pv.pess.length:0;
+      return `<tr class="${pend?'lnPend':''}" style="${c.inativo?'opacity:.6':''}"><td class="uNome" data-a="perm" data-d="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')} · cód. ${codAp(x.id)}${disp&&x.id===disp.id?' · este':''}</small>${pend?'<small class="neg">Aguardando liberação</small>':''}</td>
+        ${cel(x.id,'ativo',!c.inativo)}${cel(x.id,'reg',reg)}${cel(x.id,'gest',gest)}<td class="c">${ed?`<button class="uCk uPess ${nP?'on':''}" data-a="perm" data-d="${x.id}">${nP||'+'}</button>`:nP?`<span class="uOn">${nP}</span>`:'<span class="uOff">✕</span>'}</td>${cel(x.id,'avis',!!(pv&&pv.avisar))}</tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho com esses filtros.</p>'}
+    <p class="note">${ed?'Toque nos quadrados para marcar ou desmarcar. Em Pessoal, toque para escolher os funcionários. Toque no nome para abrir o cadastro completo.':'Toque no nome para abrir o cadastro completo do aparelho.'}</p>
     <button data-a="meuDisp">✏️ Alterar a identificação deste aparelho</button></section>`};
+/* v131: edição rápida em Usuários (quadrados de marcar em cada aparelho) */
+function salvaPermRapida(id,k){const pp=db.cad['perm-'+id],pv=pp&&!pp.del?pp:null,c=acessoDe(id);
+  const r=Object.assign({id:'perm-'+id,tipo:'perm',disp:id,fazendas:null},pv||{},{reg:pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest:pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest});delete r.del;delete r.soReg;
+  if(k==='reg')r.reg=!r.reg;if(k==='gest')r.gest=!r.gest;if(k==='avis')r.avisar=!r.avisar;if(k==='ativo')r.inativo=!r.inativo;
+  if(disp&&id===disp.id&&k==='gest'&&!r.gest){aviso('Não permitido','Não dá para tirar a Gestão deste próprio aparelho por aqui (você perderia o acesso).');return}
+  if(disp&&id===disp.id&&k==='ativo'&&r.inativo){aviso('Não permitido','Não dá para inativar este próprio aparelho.');return}
+  salvarReg('cad',r);aplicaSoRegistro();const y=window.scrollY;render();window.scrollTo(0,y)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-uo]');if(!b||tela!=='gusu')return;const k=b.dataset.uo,o=UF.ord||{k:'nome',d:1};UF.ord={k,d:o.k===k?-o.d:(k==='nome'?1:-1)};render()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-uf="ed"],[data-ue]');if(!b||tela!=='gusu')return;
+  if(b.dataset.uf==='ed'){if(!UF.ed&&!await liberarEdicao())return;UF.ed=!UF.ed;render();return}
+  salvaPermRapida(b.dataset.d,b.dataset.ue)});
 async function acaoCfg(a,b){
   if(!await liberarEdicao())return;const c=cfg();
   if(a==='cfgDSR'){salvarReg('cfg',Object.assign(c,{descDSR:b.dataset.v==='1'}));render();return}
