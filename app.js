@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='100';
+const VERSAO='101';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1200,7 +1200,7 @@ function fotoAcerto(x){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).sort((a,b)=
   enviarImg(`Folha · ${f.nome} · ${mesNome(x.mes)}`,[
     {cab:`${fzC(f)} · ${st(f)}`,cols,linhas:s1,cores:c1,total:['TOTAL DO MÊS',rs(totMes)]},
     {cab:'Descontos',cols,linhas:s2,cores:c2,total:['TOTAL LÍQUIDO',rs(x.receber)]},
-    {cab:'Pagamento',cols,linhas:s3,cores:c3}],`Folha ${f.nome} ${mesNome(x.mes)}`)}
+    {cab:'Pagamento',cols,linhas:s3,cores:c3},assinSec(f)],`Folha ${f.nome} ${mesNome(x.mes)}`)}
 function acaoAc(a,b){
   if(a==='mPasso'){AC.mes=somaMes(AC.mes,Number(b.dataset.n));render();return}
   if(a==='fAbrir'||a==='fSeta'){const id=b.dataset.f,k={fazenda:'fazendas',setor:'setores',func:'funcs'}[id];
@@ -1511,8 +1511,9 @@ const COLS_FOLHA=[['Dia',110,'c'],['Entrada',110,'c'],['Alm. início',120,'c'],[
 const kvTot=t=>({cab:'Totais do mês',cols:[['',420,'l'],['',220,'c']],linhas:[['Dias trabalhados',String(t.dias)],['Faltas',String(t.faltas)],['Dias sem lançamento',String(t.semReg)],['Horas trabalhadas',hm(t.trab)],['Horas extras · dias úteis',hm(t.heU)],['Horas extras · domingos e feriados',hm(t.heE)],['Horas a menos',hm(t.menos)],['Saldo do mês',hmS(t.saldo)]]});
 function secoesFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),C={trab:'#2e7d32',meio:'#ef6c00',falta:'#c62828'};
     return [{cab:`${f.nome} · ${fz(f)} · ${st(f)} · ${diarista(f)?'diarista':'salário fixo'}`,cols:[['Dia',140,'c'],['Situação',260,'c'],['Obs.',420,'l']],linhas:F.linhas.map(x=>[`${x.dia.slice(8)} ${SEM[dow(x.dia)]}`,x.s?SITN[x.s]:'',x.obsTxt]),cores:F.linhas.map(x=>[null,C[x.s]||null,x.obsTxt.includes('sem lançamento')?'#c62828':null])},
-      {cab:'Totais do mês',cols:[['',420,'l'],['',220,'c']],linhas:[['Dias completos',String(F.t.comp)],['Meios dias',String(F.t.meio)],['Faltas',String(F.t.falta)],['Dias sem lançamento',String(F.t.sem)],['Total de dias trabalhados',nDia(F.t.dias)]]}]}
-  const F=linhasFolha(f.id,mes);return [{cab:`${f.nome} · ${fz(f)} · ${st(f)}`,cols:COLS_FOLHA,linhas:F.linhas,cores:F.cores},kvTot(F.t)]}
+      {cab:'Totais do mês',cols:[['',420,'l'],['',220,'c']],linhas:[['Dias completos',String(F.t.comp)],['Meios dias',String(F.t.meio)],['Faltas',String(F.t.falta)],['Dias sem lançamento',String(F.t.sem)],['Total de dias trabalhados',nDia(F.t.dias)]]},assinSec(f)]}
+  const F=linhasFolha(f.id,mes);return [{cab:`${f.nome} · ${fz(f)} · ${st(f)}`,cols:COLS_FOLHA,linhas:F.linhas,cores:F.cores},kvTot(F.t),assinSec(f)]}
+const assinSec=f=>({cab:'',cols:[],linhas:[],assin:f.nome});
 function exportarFolha(tipo){if(FO.fid===TODOS_F){const L=folhaTodos();if(!L.length){toast('Nada neste filtro');return}const nome=`Folhas de ponto ${mesTxt(FO.mes).replace('/','-')}`;
     if(tipo==='xls'){const usados={};return gExcel(nome,L.map(f=>{const a=abaFolha(f,FO.mes);let n=String(a[0]).replace(/[\\/?*\[\]:]/g,' ').slice(0,28);while(usados[n])n=n.slice(0,26)+'_'+(usados[n]++);usados[n]=1;a[0]=n;return a}))}
     if(tipo==='pdf')return pdfVarias(L.map(f=>({tit:`Folha de ponto · ${mesNome(FO.mes)}`,sec:secoesFolha(f,FO.mes)})),nome);
@@ -1552,15 +1553,17 @@ function hx(v){if(!v)return {v:''};const m=/^([+-]?)(\d+):(\d\d)$/.exec(v);if(!m
 
 /* ---------- imagem dos relatórios (mesmo desenho do Tratos) ---------- */
 function gImagem(titulo,secoes){
-  const W0=Math.max(...secoes.map(s=>s.cols.reduce((a,c)=>a+c[1],0))),M=30,W=M*2+W0,RH=44,F='-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
-  let H=120;secoes.forEach(s=>{H+=50+(s.cols.some(c=>c[0])?40:6)+RH*s.linhas.length+(s.total?52:0)+24});H+=20;
+  const W0=Math.max(560,...secoes.map(s=>s.cols.reduce((a,c)=>a+c[1],0))),M=30,W=M*2+W0,RH=44,F='-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
+  let H=120;secoes.forEach(s=>{if(s.assin){H+=150;return}H+=50+(s.cols.some(c=>c[0])?40:6)+RH*s.linhas.length+(s.total?52:0)+24});H+=20;
   const es=Math.min(2,Math.sqrt(15e6/(W*H)));if(es<0.7){const e=new Error('grande');e.grande=true;throw e}
   const cv=document.createElement('canvas');cv.width=Math.floor(W*es);cv.height=Math.floor(H*es);const c=cv.getContext('2d');c.scale(es,es);
   c.fillStyle='#ffffff';c.fillRect(0,0,W,H);c.fillStyle='#11253d';c.fillRect(0,0,W,90);c.fillStyle='#a7bc09';c.fillRect(0,90,W,6);
   c.textBaseline='middle';c.fillStyle='#ffffff';let fs=30;c.font=`700 ${fs}px ${F}`;while(c.measureText(titulo).width>W-2*M&&fs>18){fs--;c.font=`700 ${fs}px ${F}`}c.fillText(titulo,M,40);
   c.font=`600 16px ${F}`;c.fillStyle='#c8dd1e';c.fillText('Funcionários · FJK',M,70);
   let y=120;
-  secoes.forEach(s=>{const cols=s.cols,px=(k,a)=>{let x=M;for(let i=0;i<k;i++)x+=cols[i][1];const w=cols[k][1];return a==='l'?x+8:a==='c'?x+w/2:x+w-8};const al=a=>a==='l'?'left':a==='c'?'center':'right';
+  secoes.forEach(s=>{if(s.assin){/* campo para assinatura do funcionário */const lw=Math.min(520,W-2*M-40),x0=(W-lw)/2;y+=80;c.fillStyle='#11253d';c.fillRect(x0,y,lw,2);
+      c.textAlign='center';c.font=`600 17px ${F}`;c.fillText('Assinatura do funcionário · '+s.assin,W/2,y+24);c.textAlign='left';y+=70;return}
+    const cols=s.cols,px=(k,a)=>{let x=M;for(let i=0;i<k;i++)x+=cols[i][1];const w=cols[k][1];return a==='l'?x+8:a==='c'?x+w/2:x+w-8};const al=a=>a==='l'?'left':a==='c'?'center':'right';
     c.fillStyle='#f3f7dc';c.fillRect(M,y,W-2*M,44);c.fillStyle='#a7bc09';c.fillRect(M,y,6,44);c.fillStyle='#11253d';c.font=`700 22px ${F}`;c.textAlign='left';c.fillText(s.cab,M+16,y+22);y+=50;
     if(cols.some(x=>x[0])){c.font=`700 14px ${F}`;c.fillStyle='#5d6b7a';cols.forEach(([t,w,a],k)=>{c.textAlign=al(a);c.fillText(String(t).toUpperCase(),px(k,a),y+20)});y+=40;c.fillStyle='#dde3ea';c.fillRect(M,y-2,W-2*M,2)}else y+=6;
     s.linhas.forEach((l,i)=>{if(i%2){c.fillStyle='#f7f9fb';c.fillRect(M,y,W-2*M,RH)}
