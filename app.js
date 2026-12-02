@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='106';
+const VERSAO='107';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -870,7 +870,7 @@ function exportarEd(tipo){const L=linhasEd();if(!L.length){toast('Nada neste fil
   const lin=e=>[quandoTxt(e.quando),(e.disp||'—')+(e.dtipo?' ('+e.dtipo+')':''),db.funcs[e.func].nome,`${dB(e.data)} · ${prazoTxt(prazoEd(e))}`,`${CAMPN[e.campo]||e.campo} · ${TIPON[e.tipo]||''}`,vEd(e.campo,e.antes),vEd(e.campo,e.depois)];
   if(tipo==='xls')return gExcel(nome,[['Edições',['Editado em','Aparelho','Tipo do aparelho','Perfil','Funcionário','Dia','Quando','Campo','Tipo','Antes','Depois'],
     L.map(e=>[{v:quandoTxt(e.quando),s:5},{v:e.disp||''},{v:e.dtipo||''},{v:e.perfil||''},{v:db.funcs[e.func].nome},{v:dB(e.data),s:5},{v:prazoTxt(prazoEd(e))},{v:CAMPN[e.campo]||e.campo},{v:TIPON[e.tipo]||''},{v:vEd(e.campo,e.antes),s:5},{v:vEd(e.campo,e.depois),s:5}]),[16,20,12,10,28,12,16,15,14,12,12]]]);
-  enviarImg(`Edições · ${mesNome(ED.mes)}`,[{cab:`${L.length} alteração(ões)`,cols:[['Editado em',190,'c'],['Aparelho',230,'l'],['Funcionário',260,'l'],['Dia',300,'l'],['Campo',250,'l'],['Antes',130,'c'],['Depois',130,'c']],linhas:L.map(lin),cores:L.map(e=>[null,null,null,prazoEd(e)>0?'#c62828':null,null,'#8a949b',null])}],nome,tipo==='pdf')}
+  enviarImg(`Edições · ${mesPer(ED.mes)}`,[{cab:`${L.length} alteração(ões)`,cols:[['Editado em',190,'c'],['Aparelho',230,'l'],['Funcionário',260,'l'],['Dia',300,'l'],['Campo',250,'l'],['Antes',130,'c'],['Depois',130,'c']],linhas:L.map(lin),cores:L.map(e=>[null,null,null,prazoEd(e)>0?'#c62828':null,null,'#8a949b',null])}],nome,tipo==='pdf')}
 
 /* ---------- Log de usuários (inclui as antigas Edições) ---------- */
 const LOGINI='2026-12-01T03:00:00.000Z'; // antes disso só existiam as Edições (campo a campo)
@@ -922,7 +922,7 @@ const mudTxt=e=>(e.mud||[]).map(m=>`${CAMPN[m.campo]||m.campo}: ${m.antes?vEd(m.
 function exportarLog(tipo){const L=linhasLog();if(!L.length){toast('Nada neste filtro');return}const nome=`Log de usuarios ${LG.dia?dB(LG.dia).replace(/\//g,'-'):mesTxt(LG.mes).replace('/','-')}`;
   if(tipo==='xls')return gExcel(nome,[['Log',['Quando','Aparelho','Tipo do aparelho','Tela','O quê','Ação','Funcionário','Dia do ponto','Prazo','Detalhe','Alterações (antes → depois)'],
     L.map(e=>[{v:quandoTxt(e.quando),s:5},{v:e.disp||''},{v:e.dtipo||''},{v:e.perfil||''},{v:LOGCATN[e.cat]||e.cat},{v:LOGACN[e.acao]||e.acao},{v:e.nome||''},{v:e.data?dB(e.data):'',s:5},{v:e.cat==='ponto'&&e.data?prazoTxt(lgPrazo(e)):''},{v:e.desc||''},{v:mudTxt(e)}]),[16,20,12,10,14,10,26,12,16,50,50]]]);
-  enviarImg(`Log de usuários · ${LG.dia?dB(LG.dia):mesNome(LG.mes)}`,[{cab:`${L.length} registro(s)`,cols:[['Quando',190,'c'],['Aparelho',210,'l'],['O quê',160,'l'],['Ação',110,'l'],['Funcionário · dia',260,'l'],['Detalhe',600,'l']],
+  enviarImg(`Log de usuários · ${LG.dia?dB(LG.dia):mesPer(LG.mes)}`,[{cab:`${L.length} registro(s)`,cols:[['Quando',190,'c'],['Aparelho',210,'l'],['O quê',160,'l'],['Ação',110,'l'],['Funcionário · dia',260,'l'],['Detalhe',600,'l']],
     linhas:L.map(e=>[quandoTxt(e.quando),(e.disp||'—')+(e.dtipo?' ('+e.dtipo+')':''),LOGCATN[e.cat]||e.cat,LOGACN[e.acao]||e.acao,(e.nome||'')+(e.data?' · '+dCurta(e.data)+(e.cat==='ponto'?' · '+prazoTxt(lgPrazo(e)):''):''),[e.desc,mudTxt(e)].filter(Boolean).join(' | ')]),cores:L.map(e=>[null,null,null,LGCOR[e.acao]||null,lgPrazo(e)>0?'#c62828':null,null])}],nome,tipo==='pdf')}
 
 /* ---------- Faltas e dias em branco (com OK de conferido) ---------- */
@@ -995,7 +995,7 @@ function exportarFa(tipo){const R=linhasFa(),S=resumoFa(R);if(!R.length){toast('
   const res={cab:'Resumo por funcionário',cols:[['Nome',300,'l'],['Setor',190,'l'],...vis.map(x=>[x[1],120,'c']),['Total',100,'c']],linhas:S.map(t=>[t.f.nome,st(t.f),...vis.map(([k])=>t[k]?String(t[k]):''),String(t.tot)]),
     cores:S.map(t=>[null,null,...vis.map(([k])=>t[k]&&(k==='falta'||k==='branco')?'#c62828':null),null]),total:['TOTAL','',...vis.map(([k])=>String(T[k])),String(T.tot)]};
   const det={cab:'Dia a dia',cols:[['Dia',150,'c'],['Funcionário',280,'l'],['Situação',160,'c'],['Obs.',240,'l'],['Conferido',260,'l']],linhas:R.map(x=>[`${dB(x.dia).slice(0,5)} ${SEM[dow(x.dia)]}`,x.f.nome,SITFN[x.k],faltaObs(x),x.c?'✓ '+confTxt(x.c):'']),cores:R.map(x=>[null,null,x.k==='falta'||x.k==='branco'?'#c62828':null,null,'#2e7d32'])};
-  enviarImg(`Faltas e dias em branco · ${FA.dia?dB(FA.dia):mesNome(FA.mes)}`,tipo==='img'&&!FA.dia?[res]:[res,det],nome,tipo==='pdf')}
+  enviarImg(`Faltas e dias em branco · ${FA.dia?dB(FA.dia):mesPer(FA.mes)}`,tipo==='img'&&!FA.dia?[res]:[res,det],nome,tipo==='pdf')}
 
 /* =====================================================================
    VALES (adiantamentos) e ACERTO MENSAL
@@ -1058,7 +1058,7 @@ async function acaoVa(a,b){
 }
 function exportarVa(tipo){const L=linhasVa();if(!L.length){toast('Nada neste filtro');return}const nome=`Vales ${mesTxt(VA.mes).replace('/','-')}`,tot=L.reduce((s,v)=>s+(v.valor||0),0);
   if(tipo==='xls')return gExcel(nome,[['Vales',['Data','Funcionário','Fazenda','Setor','Valor','Pagamento','Observação','Lançado por'],[...L.map(v=>{const f=db.funcs[v.func];return [{v:dB(v.data),s:5},{v:f.nome},{v:fzC(f)},{v:st(f)},{v:v.valor,s:20},{v:FORMAN[v.forma||'pix'],s:5},{v:v.obs||''},{v:v.por||''}]}),[{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:tot,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9}]],[12,30,18,18,14,12,30,18]]]);
-  enviarImg(`Vales · ${mesNome(VA.mes)}`,[{cab:`${L.length} vale(s)`,cols:[['Data',150,'c'],['Funcionário',300,'l'],['Valor',170,'c'],['Pagamento',150,'c'],['Observação',300,'l']],linhas:L.map(v=>[dB(v.data),db.funcs[v.func].nome,rs(v.valor),FORMAN[v.forma||'pix'],v.obs||'']),total:['TOTAL','',rs(tot),'','']}],nome,tipo==='pdf')}
+  enviarImg(`Vales · ${mesPer(VA.mes)}`,[{cab:`${L.length} vale(s)`,cols:[['Data',150,'c'],['Funcionário',300,'l'],['Valor',170,'c'],['Pagamento',150,'c'],['Observação',300,'l']],linhas:L.map(v=>[dB(v.data),db.funcs[v.func].nome,rs(v.valor),FORMAN[v.forma||'pix'],v.obs||'']),total:['TOTAL','',rs(tot),'','']}],nome,tipo==='pdf')}
 
 /* ---------- Folha mensal ----------
    valor da hora = salário líquido ÷ 220 h (jornada legal de 44 h por semana)
@@ -1183,7 +1183,9 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
       if(k==='s'){if(pagoDe(R)&&!R.difDest&&difR()){perguntaDif(salvar);return}salvar()}
     })})}
 /* foto do acerto (recibo): salário, horas, descontos, total líquido e pagamento */
-function fotoAcerto(x){const f=x.f;enviarImg(`Folha · ${f.nome} · ${mesNome(x.mes)}`,secoesAcerto(x),`Folha ${f.nome} ${mesNome(x.mes)}`)}
+/* mês por extenso com o período: Dezembro/2026 (01/12/2026 a 31/12/2026) */
+const mesPer=m=>{const D=diasDoMes(m);return `${mesNome(m)} (${dB(D[0])} a ${dB(D[D.length-1])})`};
+function fotoAcerto(x){const f=x.f;enviarImg(`Folha · ${f.nome} · ${mesPer(x.mes)}`,secoesAcerto(x),`Folha ${f.nome} ${mesNome(x.mes)}`)}
 /* acerto (recibo) de um funcionário: salário, horas, descontos, total líquido, pagamento e assinatura */
 function secoesAcerto(x,comNome){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).sort((a,b)=>a.data.localeCompare(b.data)),cols=[['',470,'l'],['',230,'r']],VERM='#c62828',VERDE='#2e7d32';
   const s1=[],c1=[],ad=(L,C,t,v,cor)=>{L.push([t,v]);C.push([null,cor||null])};
@@ -1218,13 +1220,13 @@ function acaoAc(a,b){
 }
 function exportarAc(tipo){const L=linhasAc();if(!L.length){toast('Nada neste filtro');return}const nome=`Folha mensal ${mesTxt(AC.mes).replace('/','-')}`;
   if(AC.modo==='indiv'&&tipo!=='xls'){const nI=`Folhas individuais ${mesTxt(AC.mes).replace('/','-')}`;
-    if(tipo==='pdf')return pdfVarias(L.map(x=>({tit:`Folha · ${x.f.nome} · ${mesNome(AC.mes)}`,sec:secoesAcerto(x)})),nI);
-    return enviarImg(`Folhas individuais · ${mesNome(AC.mes)}`,[].concat(...L.map(x=>secoesAcerto(x,true))),nI,false)}
+    if(tipo==='pdf')return pdfVarias(L.map(x=>({tit:`Folha · ${x.f.nome} · ${mesPer(AC.mes)}`,sec:secoesAcerto(x)})),nI);
+    return enviarImg(`Folhas individuais · ${mesPer(AC.mes)}`,[].concat(...L.map(x=>secoesAcerto(x,true))),nI,false)}
   const T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));
   if(tipo==='xls')return gExcel(nome,[['Folha',['Nome','Fazenda','Setor','Salário líquido','Valor da hora','Faltas','DSR/feriado perdido','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Horas a menos (h)','Valor saldo de horas','Gratificação','Vales','A receber','Horas','Pagamento','Observação'],
     [...L.map(x=>[{v:x.f.nome},{v:fzC(x.f)},{v:st(x.f)},{v:x.sal,s:20},{v:x.vh,s:20},{v:x.t.faltas,s:4},{v:x.dsr+x.ferPerd,s:4},{v:x.dias,s:4},{v:x.salMes,s:20},{v:x.t.heU/1440,s:16},{v:x.t.heE/1440,s:16},{v:x.t.menos/1440,s:16},{v:x.valHE,s:20},{v:x.grat,s:20},{v:x.vales,s:20},{v:x.receber,s:20},{v:x.destino==='banco'?'Banco de horas ('+hmS(x.he)+')':x.destino==='parcial'?'Parcial · banco '+hmS(x.bancoNovo):'Em dinheiro'},{v:x.pago?`Pago ${dB(x.rec.dataPag||'')} ${FORMAN[x.rec.forma||'pix']} ${brl(x.valorPagoEf)}${x.difPag?(x.difPag>0?' · crédito ':' · adiantamento ')+brl(Math.abs(x.difPag)):''}`:'Pendente'},{v:x.rec.obs||''}]),
      [{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.salMes,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.valHE,s:20},{v:L.reduce((s,x)=>s+x.grat,0),s:20},{v:T.vales,s:20},{v:T.receber,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9}]],[28,16,16,14,12,8,10,10,14,12,14,14,14,12,12,14,22,30,30]]]);
-  enviarImg(`Folha mensal · ${mesNome(AC.mes)}`,[{cab:`Valores em R$ · hora = salário ÷ ${HORAS_MES} h · falta = ${cfg().descDSR===true?'1 dia + DSR da semana':'1 dia'} · horas sem acréscimo`,cols:[['Nome',280,'l'],['Salário líq.',150,'c'],['Faltas',90,'c'],['DSR',80,'c'],['Dias pagos',110,'c'],['Salário mês',150,'c'],['Saldo (h)',120,'c'],['Valor horas',150,'c'],['Vales',130,'c'],['A receber',160,'c']],
+  enviarImg(`Folha mensal · ${mesPer(AC.mes)}`,[{cab:`Valores em R$ · hora = salário ÷ ${HORAS_MES} h · falta = ${cfg().descDSR===true?'1 dia + DSR da semana':'1 dia'} · horas sem acréscimo`,cols:[['Nome',280,'l'],['Salário líq.',150,'c'],['Faltas',90,'c'],['DSR',80,'c'],['Dias pagos',110,'c'],['Salário mês',150,'c'],['Saldo (h)',120,'c'],['Valor horas',150,'c'],['Vales',130,'c'],['A receber',160,'c']],
     linhas:L.map(x=>[x.f.nome,brl(x.sal),String(x.t.faltas),String(x.dsr+x.ferPerd),String(x.dias),brl(x.salMes),hmS(x.he),brl(x.valHE),x.vales?brl(x.vales):'',brl(x.receber)]),
     cores:L.map(x=>[null,x.sal?null:'#c62828',x.t.faltas?'#c62828':null,x.dsr+x.ferPerd?'#c62828':null,null,null,null,x.valHE<0?'#c62828':'#2e7d32',x.vales?'#c62828':null,null]),total:['TOTAL','','','','',brl(T.salMes),'',brl(T.valHE),brl(T.vales),brl(T.receber)]}],nome,tipo==='pdf')}
 /* redesenha sem fechar a lista aberta (filtros que aplicam sozinhos) */
@@ -1525,11 +1527,11 @@ function secoesFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),C={trab
 const assinSec=f=>({cab:'',cols:[],linhas:[],assin:f.nome});
 function exportarFolha(tipo){if(FO.fid===TODOS_F){const L=folhaTodos();if(!L.length){toast('Nada neste filtro');return}const nome=`Folhas de ponto ${mesTxt(FO.mes).replace('/','-')}`;
     if(tipo==='xls'){const usados={};return gExcel(nome,L.map(f=>{const a=abaFolha(f,FO.mes);let n=String(a[0]).replace(/[\\/?*\[\]:]/g,' ').slice(0,28);while(usados[n])n=n.slice(0,26)+'_'+(usados[n]++);usados[n]=1;a[0]=n;return a}))}
-    if(tipo==='pdf')return pdfVarias(L.map(f=>({tit:`Folha de ponto · ${mesNome(FO.mes)}`,sec:secoesFolha(f,FO.mes)})),nome);
-    return enviarImg(`Folhas de ponto · ${mesNome(FO.mes)}`,[].concat(...L.map(f=>secoesFolha(f,FO.mes))),nome,false)}
+    if(tipo==='pdf')return pdfVarias(L.map(f=>({tit:`Folha de ponto · ${mesPer(FO.mes)}`,sec:secoesFolha(f,FO.mes)})),nome);
+    return enviarImg(`Folhas de ponto · ${mesPer(FO.mes)}`,[].concat(...L.map(f=>secoesFolha(f,FO.mes))),nome,false)}
   const f=db.funcs[FO.fid];if(!f)return;const nome=`Folha de ponto ${f.nome} ${mesTxt(FO.mes).replace('/','-')}`;
   if(tipo==='xls')return gExcel(nome,[abaFolha(f,FO.mes)]);
-  enviarImg(`Folha de ponto · ${mesNome(FO.mes)}`,secoesFolha(f,FO.mes),nome,tipo==='pdf')}
+  enviarImg(`Folha de ponto · ${mesPer(FO.mes)}`,secoesFolha(f,FO.mes),nome,tipo==='pdf')}
 function abaFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),L=F.linhas.map(x=>[{v:`${x.dia.slice(8)} ${SEM[dow(x.dia)]}`},{v:x.s?SITN[x.s]:''},{v:valDia(x.s),s:5},{v:x.obsTxt}]);
     L.push([],[{v:'Dias completos',s:9},{v:F.t.comp,s:7}],[{v:'Meios dias',s:9},{v:F.t.meio,s:7}],[{v:'Faltas',s:9},{v:F.t.falta,s:7}],[{v:'Dias sem lançamento',s:9},{v:F.t.sem,s:7}],[{v:'Total de dias trabalhados',s:9},{v:F.t.dias,s:5}]);
     return [f.nome,['Dia','Situação','Dias','Obs.'],L,[11,16,8,40]]}
@@ -1552,9 +1554,9 @@ function exportarRel(tipo){const L=linhasRel(),LF=linhasRelF();if(!L.length&&!LF
     return gExcel(nome,[...(L.length?[['Horas',['Nome','Fazenda','Setor','Dias trabalhados','Faltas','Sem lançamento','Horas trabalhadas','Extras dias úteis','Extras dom./feriados','Horas a menos','Saldo do mês'],R,[30,18,18,10,8,10,12,12,14,12,12]]]:[]),
       ...(RF.length?[['Dias (fixo e diária)',['Nome','Fazenda','Setor','Tipo','Previstos','Trabalhados','Faltas','A mais','A menos','Saldo (dias)'],RF,[30,18,18,14,10,11,8,9,9,11]]]:[]),...L.map(({f})=>abaFolha(f,RE.mes)),...LF.map(({f})=>abaFolha(f,RE.mes))])}
   const secs=[...(L.length?[res]:[]),...(LF.length?[resF]:[])];
-  if(tipo==='img')return enviarImg(`Horas/dias extras · ${mesNome(RE.mes)}`,secs,nome,false);
+  if(tipo==='img')return enviarImg(`Horas/dias extras · ${mesPer(RE.mes)}`,secs,nome,false);
   // PDF: resumo + a folha de cada funcionário (uma por página)
-  const pags=[{tit:`Horas/dias extras · ${mesNome(RE.mes)}`,sec:secs},...L.concat(LF).map(({f})=>({tit:`Folha de ponto · ${mesNome(RE.mes)}`,sec:secoesFolha(f,RE.mes)}))];
+  const pags=[{tit:`Horas/dias extras · ${mesPer(RE.mes)}`,sec:secs},...L.concat(LF).map(({f})=>({tit:`Folha de ponto · ${mesPer(RE.mes)}`,sec:secoesFolha(f,RE.mes)}))];
   pdfVarias(pags,nome);
 }
 /* hora "07:00" → fração do dia (Excel); "+1:30" → saldo; vazio → '' */
