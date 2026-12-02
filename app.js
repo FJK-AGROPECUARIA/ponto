@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='91';
+const VERSAO='92';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -725,8 +725,9 @@ RENDER.gfolha=()=>{
     </tbody></table></div></div>
     <div class="resumo"><div><small>Dias completos</small><b class="pos">${F.t.comp}</b></div><div><small>Meios dias</small><b>${F.t.meio}</b></div><div><small>Faltas</small><b class="${F.t.falta?'neg':''}">${F.t.falta}</b></div><div><small>Sem lançamento</small><b class="${F.t.sem?'neg':''}">${F.t.sem}</b></div><div><small>Total de dias trabalhados</small><b>${nDia(F.t.dias)}</b></div></div>
     <p class="note">Meio dia conta ½ dia.${autoTrab(f)?' Dias em cor clara foram marcados automaticamente.':''} ${edF?'Toque no dia para trocar: Dia completo → Meio dia → Faltou.':'Toque em ✏️ Editar os dias para alterar.'}</p></section>`}
-  const t=resumoMes(f.id,FO.mes);
+  const t=resumoMes(f.id,FO.mes),edH=FO.edFx===f.id+'|'+FO.mes;
   return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',esc(f.nome))}</div>${botoesExp()}
+    ${edH?`<button class="vermelho" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="primary" data-a="fxEd">✏️ Editar os dias</button>`}
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · Folha de ponto</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Entrada</th><th class="c">Alm.<br>início</th><th class="c">Alm.<br>fim</th><th class="c">Saída</th><th class="c">Trab.</th><th class="c">Extra</th><th>Obs.</th></tr></thead><tbody>
     ${t.linhas.map(({dia,p,r})=>{const c=cfg(),sit=p&&p.sit,fut=dia>hoje();const al=(k,d)=>p&&p[k]?p[k]:(almPad(p)?`<span style="color:#9aa4ab;font-style:italic">${d}</span>`:'');
@@ -734,7 +735,7 @@ RENDER.gfolha=()=>{
       return `<tr data-a="fDia" data-d="${dia}" style="cursor:pointer;${especial(dia)?'background:#f6f3fb':''}"><td class="c"><b>${dia.slice(8)}</b> <small>${SEM[dow(dia)]}</small></td><td class="c">${p&&p.ent||''}</td><td class="c">${al('almI',c.almI)}</td><td class="c">${al('almF',c.almF)}</td><td class="c">${p&&p.sai||''}</td><td class="c">${r.vazio||r.inc||r.abono?'':hm(r.trab)}</td><td class="c ${clsS(r.saldo)}">${r.falta||r.autoF?'<span class="neg">−1 dia</span>':r.saldo==null||r.abono?'':hmS(r.saldo)}</td><td class="obs">${obs}</td></tr>`}).join('')}
     </tbody></table></div></div>
     ${quadroTotais(t)}
-    <p class="note">Toque num dia para corrigir (pede a senha de edição).</p></section>`;
+    <p class="note">${edH?'Toque no dia para corrigir os horários ou a situação.':'Toque em ✏️ Editar os dias para alterar.'}</p></section>`;
 };
 /* folha do mês de quem é salário fixo/diária: situação de cada dia */
 function resumoFixo(f,mes){const t={comp:0,meio:0,falta:0,sem:0,dias:0},ini=f.criado||'';
@@ -760,7 +761,7 @@ async function acaoFolha(a,b){
   if(a==='exp'){exportarFolha(b.dataset.v);return}
   if(a==='fxEd'){if(!await liberarEdicao())return;FO.edFx=FO.fid+'|'+FO.mes;render();return}
   if(a==='fxFim'){FO.edFx=null;render();return}
-  if(a==='fDia'){const f=db.funcs[FO.fid];if(!marcaPonto(f)){if(FO.edFx!==f.id+'|'+FO.mes){toast('Toque em ✏️ Editar os dias para alterar');return}const y=window.scrollY;trocaDiaFixo(f,b.dataset.d);render();window.scrollTo(0,y);return}if(b.dataset.d>hoje())return;if(!await liberarEdicao())return;editarFuncDia(FO.fid,b.dataset.d);return}
+  if(a==='fDia'){const f=db.funcs[FO.fid];if(!marcaPonto(f)){if(FO.edFx!==f.id+'|'+FO.mes){toast('Toque em ✏️ Editar os dias para alterar');return}const y=window.scrollY;trocaDiaFixo(f,b.dataset.d);render();window.scrollTo(0,y);return}if(b.dataset.d>hoje())return;if(FO.edFx!==FO.fid+'|'+FO.mes){toast('Toque em ✏️ Editar os dias para alterar');return}editarFuncDia(FO.fid,b.dataset.d);return}
 }
 
 /* ---------- Horas extras do mês (todos) ---------- */
