@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='87';
+const VERSAO='88';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1477,8 +1477,8 @@ function secoesFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),C={trab
 function exportarFolha(tipo){const f=db.funcs[FO.fid];if(!f)return;const nome=`Folha de ponto ${f.nome} ${mesTxt(FO.mes).replace('/','-')}`;
   if(tipo==='xls')return gExcel(nome,[abaFolha(f,FO.mes)]);
   enviarImg(`Folha de ponto · ${mesNome(FO.mes)}`,secoesFolha(f,FO.mes),nome,tipo==='pdf')}
-function abaFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),L=F.linhas.map(x=>[{v:`${x.dia.slice(8)} ${SEM[dow(x.dia)]}`},{v:x.s?SITN[x.s]:''},{v:valDia(x.s),s:4},{v:x.obsTxt}]);
-    L.push([],[{v:'Dias completos',s:9},{v:F.t.comp,s:7}],[{v:'Meios dias',s:9},{v:F.t.meio,s:7}],[{v:'Faltas',s:9},{v:F.t.falta,s:7}],[{v:'Dias sem lançamento',s:9},{v:F.t.sem,s:7}],[{v:'Total de dias trabalhados',s:9},{v:F.t.dias,s:7}]);
+function abaFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),L=F.linhas.map(x=>[{v:`${x.dia.slice(8)} ${SEM[dow(x.dia)]}`},{v:x.s?SITN[x.s]:''},{v:valDia(x.s),s:5},{v:x.obsTxt}]);
+    L.push([],[{v:'Dias completos',s:9},{v:F.t.comp,s:7}],[{v:'Meios dias',s:9},{v:F.t.meio,s:7}],[{v:'Faltas',s:9},{v:F.t.falta,s:7}],[{v:'Dias sem lançamento',s:9},{v:F.t.sem,s:7}],[{v:'Total de dias trabalhados',s:9},{v:F.t.dias,s:5}]);
     return [f.nome,['Dia','Situação','Dias','Obs.'],L,[11,16,8,40]]}
   const F=linhasFolha(f.id,mes),t=F.t;
   const L=F.linhas.map(l=>l.map((v,i)=>i===0||i===7?{v}:hx(v)));
