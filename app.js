@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='124';
+const VERSAO='125';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1806,15 +1806,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!
   if(k==='trocar'){PP.fid=null;render();return}
   if(k==='bater'){ppBater(PP.fid,b.dataset.k);return}
   if(k==='erro'){const fid=PP.fid;let dia=hoje(),et='',txt='';const ont=somaDias(hoje(),-1);
-    const html=()=>`<h3>📝 Avisar o administrador</h3>
+    const html=()=>`<h3>📝 Avisar ao administrador</h3>
       <div><span class="rot">Qual dia</span><div class="chips ppCh">${[[ont,'Ontem'],[hoje(),'Hoje']].map(([d,t])=>`<button data-j="dia" data-v="${d}" class="${dia===d?'sel':''}">${t}<small> ${dB(d).slice(0,5)}</small></button>`).join('')}</div></div>
       <div><span class="rot">Qual ponto</span><div class="chips ppCh ppCh2">${PP_ETAPAS.map(x=>`<button data-j="et" data-v="${x[0]}" class="${et===x[0]?'sel':''}">${x[0]==='almI'?'Saída pro almoço':x[0]==='sai'?'Saída final':x[1]}</button>`).join('')}</div></div>
-      <div><span class="rot">Observação</span><textarea class="campo ppObs" rows="2" data-j="txt" placeholder="Ex.: esqueci de bater, cheguei às 7:00">${esc(txt)}</textarea></div>
+      <div><span class="rot">Observação</span><textarea class="campo ppObs" rows="4" data-j="txt" placeholder="Ex.: esqueci de bater, cheguei às 7:00">${esc(txt)}</textarea></div>
       <div class="jBtns"><button data-j="c">Cancelar</button><button class="primary" data-j="s">Enviar</button></div>`;
     janela(html(),(j,fq)=>{const redes=()=>{txt=(j.querySelector('.ppObs')||{}).value||txt;j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fq};
-      j.addEventListener('input',ev=>{if(ev.target.classList.contains('ppObs'))txt=ev.target.value});
+      const cresce=t=>{if(!t)return;t.style.height='auto';t.style.height=Math.max(t.scrollHeight+2,0)+'px'};j.addEventListener('input',ev=>{if(ev.target.classList.contains('ppObs')){txt=ev.target.value;cresce(ev.target)}});
       j.addEventListener('click',ev=>{const x=ev.target.closest('[data-j]');if(!x)return;const q=x.dataset.j;
-      if(q==='dia'){dia=x.dataset.v;redes();return}if(q==='et'){et=x.dataset.v;redes();return}
+      if(q==='dia'){dia=x.dataset.v;redes();cresce(j.querySelector('.ppObs'));return}if(q==='et'){et=x.dataset.v;redes();cresce(j.querySelector('.ppObs'));return}
       if(q==='c'){fq();return}
       if(q==='s'){if(!et){toast('Marque qual ponto');return}if(!txt.trim()){toast('Escreva a observação');return}const p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
         p.bat=Object.assign({},p.bat||{});p.bat.sol=[...(p.bat.sol||[]),{t:agora(),k:et,txt:txt.trim(),ap:disp?disp.nome:'',ok:false}];salvarReg('pontos',p);fq();render();aviso('Enviado','O administrador vai conferir e ajustar o seu ponto.')}})})}
