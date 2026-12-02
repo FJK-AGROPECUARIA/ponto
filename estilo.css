@@ -396,3 +396,8 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .tFixo .diaria{gap:5px}
 .tFixo .diaria{width:100%;max-width:none}
 .tFixo .diaria button,.tFixo .tdDia .diaria button{flex:1 1 0;white-space:normal;line-height:1.15;min-height:52px;font-size:.95rem;padding:4px 3px;overflow:visible}
+
+.sitFx{display:inline-block;padding:3px 10px;border-radius:8px;font-weight:800;font-size:.85rem;color:#fff;white-space:nowrap}
+.sf-trab{background:#2e7d32}.sf-meio{background:#ef6c00}.sf-falta{background:#c62828}.sitFx.sfAuto{opacity:.6}
+.escDia{margin:10px 0}.escDia button{min-height:52px;font-size:1rem}
+.escDia .dMeio.sel{background:#ef6c00;border-color:#ef6c00;color:#fff}

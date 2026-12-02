@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='86';
+const VERSAO='87';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -711,10 +711,18 @@ function nomesCurtos(L){const r={},PART=/^(D[AEO]S?|E)$/i;L.forEach(f=>{if(!f)re
 /* ---------- Folha do mês (um funcionário) ---------- */
 const FO={mes:mesDe(hoje()),fid:null};
 ENTRAR.gfolha=()=>{if(FO.fid&&!db.funcs[FO.fid])FO.fid=null}; // abre sem funcionário: escolher em "Selecione"
-function opsFuncs(){filtroSet(FO,'fazendas',fazendas());filtroSet(FO,'setores',setores());return funcs().filter(f=>marcaPonto(f)&&FO.fazendas.has(fz(f))&&FO.setores.has(st(f))).map(f=>[f.id,nomeFz(f)+(f.ativo===false?' (inativo)':'')])}
+function opsFuncs(){filtroSet(FO,'fazendas',fazendas());filtroSet(FO,'setores',setores());return funcs().filter(f=>FO.fazendas.has(fz(f))&&FO.setores.has(st(f))).map(f=>[f.id,nomeFz(f)+(f.ativo===false?' (inativo)':'')])}
 RENDER.gfolha=()=>{
   const fo=opsFuncs();if(FO.fid&&!fo.some(x=>x[0]===FO.fid))FO.fid=null;const f=FO.fid?db.funcs[FO.fid]:null;const filtF=`${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FO.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(FO.setores,ops(setores()),'Setor'))}`;
   if(!f)return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${fo.length?filtroHtml('func','Funcionário','<span class="vazio">Selecione</span>'):''}</div><div class="vazioMsg">${fo.length?'Selecione o funcionário para ver os pontos do mês.':'Nenhum funcionário neste filtro.'}</div></section>`;
+  if(!marcaPonto(f)){const F=resumoFixo(f,FO.mes);
+    return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',esc(f.nome))}</div>${botoesExp()}
+    <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · ${diarista(f)?'Diarista':'Salário fixo'} · dias trabalhados</small></div>
+    <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Situação</th><th>Obs.</th></tr></thead><tbody>
+    ${F.linhas.map(x=>`<tr data-a="fDia" data-d="${x.dia}" style="cursor:pointer;${especial(x.dia)?'background:#f6f3fb':''}"><td class="c"><b>${x.dia.slice(8)}</b> <small>${SEM[dow(x.dia)]}</small></td><td class="c">${x.s?`<span class="sitFx sf-${x.s}${x.au?' sfAuto':''}">${x.s==='trab'?'✓ ':x.s==='meio'?'½ ':'✕ '}${SITN[x.s]}</span>`:''}</td><td class="obs">${x.obs}</td></tr>`).join('')}
+    </tbody></table></div></div>
+    <div class="resumo"><div><small>Dias completos</small><b class="pos">${F.t.comp}</b></div><div><small>Meios dias</small><b>${F.t.meio}</b></div><div><small>Faltas</small><b class="${F.t.falta?'neg':''}">${F.t.falta}</b></div><div><small>Sem lançamento</small><b class="${F.t.sem?'neg':''}">${F.t.sem}</b></div><div><small>Total de dias trabalhados</small><b>${nDia(F.t.dias)}</b></div></div>
+    <p class="note">Meio dia conta ½ dia.${autoTrab(f)?' Dias em cor clara foram marcados automaticamente.':''} Toque num dia para corrigir (pede a senha de edição).</p></section>`}
   const t=resumoMes(f.id,FO.mes);
   return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',esc(f.nome))}</div>${botoesExp()}
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · Folha de ponto</small></div>
@@ -726,6 +734,18 @@ RENDER.gfolha=()=>{
     ${quadroTotais(t)}
     <p class="note">Toque num dia para corrigir (pede a senha de edição).</p></section>`;
 };
+/* folha do mês de quem é salário fixo/diária: situação de cada dia */
+function resumoFixo(f,mes){const t={comp:0,meio:0,falta:0,sem:0,dias:0},ini=f.criado||'';
+  const linhas=diasDoMes(mes).map(dia=>{const p=ponto(dia,f.id),s=sitFixo(f,dia),au=!!s&&!(p&&p.sit),fut=dia>hoje();
+    if(s==='trab')t.comp++;else if(s==='meio')t.meio++;else if(s==='falta')t.falta++;else if(!fut&&dia>=ini&&dow(dia)!==0&&!feriado(dia))t.sem++;t.dias+=valDia(s);
+    const obsT=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',au?'automático':'',p&&p.obs||'',!s&&!fut&&dia>=ini&&dow(dia)!==0&&!feriado(dia)?'sem lançamento':''].filter(Boolean);
+    return {dia,p,s,au,obsTxt:obsT.join(' · '),obs:obsT.map(o=>o==='sem lançamento'?'<span class="neg">sem lançamento</span>':esc(o)).join(' · ')}});
+  return {t,linhas}}
+function escolherDiaFixo(f,dia){const s=sitFixo(f,dia),au=sitAuto(f,dia),p0=ponto(dia,f.id);
+  janela(`<h3>${esc(f.nome)} · ${SEMX[dow(dia)]} ${dB(dia)}</h3><div class="diaria escDia"><button class="dTrab ${s==='trab'?'sel':''}" data-q="trab">✓ Dia completo</button><button class="dMeio ${s==='meio'?'sel':''}" data-q="meio">½ Meio dia</button><button class="dFalta ${s==='falta'?'sel':''}" data-q="falta">✕ Faltou</button></div>
+    ${p0&&p0.sit?`<p class="note">${au?'Limpar volta para o automático ('+SITN[au]+').':'Limpar deixa o dia sem lançamento.'}</p>`:''}<div class="jBtns">${p0&&p0.sit?'<button class="vermelho" data-q="">Limpar</button>':''}<button data-q="c">Cancelar</button></div>`,
+    (j,fechar)=>j.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const v=b.dataset.q;if(v==='c'){fechar();return}
+      const p=Object.assign({id:dia+'|'+f.id,data:dia,func:f.id},p0||{});delete p.del;p.sit=v===au?'':v;delete p.ent;delete p.sai;delete p.almI;delete p.almF;if(!p.sit&&!p.obs)p.del=true;salvarReg('pontos',p);fechar();render()}))}
 const quadroTotais=t=>`<div class="resumo"><div><small>Dias trabalhados</small><b>${t.dias}</b></div><div><small>Faltas</small><b class="${t.faltas?'neg':''}">${t.faltas}</b></div><div><small>Sem lançamento</small><b class="${t.semReg?'neg':''}">${t.semReg}</b></div>
   <div><small>Horas trabalhadas</small><b>${hm(t.trab)}</b></div><div><small>Extras dias úteis</small><b class="pos">${hm(t.heU)}</b></div><div><small>Extras dom./feriados</small><b class="pos">${hm(t.heE)}</b></div>
   <div><small>Horas a menos</small><b class="${t.menos?'neg':''}">${hm(t.menos)}</b></div><div><small>Saldo do mês</small><b class="${clsS(t.saldo)}">${hmS(t.saldo)}</b></div></div>`;
@@ -736,7 +756,7 @@ async function acaoFolha(a,b){
   if(a==='fAbrir'){abrirLista({alvo:b.closest('.fCaixa'),ops:opsFuncs(),sel:FO.fid,muda:v=>{FO.fid=v;render()}});return}
   if(a==='fSeta'){const o=opsFuncs().map(x=>x[0]);let i=o.indexOf(FO.fid)+Number(b.dataset.n);if(i<0)i=o.length-1;if(i>=o.length)i=0;FO.fid=o[i];render();return}
   if(a==='exp'){exportarFolha(b.dataset.v);return}
-  if(a==='fDia'){if(b.dataset.d>hoje())return;if(!await liberarEdicao())return;editarFuncDia(FO.fid,b.dataset.d);return}
+  if(a==='fDia'){const f=db.funcs[FO.fid];if(!marcaPonto(f)){if(!await liberarEdicao())return;escolherDiaFixo(f,b.dataset.d);return}if(b.dataset.d>hoje())return;if(!await liberarEdicao())return;editarFuncDia(FO.fid,b.dataset.d);return}
 }
 
 /* ---------- Horas extras do mês (todos) ---------- */
@@ -1450,11 +1470,17 @@ function linhasFolha(fid,mes){const t=resumoMes(fid,mes),c=cfg();return {t,linha
   cores:t.linhas.map(({r})=>[null,null,null,null,null,null,r.saldo>0?'#2e7d32':r.saldo<0?'#c62828':null,null])}}
 const COLS_FOLHA=[['Dia',110,'c'],['Entrada',110,'c'],['Alm. início',120,'c'],['Alm. fim',110,'c'],['Saída',110,'c'],['Trab.',100,'c'],['Extra',100,'c'],['Obs.',300,'l']];
 const kvTot=t=>({cab:'Totais do mês',cols:[['',420,'l'],['',220,'c']],linhas:[['Dias trabalhados',String(t.dias)],['Faltas',String(t.faltas)],['Dias sem lançamento',String(t.semReg)],['Horas trabalhadas',hm(t.trab)],['Horas extras · dias úteis',hm(t.heU)],['Horas extras · domingos e feriados',hm(t.heE)],['Horas a menos',hm(t.menos)],['Saldo do mês',hmS(t.saldo)]]});
-function secoesFolha(f,mes){const F=linhasFolha(f.id,mes);return [{cab:`${f.nome} · ${fz(f)} · ${st(f)}`,cols:COLS_FOLHA,linhas:F.linhas,cores:F.cores},kvTot(F.t)]}
+function secoesFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),C={trab:'#2e7d32',meio:'#ef6c00',falta:'#c62828'};
+    return [{cab:`${f.nome} · ${fz(f)} · ${st(f)} · ${diarista(f)?'diarista':'salário fixo'}`,cols:[['Dia',140,'c'],['Situação',260,'c'],['Obs.',420,'l']],linhas:F.linhas.map(x=>[`${x.dia.slice(8)} ${SEM[dow(x.dia)]}`,x.s?SITN[x.s]:'',x.obsTxt]),cores:F.linhas.map(x=>[null,C[x.s]||null,x.obsTxt.includes('sem lançamento')?'#c62828':null])},
+      {cab:'Totais do mês',cols:[['',420,'l'],['',220,'c']],linhas:[['Dias completos',String(F.t.comp)],['Meios dias',String(F.t.meio)],['Faltas',String(F.t.falta)],['Dias sem lançamento',String(F.t.sem)],['Total de dias trabalhados',nDia(F.t.dias)]]}]}
+  const F=linhasFolha(f.id,mes);return [{cab:`${f.nome} · ${fz(f)} · ${st(f)}`,cols:COLS_FOLHA,linhas:F.linhas,cores:F.cores},kvTot(F.t)]}
 function exportarFolha(tipo){const f=db.funcs[FO.fid];if(!f)return;const nome=`Folha de ponto ${f.nome} ${mesTxt(FO.mes).replace('/','-')}`;
   if(tipo==='xls')return gExcel(nome,[abaFolha(f,FO.mes)]);
   enviarImg(`Folha de ponto · ${mesNome(FO.mes)}`,secoesFolha(f,FO.mes),nome,tipo==='pdf')}
-function abaFolha(f,mes){const F=linhasFolha(f.id,mes),t=F.t;
+function abaFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),L=F.linhas.map(x=>[{v:`${x.dia.slice(8)} ${SEM[dow(x.dia)]}`},{v:x.s?SITN[x.s]:''},{v:valDia(x.s),s:4},{v:x.obsTxt}]);
+    L.push([],[{v:'Dias completos',s:9},{v:F.t.comp,s:7}],[{v:'Meios dias',s:9},{v:F.t.meio,s:7}],[{v:'Faltas',s:9},{v:F.t.falta,s:7}],[{v:'Dias sem lançamento',s:9},{v:F.t.sem,s:7}],[{v:'Total de dias trabalhados',s:9},{v:F.t.dias,s:7}]);
+    return [f.nome,['Dia','Situação','Dias','Obs.'],L,[11,16,8,40]]}
+  const F=linhasFolha(f.id,mes),t=F.t;
   const L=F.linhas.map(l=>l.map((v,i)=>i===0||i===7?{v}:hx(v)));
   L.push([],[{v:'Dias trabalhados',s:9},{v:t.dias,s:7}],[{v:'Faltas',s:9},{v:t.faltas,s:7}],[{v:'Dias sem lançamento',s:9},{v:t.semReg,s:7}],[{v:'Horas trabalhadas',s:9},{v:t.trab/1440,s:16}],[{v:'Extras dias úteis',s:9},{v:t.heU/1440,s:16}],[{v:'Extras dom./feriados',s:9},{v:t.heE/1440,s:16}],[{v:'Horas a menos',s:9},{v:t.menos/1440,s:16}],[{v:'Saldo do mês',s:9},{v:hmS(t.saldo),s:6}]);
   return [f.nome,['Dia','Entrada','Alm. início','Alm. fim','Saída','Trabalhadas','Extra','Obs.'],L,[11,10,11,10,10,12,10,40]]}
