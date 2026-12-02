@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='99';
+const VERSAO='100';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1107,7 +1107,7 @@ function linhasAc(){ENTRAR.gacerto();const L=funcs().filter(f=>AC.fazendas.has(f
   return L.sort((a,b)=>{const p=v(a),q=v(b);return (typeof p==='number'?p-q:ordPt(String(p),String(q)))*o.d})}
 RENDER.gacerto=()=>{
   ENTRAR.gacerto();const L=linhasAc(),T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));const semSal=L.filter(x=>!x.sal).length,br=L.reduce((s,x)=>s+x.t.semReg,0),curto=nomesCurtos(L.map(x=>x.f));
-  return `<section class="panel"><div class="filtros">${navMes(AC.mes)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(AC.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(AC.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(AC.funcs,acFOps(),'Funcionário'))}</div>${botoesExp()}
+  return `<section class="panel"><div class="filtros">${navMes(AC.mes)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(AC.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(AC.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(AC.funcs,acFOps(),'Todos'))}</div>${botoesExp()}
     ${semSal?`<div class="alertaBr">⚠ ${semSal} funcionário(s) sem salário cadastrado (Gestão › Funcionários).</div>`:''}
     ${br?`<div class="alertaBr">⚠ ${br} dia(s) útil(eis) em branco no mês: não são descontados. Confira em Conferência.</div>`:''}
     ${L.length?`<div><div class="relCab">Folha mensal · ${mesNome(AC.mes)}<small>Funcionários · FJK${AC.mes===mesDe(hoje())?' · mês em andamento (horas até hoje)':''}</small></div><div class="tablebox"><table class="tFa"><thead><tr>${th('Nome','nome',AC.ord)}${th('Salário','salMes',AC.ord,'c')}${th('Extras','valHE',AC.ord,'c')}${th('Vales','vales',AC.ord,'c')}${th('A pagar','receber',AC.ord,'c')}</tr></thead><tbody>
