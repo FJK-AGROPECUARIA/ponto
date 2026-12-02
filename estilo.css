@@ -388,3 +388,7 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 .gd b{font-size:.8rem}.gd small{font-size:.85rem;font-weight:800}
 .gd-trab{background:#2e7d32;border-color:#2e7d32;color:#fff}.gd-meio{background:#ef6c00;border-color:#ef6c00;color:#fff}.gd-falta{background:#c62828;border-color:#c62828;color:#fff}
 .gd.gdAuto{opacity:.6}.gd.gdFer{border-style:dashed}.gd:disabled{cursor:default}
+
+.tabTit{font-weight:800;font-size:.95rem;color:#37474f;margin:14px 0 6px}
+.tFixo{table-layout:fixed;width:100%}.tFixo .tdDia{padding:6px 4px!important}
+.tFixo .diaria button{font-size:.85rem;white-space:nowrap}

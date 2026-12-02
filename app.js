@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='82';
+const VERSAO='83';
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
 const API_PADRAO='https://script.google.com/macros/s/AKfycbxqztzpkB5elnbyC1eS3zevUwUXsE469HbypF5OVuuOYdycwmsaBNLgzb9P_YyihCwR/exec'; // link do Google Script (/exec) — colado em Gestão › Configurações
 const K={db:'rp_db',fila:'rp_fila',disp:'rp_disp',api:'rp_api',sync:'rp_sync',ult:'rp_ult'};
@@ -560,16 +560,16 @@ function listaDia(){
 function telaDia(){
   const dia=D.dia,reg=perfil==='reg',L=listaDia(),td=tipoDia(dia),edit=podeEditarDia(dia);
   let tot={lanc:0,sem:0,he:0,menos:0,falta:0,conf:0};
-  const linhas=[];let grp=null;const curto=nomesCurtos(L);
+  const linhas=[],linhasF=[];let grp=null,grpF=null;const curto=nomesCurtos(L);
   L.forEach((f,i)=>{const p=ponto(dia,f.id);
     if(!marcaPonto(f)){const s=sitFixo(f,dia),au=s&&!(p&&p.sit);if(s)tot.lanc++;else tot.sem++;if(s==='falta')tot.falta++;
-      const gk=fz(f)+' › '+st(f);if(D.ord.k==='setor'&&gk!==grp){grp=gk;linhas.push(`<tr class="grp"><td colspan="6">${esc(gk)} · ${L.filter(x=>fz(x)+' › '+st(x)===gk).length}</td></tr>`)}
-      linhas.push(`<tr class="${s?'lnOk':'semReg lnPend'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}${au?'<small>automático</small>':''}${p&&p.obs?`<small>📝 ${esc(p.obs)}</small>`:''}</td>
-        <td colspan="4" class="tdDia"><div class="diaria${au?' auto':''}"><button class="dTrab ${s==='trab'?'sel':''}" data-a="diaria" data-v="trab" data-f="${f.id}">✓ Dia completo</button><button class="dMeio ${s==='meio'?'sel':''}" data-a="diaria" data-v="meio" data-f="${f.id}">½ Meio dia</button><button class="dFalta ${s==='falta'?'sel':''}" data-a="diaria" data-v="falta" data-f="${f.id}">✕ Faltou</button></div></td><td class="c">${s==='falta'?'<small class="neg">−1 dia</small>':''}</td></tr>`);return}
+      const gk=fz(f)+' › '+st(f);if(D.ord.k==='setor'&&gk!==grpF){grpF=gk;linhasF.push(`<tr class="grp"><td colspan="2">${esc(gk)} · ${L.filter(x=>!marcaPonto(x)&&fz(x)+' › '+st(x)===gk).length}</td></tr>`)}
+      linhasF.push(`<tr class="${s?'lnOk':'semReg lnPend'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}${au?'<small>automático</small>':''}${p&&p.obs?`<small>📝 ${esc(p.obs)}</small>`:''}</td>
+        <td class="tdDia"><div class="diaria${au?' auto':''}"><button class="dTrab ${s==='trab'?'sel':''}" data-a="diaria" data-v="trab" data-f="${f.id}">✓ Dia completo</button><button class="dMeio ${s==='meio'?'sel':''}" data-a="diaria" data-v="meio" data-f="${f.id}">½ Meio dia</button><button class="dFalta ${s==='falta'?'sel':''}" data-a="diaria" data-v="falta" data-f="${f.id}">✕ Faltou</button></div></td></tr>`);return}
     const r=calc(p,dia);
     const autoF=r.vazio&&r.jor>0&&faltaAuto(D.dia)&&D.dia>=inicioFunc(f.id);
     if(r.vazio)tot.sem++;else tot.lanc++;if(r.conf)tot.conf++;if(r.falta||autoF)tot.falta++;tot.he+=r.heU+r.heE;tot.menos+=r.menos;
-    const gk=fz(f)+' › '+st(f);if(D.ord.k==='setor'&&gk!==grp){grp=gk;linhas.push(`<tr class="grp"><td colspan="6">${esc(gk)} · ${L.filter(x=>fz(x)+' › '+st(x)===gk).length}</td></tr>`)}
+    const gk=fz(f)+' › '+st(f);if(D.ord.k==='setor'&&gk!==grp){grp=gk;linhas.push(`<tr class="grp"><td colspan="6">${esc(gk)} · ${L.filter(x=>marcaPonto(x)&&fz(x)+' › '+st(x)===gk).length}</td></tr>`)}
     const c=cfg(),cel=(k)=>{const v=p&&p[k];let cls='hc',txt=v==='-'?'sem':v||'—';if(v==='-')cls='hc pad';
       if(!v){cls+=' vz';if((k==='almI'||k==='almF')&&almPad(p)){cls='hc pad';txt=k==='almI'?c.almI:c.almF}}
       return `<td><button class="${cls}" data-tec="1" data-a="hora" data-f="${f.id}" data-k="${k}" data-i="${i}">${txt}</button></td>`};
@@ -591,9 +591,12 @@ function telaDia(){
       <div class="btsDia"><button class="verde" data-a="aplicar">✓ Aplicar em branco</button><button class="vermelho" data-a="limparTodos">🗑 Limpar o dia</button></div></div>
       <p class="note">Depois é só tocar no horário de quem foi diferente. Almoço em branco = almoço normal (${cfg().almI} às ${cfg().almF}); preencha só quando a pessoa trabalhou no horário do almoço.</p></div>`:''}
     ${dia<hoje()&&!edit&&!podeLiberar(dia)?`<p class="note" style="color:var(--warn)">🔒 Somente consulta. Este dia só pode ser alterado pela Gestão.</p>`:''}
-    ${L.length?`<div class="tablebox ${edit?"":"travadoDia"}"><table class="tDia"><colgroup><col class="cN"><col class="cH"><col class="cH"><col class="cH"><col class="cH"><col class="cE"></colgroup>
+    ${L.length?`${linhas.length?`${linhasF.length?'<div class="tabTit">Registro de ponto (por hora)</div>':''}<div class="tablebox ${edit?"":"travadoDia"}"><table class="tDia"><colgroup><col class="cN"><col class="cH"><col class="cH"><col class="cH"><col class="cH"><col class="cE"></colgroup>
       <thead><tr>${th('Nome',D.ord.k==='setor'?'setor':'nome',D.ord)}<th class="c">Entrada</th><th class="c">Alm. início</th><th class="c">Alm. fim</th><th class="c">Saída</th><th class="c">Extra</th></tr></thead>
-      <tbody>${linhas.join('')}</tbody></table></div>
+      <tbody>${linhas.join('')}</tbody></table></div>`:''}
+      ${linhasF.length?`<div class="tabTit">Salário fixo / diária</div><div class="tablebox ${edit?"":"travadoDia"}"><table class="tDia tFixo"><colgroup><col class="cN"><col></colgroup>
+      <thead><tr>${th('Nome',D.ord.k==='setor'?'setor':'nome',D.ord)}<th class="c">Situação do dia</th></tr></thead>
+      <tbody>${linhasF.join('')}</tbody></table></div>`:''}
       <div class="resumo"><div><small>Lançados</small><b>${tot.lanc} de ${L.length}</b></div><div><small>Sem lançamento</small><b class="${tot.sem?'neg':''}">${tot.sem}</b></div><div><small>Faltas</small><b>${tot.falta}</b></div>${tot.conf?`<div><small>Para conferir</small><b style="color:var(--warn)">⚠ ${tot.conf}</b></div>`:''}<div><small>Horas extras</small><b class="pos">${hm(tot.he)}</b></div><div><small>Horas a menos</small><b class="${tot.menos?'neg':''}">${hm(tot.menos)}</b></div></div>`:''}
   </section>`;
 }
