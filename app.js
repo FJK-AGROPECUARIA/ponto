@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='95';
+const VERSAO='96';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -101,9 +101,12 @@ const fz=f=>f.fazenda||'Sem fazenda',st=f=>f.setor||'Sem setor';
 const fzC=f=>fz(f).replace(/^Fazenda\s+/i,'');
 const nomeFz=f=>f.nome+(f.fazenda?' - '+fzC(f).toUpperCase():''); // listas de funcionários: CÉLIO - PARAÍSO // nome curto (Paraíso) nas tabelas: a coluna já diz Fazenda
 const cadNomes=t=>vivos('cad').filter(c=>c.tipo===t).map(c=>c.nome);
-const todasFazendas=()=>[...new Set(cadNomes('fazenda').concat(vivos('funcs').map(fz)))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+const todasFazendas=()=>[...new Set(cadNomes('fazenda').concat(vivos('funcs').map(fz)))].sort((a,b)=>ordFz(a,b));
 const ordPt=(a,b)=>a.localeCompare(b,'pt-BR');
-const fazendas=()=>[...new Set(cadNomes('fazenda').concat(funcs().map(fz)))].filter(liberada).sort(ordPt);
+/* ordem das fazendas nos filtros: Paraíso, JK, Jurema e depois as demais em ordem alfabética */
+const rankFz=n=>{const t=String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return /paraiso/.test(t)?0:/\bjk\b/.test(t)?1:/jurema/.test(t)?2:9};
+const ordFz=(a,b)=>rankFz(a)-rankFz(b)||ordPt(a,b);
+const fazendas=()=>[...new Set(cadNomes('fazenda').concat(funcs().map(fz)))].filter(liberada).sort(ordFz);
 const setores=()=>[...new Set(cadNomes('setor').concat(funcs().map(st)))].sort(ordPt);
 const ops=l=>l.map(x=>[x,x]);
 /* conjunto de um filtro: opções novas entram marcadas (todos os filtros abrem com tudo marcado) */
