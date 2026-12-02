@@ -484,3 +484,15 @@ html{font-size:14.5px}body{font-size:14.5px}button.grande{font-size:1.15rem!impo
 .gIniBar{font-size:.82rem}
 .modoAc button{font-size:.74rem!important;padding:6px 6px!important;white-space:nowrap}
 .uEdBt{width:auto!important;display:inline-flex!important;justify-content:center;align-self:flex-start;padding:7px 18px!important;font-size:.85rem!important}
+/* v137: ajuste geral das letras com maiúsculas (onde quebrava linha que antes não quebrava) */
+.btsDia button{font-size:.78rem!important}
+td.c{letter-spacing:-.01em}
+.tAcerto td,.tAc td{font-size:.76rem}
+.resumo b{font-size:1rem}
+.relCab{font-size:.92rem}.relCab small{font-size:.62rem}
+.lista .lsOp{font-size:.82rem}
+.ppCh button{font-size:.86rem!important}
+button.grande{font-size:15.5px!important}
+.gTiles button{font-size:13.5px!important;letter-spacing:.04em}
+.tFa td{font-size:.76rem!important}.tFa td small{font-size:.62rem!important}
+.janela .lista .lsOp{font-size:.76rem}
