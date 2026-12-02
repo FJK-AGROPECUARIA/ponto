@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='90';
+const VERSAO='91';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -716,13 +716,15 @@ RENDER.gfolha=()=>{
   const fo=opsFuncs();if(FO.fid&&!fo.some(x=>x[0]===FO.fid))FO.fid=null;const f=FO.fid?db.funcs[FO.fid]:null;const filtF=`${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FO.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(FO.setores,ops(setores()),'Setor'))}`;
   if(!f)return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${fo.length?filtroHtml('func','Funcionário','<span class="vazio">Selecione</span>'):''}</div><div class="vazioMsg">${fo.length?'Selecione o funcionário para ver os pontos do mês.':'Nenhum funcionário neste filtro.'}</div></section>`;
   if(!marcaPonto(f)){const F=resumoFixo(f,FO.mes);
+    const edF=FO.edFx===f.id+'|'+FO.mes;
     return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',esc(f.nome))}</div>${botoesExp()}
+    ${edF?`<button class="vermelho" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="primary" data-a="fxEd">✏️ Editar os dias</button>`}
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · ${diarista(f)?'Diarista':'Salário fixo'} · dias trabalhados</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Situação</th><th>Obs.</th></tr></thead><tbody>
     ${F.linhas.map(x=>`<tr data-a="fDia" data-d="${x.dia}" style="cursor:pointer;${especial(x.dia)?'background:#f6f3fb':''}"><td class="c"><b>${x.dia.slice(8)}</b> <small>${SEM[dow(x.dia)]}</small></td><td class="c">${x.s?`<span class="sitFx sf-${x.s}${x.au?' sfAuto':''}">${x.s==='trab'?'✓ ':x.s==='meio'?'½ ':'✕ '}${SITN[x.s]}</span>`:''}</td><td class="obs">${x.obs}</td></tr>`).join('')}
     </tbody></table></div></div>
     <div class="resumo"><div><small>Dias completos</small><b class="pos">${F.t.comp}</b></div><div><small>Meios dias</small><b>${F.t.meio}</b></div><div><small>Faltas</small><b class="${F.t.falta?'neg':''}">${F.t.falta}</b></div><div><small>Sem lançamento</small><b class="${F.t.sem?'neg':''}">${F.t.sem}</b></div><div><small>Total de dias trabalhados</small><b>${nDia(F.t.dias)}</b></div></div>
-    <p class="note">Meio dia conta ½ dia.${autoTrab(f)?' Dias em cor clara foram marcados automaticamente.':''} Toque num dia para corrigir (pede a senha de edição).</p></section>`}
+    <p class="note">Meio dia conta ½ dia.${autoTrab(f)?' Dias em cor clara foram marcados automaticamente.':''} ${edF?'Toque no dia para trocar: Dia completo → Meio dia → Faltou.':'Toque em ✏️ Editar os dias para alterar.'}</p></section>`}
   const t=resumoMes(f.id,FO.mes);
   return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',esc(f.nome))}</div>${botoesExp()}
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · Folha de ponto</small></div>
@@ -756,7 +758,9 @@ async function acaoFolha(a,b){
   if(a==='fAbrir'){abrirLista({alvo:b.closest('.fCaixa'),ops:opsFuncs(),sel:FO.fid,muda:v=>{FO.fid=v;render()}});return}
   if(a==='fSeta'){const o=opsFuncs().map(x=>x[0]);let i=o.indexOf(FO.fid)+Number(b.dataset.n);if(i<0)i=o.length-1;if(i>=o.length)i=0;FO.fid=o[i];render();return}
   if(a==='exp'){exportarFolha(b.dataset.v);return}
-  if(a==='fDia'){const f=db.funcs[FO.fid];if(!marcaPonto(f)){if(!await liberarEdicao())return;escolherDiaFixo(f,b.dataset.d);return}if(b.dataset.d>hoje())return;if(!await liberarEdicao())return;editarFuncDia(FO.fid,b.dataset.d);return}
+  if(a==='fxEd'){if(!await liberarEdicao())return;FO.edFx=FO.fid+'|'+FO.mes;render();return}
+  if(a==='fxFim'){FO.edFx=null;render();return}
+  if(a==='fDia'){const f=db.funcs[FO.fid];if(!marcaPonto(f)){if(FO.edFx!==f.id+'|'+FO.mes){toast('Toque em ✏️ Editar os dias para alterar');return}const y=window.scrollY;trocaDiaFixo(f,b.dataset.d);render();window.scrollTo(0,y);return}if(b.dataset.d>hoje())return;if(!await liberarEdicao())return;editarFuncDia(FO.fid,b.dataset.d);return}
 }
 
 /* ---------- Horas extras do mês (todos) ---------- */
