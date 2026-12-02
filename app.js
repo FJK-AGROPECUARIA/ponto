@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='93';
+const VERSAO='94';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -584,7 +584,7 @@ function telaDia(){
     <div class="filtros">${navData('d',dia,'Data',minD,maxD)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(D.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(D.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(D.funcs,diaFOps(),'Funcionário'))}</div>
     ${reg?'':botoesExp()}
     <div class="diaTipo ${td.esp?'esp':''}">${esc(td.txt)}</div>
-    ${dia<hoje()&&podeLiberar(dia)?(edit?`<button class="vermelho" data-a="edFim">🔒 Concluir edição</button>`:`<button class="primary" data-a="edDia">✏️ Editar este dia</button>`):''}
+    ${dia<hoje()&&podeLiberar(dia)?(edit?`<button class="verde" data-a="edFim">🔒 Concluir edição</button>`:`<button class="amarelo" data-a="edDia">✏️ Editar este dia</button>`):''}
     ${!ativos().length?`<div class="vazioMsg">Nenhum funcionário cadastrado. Toque em ＋ Novo funcionário.</div>`:''}
     <div class="linNovo"><button class="verde" data-a="novoF">＋ Novo funcionário</button><div class="ordem"><span>Ordem</span><div><button class="${D.ord.k!=='setor'?'sel':''}" data-a="ordN">Nome</button><button class="${D.ord.k==='setor'?'sel':''}" data-a="ordS">Setor</button></div></div></div>
     ${edit&&L.length?`<div class="quadro"><span class="rot">Preencher os campos que estão em branco</span>
@@ -718,7 +718,7 @@ RENDER.gfolha=()=>{
   if(!marcaPonto(f)){const F=resumoFixo(f,FO.mes);
     const edF=FO.edFx===f.id+'|'+FO.mes;
     return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',esc(f.nome))}</div>${botoesExp()}
-    ${edF?`<button class="vermelho" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="primary" data-a="fxEd">✏️ Editar os dias</button>`}
+    ${edF?`<button class="verde" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="amarelo" data-a="fxEd">✏️ Editar os dias</button>`}
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · ${diarista(f)?'Diarista':'Salário fixo'} · dias trabalhados</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Situação</th><th>Obs.</th></tr></thead><tbody>
     ${F.linhas.map(x=>`<tr data-a="fDia" data-d="${x.dia}" style="cursor:pointer;${especial(x.dia)?'background:#f6f3fb':''}"><td class="c"><b>${x.dia.slice(8)}</b> <small>${SEM[dow(x.dia)]}</small>${edF?`<button class="fEdQ" data-a="fDiaQ" data-d="${x.dia}" aria-label="Editar o dia">✏️</button>`:''}</td><td class="c">${x.s?`<span class="sitFx sf-${x.s}${x.au?' sfAuto':''}">${x.s==='trab'?'✓ ':x.s==='meio'?'½ ':'✕ '}${SITN[x.s]}</span>`:''}</td><td class="obs">${x.obs}</td></tr>`).join('')}
@@ -727,7 +727,7 @@ RENDER.gfolha=()=>{
     <p class="note">Meio dia conta ½ dia.${autoTrab(f)?' Dias em cor clara foram marcados automaticamente.':''} ${edF?'Toque no dia para trocar: Dia completo → Meio dia → Faltou. Em ✏️ abre o quadro do dia.':'Toque em ✏️ Editar os dias para alterar.'}</p></section>`}
   const t=resumoMes(f.id,FO.mes),edH=FO.edFx===f.id+'|'+FO.mes;
   return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',esc(f.nome))}</div>${botoesExp()}
-    ${edH?`<button class="vermelho" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="primary" data-a="fxEd">✏️ Editar os dias</button>`}
+    ${edH?`<button class="verde" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="amarelo" data-a="fxEd">✏️ Editar os dias</button>`}
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · Folha de ponto</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Entrada</th><th class="c">Alm.<br>início</th><th class="c">Alm.<br>fim</th><th class="c">Saída</th><th class="c">Trab.</th><th class="c">Extra</th><th>Obs.</th></tr></thead><tbody>
     ${t.linhas.map(({dia,p,r})=>{const c=cfg(),sit=p&&p.sit,fut=dia>hoje();const al=(k,d)=>p&&p[k]?p[k]:(almPad(p)?`<span style="color:#9aa4ab;font-style:italic">${d}</span>`:'');

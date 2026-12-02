@@ -404,3 +404,5 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 
 .fEdQ{border:1.5px solid var(--line);background:#fff;border-radius:7px;padding:1px 5px;margin-left:4px;font-size:.8rem;line-height:1.3;vertical-align:middle}
 .tFolha .fHc{min-width:52px;padding:4px 2px;font-size:.85rem}
+
+button.amarelo{background:#f9a825;border-color:#f9a825;color:#1f2a30}
