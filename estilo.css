@@ -472,3 +472,15 @@ body,body *{text-transform:uppercase!important}::placeholder{text-transform:uppe
 .fLbl{word-break:normal;overflow-wrap:normal;hyphens:none;font-size:.6rem!important;letter-spacing:0!important;min-width:0}
 /* v135: com tudo em maiúscula, letras um pouco menores (proporção) */
 html{font-size:14.5px}body{font-size:14.5px}button.grande{font-size:1.15rem!important;padding:20px 14px}.gTiles button{font-size:1rem}
+/* v136: busca e texto digitados no próprio campo, com ✕ (cancelar) e ✓ (ok); ajustes de tamanho com maiúsculas */
+.lsBuscaBox{display:flex;gap:5px;align-items:center}.lsBuscaBox .lsBusca{flex:1;min-width:0;width:auto}
+.lsX,.lsOk,.txX,.txOk{flex:none;width:34px;height:34px;border-radius:9px;border:0;color:#fff;font-weight:800;font-size:1rem;padding:0;display:flex;align-items:center;justify-content:center}
+.lsX,.txX{background:#c62828}.lsOk,.txOk{background:#2e7d32}
+.txWrap{display:flex;gap:5px;align-items:center;width:100%}.txWrap .txInline{flex:1;min-width:0;width:auto}
+.lsTodos button{font-size:.68rem;padding:4px 8px}
+.tFixo .diaria button,.tFixo .tdDia .diaria button{font-size:.72rem!important;padding:4px 2px!important;min-height:44px}
+.tDia td.nm{font-size:.78rem!important}.tDia td.nm small{font-size:.62rem!important}
+.tDia td.c small{font-size:.6rem}
+.gIniBar{font-size:.82rem}
+.modoAc button{font-size:.74rem!important;padding:6px 6px!important;white-space:nowrap}
+.uEdBt{width:auto!important;display:inline-flex!important;justify-content:center;align-self:flex-start;padding:7px 18px!important;font-size:.85rem!important}
