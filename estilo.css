@@ -391,4 +391,6 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area
 
 .tabTit{font-weight:800;font-size:.95rem;color:#37474f;margin:14px 0 6px}
 .tFixo{table-layout:fixed;width:100%}.tFixo .tdDia{padding:6px 4px!important}
-.tFixo .diaria button{font-size:.85rem;white-space:nowrap}
+.tFixo col.cN{width:36%}
+.tFixo .diaria{gap:5px}
+.tFixo .diaria button,.tFixo .tdDia .diaria button{white-space:normal;line-height:1.15;min-height:46px;font-size:.9rem;padding:4px 3px;overflow:visible}
