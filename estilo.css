@@ -453,3 +453,5 @@ button.amarelo{background:#f9a825;border-color:#f9a825;color:#1f2a30}
 /* v121: aviso do ponto pessoal */
 .ppCh{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.ppCh button{font-size:1.05rem;padding:12px 6px;font-weight:700}
 .ppObs{width:100%;min-height:3.4em;resize:none;font:inherit;font-size:1.05rem;line-height:1.35;padding:10px 12px;display:block;white-space:pre-wrap}
+
+.ppData{text-align:center;font-size:1.6rem;font-weight:800}
