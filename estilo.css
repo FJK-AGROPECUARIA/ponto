@@ -36,7 +36,7 @@ body.naInicio .voltarIni{display:none}
 /* ---------- início ---------- */
 .inicio{display:none;flex-direction:column;gap:14px;padding-top:6px;max-width:640px;width:100%;margin:0 auto}
 body.naInicio .inicio{display:flex}
-button.grande{font-size:1.9rem;padding:24px 14px;border-radius:16px;font-weight:700;border:0;color:#fff;display:flex;align-items:center;justify-content:center;gap:10px}
+button.grande{font-size:1.4rem;padding:22px 14px;border-radius:16px;font-weight:700;border:0;color:#fff;display:flex;align-items:center;justify-content:center;gap:10px}
 .gReg{background:#5c6770}.gGest{background:#11253d}
 .iniDisp{margin:0;text-align:center;font-size:.85rem;color:var(--muted)}.iniDisp b{color:var(--fg)}
 /* ---------- barra do caminho (clicar volta para a tela anterior) ---------- */
@@ -456,3 +456,8 @@ button.amarelo{background:#f9a825;border-color:#f9a825;color:#1f2a30}
 
 .ppData{text-align:center;font-size:1.6rem;font-weight:800}
 .ppDev{background:#f3f4f6;border-radius:10px;padding:8px 10px;font-size:.88rem;line-height:1.35;margin:4px 0}.ppDev small{color:#5d6b7a}
+/* v127: aparelho só de ponto pessoal: sem barra de menu nem voltar */
+body.soPess .gIniBar,body.soPess #btnVoltarIni,body.soPess #inicio{display:none!important}
+.chipsP{flex-wrap:nowrap!important}.chipsP button{font-size:.85rem;padding:6px 12px;flex:1 1 0;min-width:0}
+.chipsP button.selV{background:#c62828;color:#fff;border-color:#c62828}
+.tInfoAp{width:100%;font-size:.8rem;border-collapse:collapse}.tInfoAp td{padding:3px 4px;border-bottom:1px solid #eceef0;vertical-align:top;white-space:normal;word-break:break-word}.tInfoAp td:first-child{color:#5d6b7a;width:38%;font-weight:600}
