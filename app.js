@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='132';
+const VERSAO='133';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -326,6 +326,8 @@ function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloa
 window.addEventListener('resize',()=>fixaTitulos());
 function render(){setTimeout(fixaTitulos,0);setTimeout(()=>confereTrava(false),0);guardaOrdem();aplicaSoRegistro();if(tela!=='inicio'&&disp&&((perfil==='gest'&&!acesso().gest)||(perfil==='reg'&&!acesso().reg)||(perfil==='pess'&&!acesso().pess.length))){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
+/* v133: tudo que se digita no app fica em LETRA MAIÚSCULA */
+document.addEventListener('input',e=>{const t=e.target;if(!t||!(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&/^(text|search|)$/i.test(t.type||''))))return;const v=t.value,u=v.toLocaleUpperCase('pt-BR');if(v===u)return;let s=null,f=null;try{s=t.selectionStart;f=t.selectionEnd}catch(x){}t.value=u;try{if(s!=null)t.setSelectionRange(s,f)}catch(x){}},true);
 /* v118: ocupado = janela/teclado/lista aberta, campo em edição, ou mexeu no app nos últimos 2 minutos (aí espera para atualizar a versão ou redesenhar a tela) */
 var ULT_MEXEU=0;['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>{ULT_MEXEU=Date.now()},true));
 const ocupado=()=>{if(document.querySelector('.teclado,.fundo,.senhaFundo,.lista,.txInline input,.txIn'))return true;const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return true;if(document.documentElement.classList.contains('txOn'))return true;return Date.now()-ULT_MEXEU<120000};
