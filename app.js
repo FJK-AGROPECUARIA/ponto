@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='89';
+const VERSAO='90';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -270,7 +270,7 @@ const TELAS={
   gest:{tit:'Gestão',ic:'📊',pai:'inicio'},
   gdia:{tit:'Pontos do dia',ic:'📅',pai:'gest'},
   gfolha:{tit:'Pontos do mês',ic:'🗓',pai:'gest'},
-  grel:{tit:'Horas extras do mês',ic:'📈',pai:'gest'},
+  grel:{tit:'Horas/dias extras do mês',ic:'📈',pai:'gest'},
   gcad:{tit:'Cadastros',ic:'🗂',pai:'gest'},
   gfaz:{tit:'Fazendas',ic:'🏡',pai:'gcad'},
   gset:{tit:'Setores',ic:'🏷',pai:'gcad'},
@@ -690,7 +690,7 @@ function editarFuncDia(fid,dia){
 RENDER.gest=()=>`<div class="gTiles">
   <button data-ir="gdia" style="--c:#5c6770"><span class="gIc">📅</span><span>Pontos do dia</span></button>
   <button data-ir="gfolha" style="--c:#2c4f7c"><span class="gIc">🗓</span><span>Pontos do mês</span></button>
-  <button data-ir="grel" style="--c:#1f8f4e"><span class="gIc">📈</span><span>Horas extras do mês</span></button>
+  <button data-ir="grel" style="--c:#1f8f4e"><span class="gIc">📈</span><span>Horas/dias extras do mês</span></button>
   <button data-ir="gacerto" style="--c:#2e7d32"><span class="gIc">🧾</span><span>Folha mensal</span></button>
   <button data-ir="gvales" style="--c:#0e7c86"><span class="gIc">💵</span><span>Vales</span></button>
   <button data-ir="gcad" style="--c:#7b5e3b"><span class="gIc">🗂</span><span>Cadastros</span></button>
@@ -764,6 +764,16 @@ const RE={mes:mesDe(hoje()),setores:null,funcs:null,ord:{k:'nome',d:1}};
 ENTRAR.grel=()=>{filtroSet(RE,'fazendas',fazendas());filtroSet(RE,'setores',setores());filtroSet(RE,'funcs',funcs().map(f=>f.id))};
 const relFiltro=f=>RE.fazendas.has(fz(f))&&RE.setores.has(st(f));
 const relFOps=()=>funcs().filter(relFiltro).map(f=>[f.id,nomeFz(f)]);
+/* salário fixo/diária: dias previstos (seg–sex 1, sábado ½, sem domingo e feriado, até hoje) × dias trabalhados */
+function diasFixo(f,mes){const ini=autoTrab(f)?(f.autoIni||AUTO_INI0):inicioFunc(f.id),t={prev:0,dias:0,comp:0,meio:0,faltas:0,mais:0,menos:0,saldo:0};
+  diasDoMes(mes).forEach(d=>{const s=sitFixo(f,d),pv=d<=hoje()&&d>=ini&&dow(d)!==0&&!feriado(d)?(dow(d)===6?0.5:1):0,v=valDia(s);
+    t.prev+=pv;t.dias+=v;if(s==='trab')t.comp++;if(s==='meio')t.meio++;if(s==='falta')t.faltas++;const df=v-pv;if(df>0)t.mais+=df;else t.menos-=df});
+  t.saldo=t.dias-t.prev;return t}
+const totF=LF=>{const T={prev:0,dias:0,faltas:0,mais:0,menos:0,saldo:0};LF.forEach(({t})=>Object.keys(T).forEach(k=>T[k]+=t[k]));return T};
+const sD=v=>v>0?'+'+nDia(v):v<0?'−'+nDia(-v):'0';
+function linhasRelF(){ENTRAR.grel();const L=funcs().filter(f=>!marcaPonto(f)&&relFiltro(f)&&RE.funcs.has(f.id)).map(f=>({f,t:diasFixo(f,RE.mes)})).filter(x=>x.f.ativo!==false||x.t.dias||x.t.faltas);
+  const o=RE.ord,v=x=>o.k==='setor'?st(x.f)+x.f.nome:o.k==='fazenda'?fz(x.f)+st(x.f)+x.f.nome:typeof x.t[o.k]==='number'?x.t[o.k]:x.f.nome;
+  return L.sort((a,b)=>{const p=v(a),q=v(b);return (typeof p==='number'&&typeof q==='number'?p-q:String(p).localeCompare(String(q),'pt-BR'))*o.d})}
 function linhasRel(){
   ENTRAR.grel();const L=funcs().filter(f=>marcaPonto(f)&&relFiltro(f)&&RE.funcs.has(f.id)).map(f=>({f,t:resumoMes(f.id,RE.mes)}))
     .filter(x=>x.f.ativo!==false||x.t.dias||x.t.faltas);
@@ -773,11 +783,17 @@ function linhasRel(){
 RENDER.grel=()=>{
   ENTRAR.grel();const fOps=relFOps();
   const L=linhasRel(),T={dias:0,faltas:0,trab:0,heU:0,heE:0,menos:0,saldo:0,semReg:0};L.forEach(({t})=>Object.keys(T).forEach(k=>T[k]+=t[k]));
+  const LF=linhasRelF(),TF=totF(LF);
   return `<section class="panel"><div class="filtros">${navMes(RE.mes)}${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(RE.fazendas,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(RE.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(RE.funcs,fOps,'Funcionário'))}</div>${botoesExp()}
    ${L.length?`<div><div class="relCab">Horas extras · ${mesNome(RE.mes)}<small>Funcionários · FJK${RE.mes===mesDe(hoje())?' · até hoje':''}</small></div><div class="tablebox"><table><thead><tr>${th('Nome','nome',RE.ord)}${th('Fazenda','fazenda',RE.ord)}${th('Setor','setor',RE.ord)}${th('Dias','dias',RE.ord,'c')}${th('Faltas','faltas',RE.ord,'c')}${th('Sem lanç.','semReg',RE.ord,'c')}${th('Trabalhadas','trab',RE.ord,'c')}${th('Extras úteis','heU',RE.ord,'c')}${th('Extras dom./fer.','heE',RE.ord,'c')}${th('A menos','menos',RE.ord,'c')}${th('Saldo','saldo',RE.ord,'c')}</tr></thead><tbody>
     ${L.map(({f,t})=>`<tr data-a="rFunc" data-f="${f.id}" style="cursor:pointer"><td><b>${esc(f.nome)}</b></td><td>${esc(fzC(f))}</td><td>${esc(st(f))}</td><td class="c">${t.dias}</td><td class="c ${t.faltas?'neg':''}">${t.faltas}</td><td class="c ${t.semReg?'neg':''}">${t.semReg}</td><td class="c">${hm(t.trab)}</td><td class="c pos">${hm(t.heU)}</td><td class="c pos">${hm(t.heE)}</td><td class="c ${t.menos?'neg':''}">${hm(t.menos)}</td><td class="c ${clsS(t.saldo)}">${hmS(t.saldo)}</td></tr>`).join('')}
     <tr class="tot"><td>TOTAL</td><td></td><td></td><td class="c">${T.dias}</td><td class="c">${T.faltas}</td><td class="c">${T.semReg}</td><td class="c">${hm(T.trab)}</td><td class="c">${hm(T.heU)}</td><td class="c">${hm(T.heE)}</td><td class="c">${hm(T.menos)}</td><td class="c">${hmS(T.saldo)}</td></tr></tbody></table></div></div>
-    <p class="note">Toque num funcionário para abrir a folha do mês. Extras úteis = acima da jornada de segunda a sábado; extras dom./fer. = horas trabalhadas em domingos e feriados. O Excel traz o resumo e a folha de cada funcionário.</p>`:'<div class="vazioMsg">Nada neste filtro.</div>'}</section>`;
+    <p class="note">Toque num funcionário para abrir a folha do mês. Extras úteis = acima da jornada de segunda a sábado; extras dom./fer. = horas trabalhadas em domingos e feriados. O Excel traz o resumo e a folha de cada funcionário.</p>`:''}
+   ${LF.length?`<div><div class="relCab">Dias · salário fixo e diária · ${mesNome(RE.mes)}<small>Funcionários · FJK${RE.mes===mesDe(hoje())?' · até hoje':''}</small></div><div class="tablebox"><table><thead><tr>${th('Nome','nome',RE.ord)}${th('Fazenda','fazenda',RE.ord)}${th('Setor','setor',RE.ord)}${th('Previstos','prev',RE.ord,'c')}${th('Trabalhados','dias',RE.ord,'c')}${th('Faltas','faltas',RE.ord,'c')}${th('A mais','mais',RE.ord,'c')}${th('A menos','menos',RE.ord,'c')}${th('Saldo','saldo',RE.ord,'c')}</tr></thead><tbody>
+    ${LF.map(({f,t})=>`<tr data-a="rFunc" data-f="${f.id}" style="cursor:pointer"><td><b>${esc(f.nome)}</b><small>${diarista(f)?'diarista':'salário fixo'}</small></td><td>${esc(fzC(f))}</td><td>${esc(st(f))}</td><td class="c">${nDia(t.prev)}</td><td class="c">${nDia(t.dias)}</td><td class="c ${t.faltas?'neg':''}">${t.faltas}</td><td class="c ${t.mais?'pos':''}">${t.mais?'+'+nDia(t.mais):'0'}</td><td class="c ${t.menos?'neg':''}">${t.menos?'−'+nDia(t.menos):'0'}</td><td class="c ${clsS(t.saldo)}"><b>${sD(t.saldo)}</b></td></tr>`).join('')}
+    <tr class="tot"><td>TOTAL</td><td></td><td></td><td class="c">${nDia(TF.prev)}</td><td class="c">${nDia(TF.dias)}</td><td class="c">${TF.faltas}</td><td class="c">${TF.mais?'+'+nDia(TF.mais):'0'}</td><td class="c">${TF.menos?'−'+nDia(TF.menos):'0'}</td><td class="c">${sD(TF.saldo)}</td></tr></tbody></table></div></div>
+    <p class="note">Valores em dias. Previstos = segunda a sexta 1 dia e sábado ½ dia (sem domingos e feriados)${RE.mes===mesDe(hoje())?', até hoje':''}. A mais = sábado completo, domingo ou feriado trabalhado; a menos = faltas e meio dia de segunda a sexta. Saldo = trabalhados − previstos. Toque num funcionário para ver os dias do mês.</p>`:''}
+   ${!L.length&&!LF.length?'<div class="vazioMsg">Nada neste filtro.</div>':''}</section>`;
 };
 function acaoRel(a,b){
   if(a==='mPasso'){RE.mes=somaMes(RE.mes,Number(b.dataset.n));render();return}
@@ -1484,17 +1500,24 @@ function abaFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),L=F.linhas
   const L=F.linhas.map(l=>l.map((v,i)=>i===0||i===7?{v}:hx(v)));
   L.push([],[{v:'Dias trabalhados',s:9},{v:t.dias,s:7}],[{v:'Faltas',s:9},{v:t.faltas,s:7}],[{v:'Dias sem lançamento',s:9},{v:t.semReg,s:7}],[{v:'Horas trabalhadas',s:9},{v:t.trab/1440,s:16}],[{v:'Extras dias úteis',s:9},{v:t.heU/1440,s:16}],[{v:'Extras dom./feriados',s:9},{v:t.heE/1440,s:16}],[{v:'Horas a menos',s:9},{v:t.menos/1440,s:16}],[{v:'Saldo do mês',s:9},{v:hmS(t.saldo),s:6}]);
   return [f.nome,['Dia','Entrada','Alm. início','Alm. fim','Saída','Trabalhadas','Extra','Obs.'],L,[11,10,11,10,10,12,10,40]]}
-function exportarRel(tipo){const L=linhasRel();if(!L.length){toast('Nada neste filtro');return}const nome=`Horas extras ${mesTxt(RE.mes).replace('/','-')}`;
+function exportarRel(tipo){const L=linhasRel(),LF=linhasRelF();if(!L.length&&!LF.length){toast('Nada neste filtro');return}const nome=`Horas e dias extras ${mesTxt(RE.mes).replace('/','-')}`,TF=totF(LF);
+  const resF={cab:`Dias · salário fixo e diária · ${mesNome(RE.mes)}`,cols:[['Nome',280,'l'],['Fazenda',190,'l'],['Setor',170,'l'],['Previstos',110,'c'],['Trabalhados',130,'c'],['Faltas',80,'c'],['A mais',100,'c'],['A menos',100,'c'],['Saldo',100,'c']],
+    linhas:LF.map(({f,t})=>[f.nome,fzC(f),st(f),nDia(t.prev),nDia(t.dias),String(t.faltas),t.mais?'+'+nDia(t.mais):'0',t.menos?'−'+nDia(t.menos):'0',sD(t.saldo)]),
+    cores:LF.map(({t})=>[null,null,null,null,null,t.faltas?'#c62828':null,t.mais?'#2e7d32':null,t.menos?'#c62828':null,t.saldo>0?'#2e7d32':t.saldo<0?'#c62828':null]),total:['TOTAL','','',nDia(TF.prev),nDia(TF.dias),String(TF.faltas),TF.mais?'+'+nDia(TF.mais):'0',TF.menos?'−'+nDia(TF.menos):'0',sD(TF.saldo)]};
   const cols=[['Nome',280,'l'],['Fazenda',190,'l'],['Setor',170,'l'],['Dias',70,'c'],['Faltas',80,'c'],['Trabalhadas',140,'c'],['Extras úteis',140,'c'],['Extras dom./fer.',160,'c'],['A menos',110,'c'],['Saldo',110,'c']];
   const T={dias:0,faltas:0,trab:0,heU:0,heE:0,menos:0,saldo:0};L.forEach(({t})=>Object.keys(T).forEach(k=>T[k]+=t[k]));
   const res={cab:`Resumo · ${mesNome(RE.mes)}`,cols,linhas:L.map(({f,t})=>[f.nome,fzC(f),st(f),String(t.dias),String(t.faltas),hm(t.trab),hm(t.heU),hm(t.heE),hm(t.menos),hmS(t.saldo)]),
     cores:L.map(({t})=>[null,null,null,null,t.faltas?'#c62828':null,null,'#2e7d32','#2e7d32',t.menos?'#c62828':null,t.saldo>0?'#2e7d32':t.saldo<0?'#c62828':null]),total:['TOTAL','','',String(T.dias),String(T.faltas),hm(T.trab),hm(T.heU),hm(T.heE),hm(T.menos),hmS(T.saldo)]};
   if(tipo==='xls'){const R=L.map(({f,t})=>[{v:f.nome},{v:fzC(f)},{v:st(f)},{v:t.dias,s:4},{v:t.faltas,s:4},{v:t.semReg,s:4},{v:t.trab/1440,s:16},{v:t.heU/1440,s:16},{v:t.heE/1440,s:16},{v:t.menos/1440,s:16},{v:hmS(t.saldo),s:5}]);
     R.push([{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:T.dias,s:7},{v:T.faltas,s:7},{v:'',s:9},{v:T.trab/1440,s:18},{v:T.heU/1440,s:18},{v:T.heE/1440,s:18},{v:T.menos/1440,s:18},{v:hmS(T.saldo),s:6}]);
-    return gExcel(nome,[['Resumo',['Nome','Fazenda','Setor','Dias trabalhados','Faltas','Sem lançamento','Horas trabalhadas','Extras dias úteis','Extras dom./feriados','Horas a menos','Saldo do mês'],R,[30,18,18,10,8,10,12,12,14,12,12]],...L.map(({f})=>abaFolha(f,RE.mes))])}
-  if(tipo==='img')return enviarImg(`Horas extras · ${mesNome(RE.mes)}`,[res],nome,false);
+    const RF=LF.map(({f,t})=>[{v:f.nome},{v:fzC(f)},{v:st(f)},{v:diarista(f)?'Diarista':'Salário fixo'},{v:t.prev,s:5},{v:t.dias,s:5},{v:t.faltas,s:5},{v:t.mais,s:5},{v:t.menos,s:5},{v:t.saldo,s:5}]);
+    if(RF.length)RF.push([{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:TF.prev,s:9},{v:TF.dias,s:9},{v:TF.faltas,s:9},{v:TF.mais,s:9},{v:TF.menos,s:9},{v:TF.saldo,s:9}]);
+    return gExcel(nome,[...(L.length?[['Horas',['Nome','Fazenda','Setor','Dias trabalhados','Faltas','Sem lançamento','Horas trabalhadas','Extras dias úteis','Extras dom./feriados','Horas a menos','Saldo do mês'],R,[30,18,18,10,8,10,12,12,14,12,12]]]:[]),
+      ...(RF.length?[['Dias (fixo e diária)',['Nome','Fazenda','Setor','Tipo','Previstos','Trabalhados','Faltas','A mais','A menos','Saldo (dias)'],RF,[30,18,18,14,10,11,8,9,9,11]]]:[]),...L.map(({f})=>abaFolha(f,RE.mes)),...LF.map(({f})=>abaFolha(f,RE.mes))])}
+  const secs=[...(L.length?[res]:[]),...(LF.length?[resF]:[])];
+  if(tipo==='img')return enviarImg(`Horas/dias extras · ${mesNome(RE.mes)}`,secs,nome,false);
   // PDF: resumo + a folha de cada funcionário (uma por página)
-  const pags=[{tit:`Horas extras · ${mesNome(RE.mes)}`,sec:[res]},...L.map(({f})=>({tit:`Folha de ponto · ${mesNome(RE.mes)}`,sec:secoesFolha(f,RE.mes)}))];
+  const pags=[{tit:`Horas/dias extras · ${mesNome(RE.mes)}`,sec:secs},...L.concat(LF).map(({f})=>({tit:`Folha de ponto · ${mesNome(RE.mes)}`,sec:secoesFolha(f,RE.mes)}))];
   pdfVarias(pags,nome);
 }
 /* hora "07:00" → fração do dia (Excel); "+1:30" → saldo; vazio → '' */
