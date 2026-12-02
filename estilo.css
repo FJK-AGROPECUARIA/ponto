@@ -449,3 +449,7 @@ button.amarelo{background:#f9a825;border-color:#f9a825;color:#1f2a30}
 .ppResolv{font-size:.75rem;padding:2px 8px;border-radius:6px;border:0;background:#1f8f4e;color:#fff;margin-left:4px}
 .tPess td{vertical-align:middle}.tPess tr.lnConf td{background:#fbd5d5!important;color:#b3261e}
 .ppBadge{background:#c62828;color:#fff;border-radius:10px;padding:0 7px;font-size:.8rem;margin-left:4px}
+
+/* v121: aviso do ponto pessoal */
+.ppCh{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.ppCh button{font-size:1.05rem;padding:12px 6px;font-weight:700}
+.ppObs{width:100%;min-height:3.4em;resize:none;font:inherit;font-size:1.05rem;line-height:1.35;padding:10px 12px;display:block;white-space:pre-wrap}
