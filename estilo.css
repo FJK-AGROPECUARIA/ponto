@@ -11,7 +11,7 @@
 html{padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
 html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.4}
-body.travado{overflow:hidden}
+body.travado{overflow:hidden;position:fixed;left:0;right:0;width:100%}
 .wrap{max-width:100%;margin:0 auto;padding-block:14px 48px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
 @media (min-width:900px){.wrap{padding-left:24px;padding-right:24px}}
 body.comteclado .wrap{padding-bottom:340px}
@@ -413,3 +413,5 @@ button.amarelo{background:#f9a825;border-color:#f9a825;color:#1f2a30}
 
 .sitBox{display:inline-flex;align-items:center;justify-content:center;min-width:150px;min-height:38px;padding:3px;border:2px dashed #9aa4ab;border-radius:10px;background:#fff;cursor:pointer}
 .sitBox .sitFx{width:100%}
+
+.fundo{overscroll-behavior:contain}.janela{-webkit-overflow-scrolling:touch}

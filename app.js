@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='115';
+const VERSAO='116';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -325,12 +325,17 @@ const ENTRAR={},RENDER={};
 const ocupado=()=>!!document.querySelector('.teclado,.fundo,.lista');
 
 /* ---------- janelas (quadro no padrão do sistema) ---------- */
+/* trava a tela de trás de verdade (no iPhone só overflow:hidden não basta: arrastar movia a página por baixo e a janela/botões saíam do lugar) */
+function travarTela(){const b=document.body;if(b.classList.contains('travado'))return;const y=window.scrollY||0;b.dataset.travY=y;b.style.top=(-y)+'px';b.classList.add('travado')}
+function destravarTela(){const b=document.body;if(!b.classList.contains('travado'))return;const y=Number(b.dataset.travY||0);b.classList.remove('travado');b.style.top='';window.scrollTo(0,y)}
 function janela(html,montar,obrig){
   const f=document.createElement('div');f.className='fundo';f.innerHTML=`<div class="janela"><button class="jFechar" aria-label="Fechar">✕</button>${html}</div>`;
-  document.body.appendChild(f);document.body.classList.add('travado');
-  const fechar=()=>{f.remove();fecharTec();if(!document.querySelector('.fundo'))document.body.classList.remove('travado')};
+  document.body.appendChild(f);travarTela();
+  const fechar=()=>{f.remove();fecharTec();if(!document.querySelector('.fundo'))destravarTela()};
   f.querySelector('.jFechar').onclick=fechar;if(obrig)f.querySelector('.jFechar').remove();
   let desceuFundo=false;f.addEventListener('pointerdown',e=>{desceuFundo=e.target===f&&!toqueFora});
+  /* arrastar fora da janela não rola nada; dentro dela rola só a janela */
+  f.addEventListener('touchmove',e=>{if(!e.target.closest('.janela'))e.preventDefault()},{passive:false});
   f.addEventListener('click',e=>{if(e.target===f&&desceuFundo&&!obrig)fechar();desceuFundo=false});
   if(montar)montar(f.querySelector('.janela'),fechar);return fechar;
 }
@@ -338,7 +343,7 @@ function perguntar(tit,txt,sim,cor,ok){janela(`<h3>${esc(tit)}</h3>${txt?`<p cla
   (j,fechar)=>{j.querySelector('[data-j=n]').onclick=fechar;j.querySelector('[data-j=s]').onclick=()=>{fechar();ok()}})}
 const confirmarExcluir=(txt,ok)=>perguntar('Confirmar exclusão',txt,'Excluir','#c62828',ok);
 function aviso(tit,txt){janela(`<h3>${esc(tit)}</h3><p class="note">${txt}</p><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,f)=>j.querySelector('[data-j=ok]').onclick=f)}
-function fecharTudo(){document.querySelectorAll('.fundo,.lista').forEach(x=>x.remove());fecharTec();document.body.classList.remove('travado')}
+function fecharTudo(){document.querySelectorAll('.fundo,.lista').forEach(x=>x.remove());fecharTec();destravarTela()}
 
 /* ---------- teclado próprio (celular/tablet); no computador, teclado do computador ---------- */
 let TEC=null;
@@ -505,8 +510,8 @@ function ordenar(ord,k){if(ord.k===k)ord.d=-ord.d;else{ord.k=k;ord.d=1}}
 function pedirSenha(tit,senha){return new Promise(res=>{fecharTec();let v='';
   const fu=document.createElement('div');fu.className='senhaFundo';const t=document.createElement('div');t.className='teclado tecSenha';
   t.innerHTML=`<div class="tecTopo"><span>${esc(tit)}</span><b class="sVal"></b></div><div class="tecGrade">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-s="${n}">${n}</button>`).join('')}<button class="tecSec" data-s="c">Cancelar</button><button data-s="0">0</button><button class="tecSec" data-s="x">⌫</button></div><div class="tecAcoes1"><button class="tecOk" data-s="ok">Entrar</button></div>`;
-  document.body.append(fu,t);document.body.classList.add('travado');
-  const fim=r=>{fu.remove();t.remove();document.removeEventListener('keydown',kd);if(!document.querySelector('.fundo'))document.body.classList.remove('travado');res(r)};
+  document.body.append(fu,t);travarTela();
+  const fim=r=>{fu.remove();t.remove();document.removeEventListener('keydown',kd);if(!document.querySelector('.fundo'))destravarTela();res(r)};
   const mostrar=()=>t.querySelector('.sVal').textContent=v?'●'.repeat(v.length)+'○'.repeat(Math.max(0,senha.length-v.length)):'—';mostrar();
   const testa=()=>{if(v===senha)fim(true);else if(v.length>=senha.length){toast('Senha incorreta');v='';mostrar()}};
   t.addEventListener('pointerdown',e=>e.preventDefault());
