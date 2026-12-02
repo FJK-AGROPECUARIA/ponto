@@ -462,7 +462,8 @@ body.soPess .gIniBar,body.soPess #btnVoltarIni,body.soPess #inicio{display:none!
 .chipsP button.selV{background:#c62828;color:#fff;border-color:#c62828}
 .tInfoAp{width:100%;font-size:.8rem;border-collapse:collapse}.tInfoAp td{padding:3px 4px;border-bottom:1px solid #eceef0;vertical-align:top;white-space:normal;word-break:break-word}.tInfoAp td:first-child{color:#5d6b7a;width:38%;font-weight:600}
 .tUsu td{vertical-align:middle}.tUsu td.uNome{cursor:pointer}.tUsu th{font-size:.6rem!important;line-height:1.15}
-.uOn{color:#1f8f4e;font-weight:800}.uOff{color:#b9c0c6}
+.uOn{color:#1f8f4e;font-weight:800}.uOff{color:#c62828;font-weight:800}
 .uCk{width:30px;height:30px;border-radius:7px;border:2px solid #9aa4ab;background:#fff;font-weight:800;font-size:1rem;padding:0;line-height:1;color:#fff}
 .uCk.on{background:#1f8f4e;border-color:#1f8f4e}.uCk.uPess{color:#1f8f4e;background:#fff;font-size:.85rem}.uCk.uPess.on{background:#1f8f4e;color:#fff}
 .uEdBt{display:inline-block;width:auto;padding:8px 16px;margin:2px 0 8px}
+.uCk.off{color:#c62828;border-color:#e0a3a3;background:#fff}.uCk.uPess.off{color:#c62828}
