@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='144';
+const VERSAO='145';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1847,13 +1847,15 @@ let PP_LOC=null;
 const PP_FOTO=k=>k==='ent'||k==='sai'; // v138: foto só na entrada e na saída final
 /* v143: depois da foto (ou do toque, quando não tem foto) pede a observação; OK sem escrever segue sem observação */
 function ppPedeObs(k,hora){return new Promise(ok=>{let feito=false;
-  janela(`<h3>${esc(PP_ETN[k])} · ${hora}</h3><div class="ppObsBox"><span class="rot">Observação (opcional)</span><textarea class="campo ppObsB" rows="2" placeholder="Se quiser, escreva aqui"></textarea></div><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,fq)=>{
+  janela(`<h3>${esc(PP_ETN[k])} · ${hora}</h3><div class="ppObsBox"><span class="rot">Observação (opcional)</span><textarea class="campo ppObsB" rows="2" placeholder="Se quiser, escreva aqui"></textarea></div><div class="jBtns"><button class="vermelho ppCanc" data-j="c">✕ Cancelar</button><button class="primary" data-j="ok">✓ Finalizar</button></div>`,(j,fq)=>{
+    j.querySelector('[data-j=c]').onclick=()=>{if(feito)return;feito=true;fq();ok(null)};
     j.querySelector('[data-j=ok]').onclick=()=>{if(feito)return;feito=true;const t=(j.querySelector('.ppObsB')||{}).value||'';fq();ok(t)}},true)})}
 function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); // já começa a buscar o local enquanto tira a foto
   const comFoto=PP_FOTO(k);let inp=null;
   const vai=async file=>{
     const quando=new Date(),dia=chave(quando),hora=pad(quando.getHours())+':'+pad(quando.getMinutes());
-    PP.obs=await ppPedeObs(k,hora);
+    const obsP=await ppPedeObs(k,hora);if(obsP===null){PP.obs='';render();return} // cancelou: não bate o ponto
+    PP.obs=obsP;
     janela(`<div class="ppSalvando"><div class="ppGira">⏳</div><b>Registrando o ponto…</b><span>Aguarde.</span></div>`,()=>{},true);
     let img=null;if(file){try{img=await reduzFoto(file)}catch(e){}}
     const loc=await PP_LOC;fecharTudo();
