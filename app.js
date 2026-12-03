@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='146';
+const VERSAO='147';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1493,17 +1493,17 @@ RENDER.gusu=()=>{const ap=vivos('aparelhos').filter(x=>(!UF.noms||UF.noms.has(x.
   const val=x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null;return {nome:String(x.nome||'').toLowerCase(),ativo:c.inativo?0:1,reg:(pv?(pv.reg!==undefined?!!pv.reg:true):c.reg)?1:0,gest:(pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest)?1:0,pess:pv&&Array.isArray(pv.pess)?pv.pess.length:0,avis:pv&&pv.avisar?1:0}[o.k]};
   if(o.k!=='nome'||o.d<0)ap.sort((x,y)=>{const a1=val(x),b1=val(y);return (a1<b1?-1:a1>b1?1:0)*o.d||String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})});
   const thU=(t,k,c)=>`<th class="${c||''} ${o.k===k?'ord':''}" data-uo="${k}" style="cursor:pointer"><span class="sa">${o.k===k?(o.d>0?'▲':'▼'):'⇅'}</span>${t}</th>`;
-  const cel=(id,k,on,txt)=>ed?`<td class="c"><button class="uCk ${on?'on':'off'}" data-ue="${k}" data-d="${id}">${on?'✓':'✕'}</button></td>`:`<td class="c">${on?`<span class="uOn">${txt||'✓'}</span>`:'<span class="uOff">✕</span>'}</td>`;
+  const cel=(id,k,on,txt)=>ed?`<td class="c"><button class="uCk ${on?'on':'off'}" data-ue="${k}" data-d="${id}">${on?(txt||'✓'):'✕'}</button></td>`:`<td class="c">${on?`<span class="uOn">${txt||'✓'}</span>`:'<span class="uOff">✕</span>'}</td>`;
   const nOps=vivos('aparelhos').slice().sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})).map(x=>[x.id,(x.nome||'')+' · '+(x.tipo||'')]);
   return `<section class="panel"><div class="filtros"><div class="fLin"><span class="fLbl">Nome</span><div class="fCaixa"><button class="campo" data-uf="nome"><span>${ufTxt(UF.noms,nOps)}</span><span>▾</span></button></div></div><div class="fLin"><span class="fLbl">Tipo de aparelho</span><div class="fCaixa"><button class="campo" data-uf="tipo"><span>${ufTxt(UF.tipos,tOps)}</span><span>▾</span></button></div></div>
     <div class="fLin"><span class="fLbl">Situação</span><div class="fCaixa"><button class="campo" data-uf="sit"><span>${ufTxt(UF.sits,UF_SITS)}</span><span>▾</span></button></div></div></div>
     ${ed?`<button class="verde uEdBt" data-uf="ed">🔒 Concluir edição</button>`:`<button class="amarelo uEdBt" data-uf="ed">✏️ Editar</button>`}
     ${ap.length?`<div class="tablebox"><table class="tFa tUsu"><thead><tr>${thU('Usuário','nome')}${thU('Ativo','ativo','c')}${thU('🗓️<br>Registro','reg','c')}${thU('📊<br>Gestão','gest','c')}${thU('⏱️<br>Pessoal','pess','c')}${thU('🔔<br>Aviso','avis','c')}</tr></thead><tbody>
     ${ap.map(x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null,pend=!c.inativo&&!c.reg&&!c.gest&&!c.pess.length,
-      reg=pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest=pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,nP=pv&&Array.isArray(pv.pess)?pv.pess.length:0;
+      reg=pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest=pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,nP=pv&&Array.isArray(pv.pess)?pv.pess.length:0,nFz=String(pv&&Array.isArray(pv.fazendas)?pv.fazendas.length:todasFazendas().length);
       return `<tr class="${pend?'lnPend uPendL':''}" style="${c.inativo?'opacity:.6':''}"><td class="uNome" data-a="perm" data-d="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')}${disp&&x.id===disp.id?' · este':''}</small>${pend?'<small class="neg">Aguardando liberação</small>':''}</td>
-        ${cel(x.id,'ativo',!c.inativo)}${cel(x.id,'reg',reg)}${cel(x.id,'gest',gest)}<td class="c">${ed?`<button class="uCk uPess ${nP?'on':'off'}" data-ue="pess" data-d="${x.id}">${nP||'✕'}</button>`:nP?`<span class="uOn">${nP}</span>`:'<span class="uOff">✕</span>'}</td>${cel(x.id,'avis',!!(pv&&pv.avisar))}</tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho com esses filtros.</p>'}
-    <p class="note">${ed?'Toque nos quadrados para marcar ou desmarcar. Em Pessoal, toque para escolher os funcionários. Toque no nome para abrir o cadastro completo.':'Toque no nome para abrir o cadastro completo do aparelho.'}</p>
+        ${cel(x.id,'ativo',!c.inativo)}${cel(x.id,'reg',reg,nFz)}${cel(x.id,'gest',gest,nFz)}<td class="c">${ed?`<button class="uCk uPess ${nP?'on':'off'}" data-ue="pess" data-d="${x.id}">${nP||'✕'}</button>`:nP?`<span class="uOn">${nP}</span>`:'<span class="uOff">✕</span>'}</td>${cel(x.id,'avis',!!(pv&&pv.avisar),nFz)}</tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho com esses filtros.</p>'}
+    <p class="note">${ed?'Toque nos quadrados para marcar. O número é a quantidade de fazendas (Registro, Gestão e Aviso) ou de funcionários (Pessoal); toque nele para ver, alterar ou tirar o acesso. Toque no nome para abrir o cadastro completo.':'Toque no nome para abrir o cadastro completo do aparelho.'}</p>
     <button data-a="meuDisp">✏️ Alterar a identificação deste aparelho</button></section>`};
 /* v131: edição rápida em Usuários (quadrados de marcar em cada aparelho) */
 function salvaPermRapida(id,k){const pp=db.cad['perm-'+id],pv=pp&&!pp.del?pp:null,c=acessoDe(id);
@@ -1516,22 +1516,27 @@ function salvaPermRapida(id,k){const pp=db.cad['perm-'+id],pv=pp&&!pp.del?pp:nul
   const semFz=!pv||(Array.isArray(r.fazendas)&&!r.fazendas.length);
   if(((k==='reg'&&r.reg)||(k==='gest'&&r.gest)||(k==='avis'&&r.avisar&&semFz))){escolherFazendasAp(id,pv?r.fazendas:[],{reg:'🗓️ Registro de Ponto',gest:'📊 Gestão',avis:'🔔 Aviso'}[k],fz=>{r.fazendas=fz;grava()});return}
   grava()}
-function escolherFazendasAp(id,atual,oque,ok){const ap=db.aparelhos[id]||{},todas=todasFazendas(),sel=new Set(atual===null||atual===undefined?todas:todas.filter(n=>atual.some(x=>chaveFz(x)===chaveFz(n))));
+function escolherFazendasAp(id,atual,oque,ok,tirar){const ap=db.aparelhos[id]||{},todas=todasFazendas(),sel=new Set(atual===null||atual===undefined?todas:todas.filter(n=>atual.some(x=>chaveFz(x)===chaveFz(n))));
   const html=()=>`<h3>Fazendas liberadas</h3><p class="note" style="margin:0 0 6px">${esc(ap.nome||'')} · ${esc(oque)}: marque as fazendas que este aparelho vê e lança.</p>
     ${todas.length>1?`<div class="lsTodos"><button class="on" data-z="todos">Marcar todos</button><button class="off" data-z="nenhum">Desmarcar todos</button></div>`:''}
     <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:none;min-width:0"><div class="lsOps">${todas.map(n=>`<button class="lsOp ${sel.has(n)?'sel':''}" data-z="op" data-v="${esc(n)}"><span class="ck">${sel.has(n)?'✓':''}</span>${esc(n)}</button>`).join('')}</div></div>
-    <div class="jBtns"><button data-z="c">Cancelar</button><button class="primary" data-z="s">Salvar</button></div>`;
+    ${tirar?`<p class="note" style="margin:6px 0 0">As fazendas valem para Registro, Gestão e Aviso deste aparelho.</p>`:''}<div class="jBtns">${tirar?`<button class="vermelho ppCanc" data-z="x">✕ Tirar acesso</button>`:''}<button data-z="c">Cancelar</button><button class="primary" data-z="s">Salvar</button></div>`;
   janela(html(),(j,fq)=>{const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fq};
     j.addEventListener('click',e=>{const x=e.target.closest('[data-z]');if(!x)return;const q=x.dataset.z;
       if(q==='todos'){todas.forEach(n=>sel.add(n));redes();return}if(q==='nenhum'){sel.clear();redes();return}
       if(q==='op'){const v=x.dataset.v;sel.has(v)?sel.delete(v):sel.add(v);redes();return}
       if(q==='c'){fq();return}
+      if(q==='x'){fq();if(tirar)tirar();return}
       if(q==='s'){if(!sel.size){toast('Marque pelo menos uma fazenda');return}fq();ok(sel.size===todas.length?null:[...sel])}})})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-uo]');if(!b||tela!=='gusu')return;const k=b.dataset.uo,o=UF.ord||{k:'nome',d:1};UF.ord={k,d:o.k===k?-o.d:(k==='nome'?1:-1)};render()});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-uf="ed"],[data-ue]');if(!b||tela!=='gusu')return;
   if(b.dataset.uf==='ed'){if(!UF.ed&&!await liberarEdicao())return;UF.ed=!UF.ed;render();return}
   if(b.dataset.ue==='pess'){ppEscolher(b.dataset.d);return}
-  salvaPermRapida(b.dataset.d,b.dataset.ue)});
+  const k=b.dataset.ue,id=b.dataset.d;
+  if(['reg','gest','avis'].includes(k)&&b.classList.contains('on')){ // v147: marcado abre as fazendas (não desmarca direto)
+    const pp=db.cad['perm-'+id],pv=pp&&!pp.del?pp:null;
+    escolherFazendasAp(id,pv?pv.fazendas:null,{reg:'🗓️ Registro de Ponto',gest:'📊 Gestão',avis:'🔔 Aviso'}[k],fz=>{const r=Object.assign({},db.cad['perm-'+id],{fazendas:fz});delete r.del;salvarReg('cad',r);aplicaSoRegistro();const y=window.scrollY;render();window.scrollTo(0,y)},()=>salvaPermRapida(id,k));return}
+  salvaPermRapida(id,k)});
 /* só a escolha dos funcionários do ponto pessoal daquele aparelho */
 function ppEscolher(id){const ap=db.aparelhos[id];if(!ap)return;const pp=db.cad['perm-'+id],pv=pp&&!pp.del?pp:null,pess=new Set(pv&&Array.isArray(pv.pess)?pv.pess:[]);let busca='';
   const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
