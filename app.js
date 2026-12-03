@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='143';
+const VERSAO='144';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1501,7 +1501,7 @@ RENDER.gusu=()=>{const ap=vivos('aparelhos').filter(x=>(!UF.noms||UF.noms.has(x.
     ${ap.length?`<div class="tablebox"><table class="tFa tUsu"><thead><tr>${thU('Usuário','nome')}${thU('Ativo','ativo','c')}${thU('🗓️<br>Registro','reg','c')}${thU('📊<br>Gestão','gest','c')}${thU('⏱️<br>Pessoal','pess','c')}${thU('🔔<br>Aviso','avis','c')}</tr></thead><tbody>
     ${ap.map(x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null,pend=!c.inativo&&!c.reg&&!c.gest&&!c.pess.length,
       reg=pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest=pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,nP=pv&&Array.isArray(pv.pess)?pv.pess.length:0;
-      return `<tr class="${pend?'lnPend':''}" style="${c.inativo?'opacity:.6':''}"><td class="uNome" data-a="perm" data-d="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')}${disp&&x.id===disp.id?' · este':''}</small>${pend?'<small class="neg">Aguardando liberação</small>':''}</td>
+      return `<tr class="${pend?'lnPend uPendL':''}" style="${c.inativo?'opacity:.6':''}"><td class="uNome" data-a="perm" data-d="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')}${disp&&x.id===disp.id?' · este':''}</small>${pend?'<small class="neg">Aguardando liberação</small>':''}</td>
         ${cel(x.id,'ativo',!c.inativo)}${cel(x.id,'reg',reg)}${cel(x.id,'gest',gest)}<td class="c">${ed?`<button class="uCk uPess ${nP?'on':'off'}" data-ue="pess" data-d="${x.id}">${nP||'✕'}</button>`:nP?`<span class="uOn">${nP}</span>`:'<span class="uOff">✕</span>'}</td>${cel(x.id,'avis',!!(pv&&pv.avisar))}</tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho com esses filtros.</p>'}
     <p class="note">${ed?'Toque nos quadrados para marcar ou desmarcar. Em Pessoal, toque para escolher os funcionários. Toque no nome para abrir o cadastro completo.':'Toque no nome para abrir o cadastro completo do aparelho.'}</p>
     <button data-a="meuDisp">✏️ Alterar a identificação deste aparelho</button></section>`};
