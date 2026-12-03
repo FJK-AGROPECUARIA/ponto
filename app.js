@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='155';
+const VERSAO='156';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -365,7 +365,7 @@ function fecharTudo(){document.querySelectorAll('.fundo,.lista').forEach(x=>x.re
 
 /* ---------- teclado próprio (celular/tablet); no computador, teclado do computador ---------- */
 let TEC=null;
-function fecharTec(adiar){if(TEC){if(TEC.modo==='txt'){const i=TEC.el.querySelector('.txIn');TEC.el.remove();if(adiar)setTimeout(()=>{if(!TEC||TEC.modo!=='txt')document.documentElement.classList.remove('txOn')},450);else document.documentElement.classList.remove('txOn');if(TEC.alvo)TEC.alvo.classList.remove('ativo');TEC=null;if(i)i.blur();return}TEC.el.remove();if(TEC.alvo)TEC.alvo.classList.remove('ativo');TEC=null;
+function fecharTec(adiar){if(TEC){if(TEC.modo==='txt'){const i=TEC.el.querySelector('.txIn');TEC.el.remove();if(adiar)setTimeout(()=>{if(!TEC||TEC.modo!=='txt')document.documentElement.classList.remove('txOn')},450);else document.documentElement.classList.remove('txOn');if(TEC.alvo)TEC.alvo.classList.remove('ativo');TEC=null;if(i)i.blur();return}TEC.el.remove();if(TEC.wr){TEC.wr.remove();if(TEC.alvo)TEC.alvo.style.display=''}if(TEC.alvo)TEC.alvo.classList.remove('ativo');TEC=null;
   // fechando por um toque fora: a tela só volta ao lugar depois do toque (senão o toque cai em outro lugar)
   if(adiar)setTimeout(()=>{if(!TEC)document.body.classList.remove('comteclado')},450);else document.body.classList.remove('comteclado')}}
 const fmtHora=b=>{if(!b)return '';if(b.length<=2)return b+':00';const h=b.slice(0,b.length-2),m=b.slice(-2);return h+':'+m};
@@ -380,7 +380,7 @@ function mostrarAlvo(alvo,tec){if(!alvo||!document.body.contains(alvo))return;co
 function abrirTec(op){
   if(TEC&&TEC.modo==='num'&&TEC.alvo&&TEC.alvoHTML!=null)TEC.alvo.innerHTML=TEC.alvoHTML; // trocou de campo sem OK: volta o valor anterior
   fecharTec();
-  if(op.tipo==='abc'&&TOUCH)return abrirTexto(op);
+  if(op.tipo==='abc'&&(TOUCH||(op.alvo&&op.alvo.classList&&op.alvo.classList.contains('campo')&&document.body.contains(op.alvo))))return abrirTexto(op); // v156: no computador também digita no próprio campo
   const el=document.createElement('div');el.className='teclado';document.body.appendChild(el);document.body.classList.add('comteclado');
   TEC={el,op,buf:op.tipo==='hora'?'':op.moeda?(TOUCH?(op.valor?String(Math.round(op.valor*100)):''):(op.valor?brl(op.valor):'')):(op.valor||''),limpo:false,modo:op.tipo==='abc'?'abc':'num',ac:false,alvo:op.alvo,alvoHTML:op.alvo?op.alvo.innerHTML:null};
   if(op.alvo){op.alvo.classList.add('ativo');mostrarAlvo(op.alvo,el);setTimeout(()=>mostrarAlvo(op.alvo,el),250)}
@@ -426,6 +426,16 @@ function alturaTec(){if(!TEC)return;const h=TEC.el.offsetHeight;document.documen
 function mostra(){const o=TEC.op;if(o.moeda)return 'R$ '+brl(Number(TEC.buf||0)/100);if(o.tipo==='hora')return TEC.buf?fmtHora(TEC.buf):(!TEC.limpo&&o.valor)?o.valor:'--:--';return TEC.buf||' '}
 function desenhaTec(){
   const {el,op}=TEC;el.classList.remove('tecLet');const vz=!TEC.buf&&(op.tipo!=='hora'||TEC.limpo||!op.valor);
+  if(!TOUCH&&TEC.alvo&&document.body.contains(TEC.alvo)&&!(op.tipo==='hora'&&op.rapidos)){ // v156: computador digita direto no próprio campo, com ✕ e ✓ ao lado
+    const al=TEC.alvo;el.style.display='none';document.body.classList.remove('comteclado');if(op.tipo==='hora')TEC.buf=(op.valor||'').replace(/\D/g,'');
+    const i=document.createElement('input');i.type='text';i.className=(al.className||'').replace(/\bativo\b/,'')+' txInline';i.value=op.tipo==='hora'?(op.valor||''):TEC.buf;if(op.tipo==='hora')i.placeholder='07:00';
+    al.style.display='none';const wr=document.createElement('div');wr.className='txWrap';wr.appendChild(i);wr.insertAdjacentHTML('beforeend','<button type="button" class="txX" aria-label="Cancelar">✕</button><button type="button" class="txOk" aria-label="OK">✓</button>');al.after(wr);TEC.wr=wr;
+    wr.querySelectorAll('button').forEach(x=>x.addEventListener('pointerdown',ev=>ev.preventDefault()));
+    wr.querySelector('.txOk').onclick=ev=>{ev.stopPropagation();if(TEC&&TEC.wr===wr)tecOk()};wr.querySelector('.txX').onclick=ev=>{ev.stopPropagation();if(TEC&&TEC.wr===wr)tecCancelar()};
+    i.oninput=()=>{TEC.buf=op.tipo==='hora'?i.value.replace(/\D/g,'').slice(0,4):i.value;if(op.ao)op.ao(TEC.buf)};
+    i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tecOk()}if(e.key==='Escape')tecCancelar()};
+    i.onblur=()=>setTimeout(()=>{if(TEC&&TEC.wr===wr&&!wr.contains(document.activeElement)){if(!tecOk())tecCancelar()}},120);
+    setTimeout(()=>{i.focus();i.select()},30);return}
   if(!TOUCH){ // computador: digita no teclado do computador
     el.innerHTML=`<div class="tecTopo"><span>${esc(op.tit)}</span></div><div class="tecPc"><input type="text" id="tecPc" value="${esc(op.tipo==='hora'?(op.valor||''):TEC.buf)}" placeholder="${op.tipo==='hora'?'07:00':''}"><button class="verde" data-k="ok">OK</button><button data-k="can">Cancelar</button></div>
       ${op.tipo==='hora'&&op.rapidos?`<div class="tecRap" style="margin-top:6px">${op.rapidos.map(r=>`<button data-k="r" data-v="${r}">${r}</button>`).join('')}${op.semAlm?'<button data-k="semAlm" class="tecSemAlm">🚫 Sem almoço</button>':''}</div>`:''}`;
@@ -483,7 +493,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.teclado button'
 let lpT=null;document.addEventListener('pointerdown',e=>{const b=e.target.closest('.teclado button[data-lp]');clearTimeout(lpT);if(!b)return;lpT=setTimeout(()=>{if(!TEC)return;b._lp=true;TEC.buf+=b.dataset.lp;if(TEC.op.ao)TEC.op.ao(TEC.buf);desenhaTec()},450)});document.addEventListener('pointerup',()=>clearTimeout(lpT));
 /* toque fora do teclado (outro campo, botão, tela): guarda o que foi digitado e segue para onde tocou */
 let toqueFora=false;
-document.addEventListener('pointerdown',e=>{if(!TEC)return;if(e.target.closest('.teclado')||(TEC.modo!=='txt'&&e.target.closest('.lista')))return;
+document.addEventListener('pointerdown',e=>{if(!TEC)return;if(e.target.closest('.teclado')||(TEC.wr&&e.target.closest('.txWrap'))||(TEC.modo!=='txt'&&e.target.closest('.lista')))return;
   if(!tecOk(true)){e.preventDefault();e.stopPropagation();return}toqueFora=true;setTimeout(()=>toqueFora=false,1500)},true);
 /* se a tela foi redesenhada ao guardar, o toque vai para o que está agora naquele ponto */
 document.addEventListener('click',e=>{if(!toqueFora)return;toqueFora=false;if(e.target.isConnected)return;
@@ -496,12 +506,14 @@ function abrirLista(op){
   fecharTec();
   const l=document.createElement('div');l.className='lista';op.alvo.appendChild(l);
   let busca='';
+  /* v156: ✓ da busca aplica: na lista de marcar vários fica só o que foi encontrado; na de um só, se achou um, escolhe; e fecha a lista para ver o resultado */
+  const aplicaBusca=()=>{const q=nrmL(busca);if(q){const vis=op.ops.filter(o=>nrmL(o[1]).includes(q)).map(o=>o[0]);if(op.multi){if(vis.length){sel.clear();vis.forEach(v=>sel.add(v));l.remove();op.muda(sel);return}}else if(vis.length===1){l.remove();op.muda(vis[0]);return}}l.remove()};
   const sel=op.multi?new Set(op.sel):op.sel;const nrmL=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   l.innerHTML=`${op.ops.length>6?`<div class="lsBuscaBox"><input type="text" class="lsBusca" data-ls="buscaIn" placeholder="🔍 Digite para procurar" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button class="lsX" data-ls="bX" aria-label="Limpar">✕</button><button class="lsOk" data-ls="bOk" aria-label="OK">✓</button></div>`:''}
     ${op.multi&&op.ops.length>1?`<div class="lsTodos"><button class="on" data-ls="todos">Marcar todos</button><button class="off" data-ls="nenhum">Desmarcar todos</button></div>`:''}<div class="lsOps"></div>`;
   const des=()=>{const q=nrmL(busca);const os=op.ops.filter(o=>!q||nrmL(o[1]).includes(q));
     l.querySelector('.lsOps').innerHTML=os.map(o=>{const s=op.multi?sel.has(o[0]):sel===o[0];return `<button class="lsOp ${s?'sel':''}" data-ls="op" data-v="${esc(o[0])}">${op.multi?`<span class="ck">${s?'✓':''}</span>`:''}${esc(o[1])}</button>`}).join('')||'<p class="note" style="padding:6px">Nada encontrado</p>'};
-  {const bi=l.querySelector('[data-ls=buscaIn]');if(bi){bi.oninput=()=>{busca=bi.value;des()};bi.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();bi.blur()}};
+  {const bi=l.querySelector('[data-ls=buscaIn]');if(bi){bi.oninput=()=>{busca=bi.value;des()};bi.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();aplicaBusca()}};
     l.querySelectorAll('.lsX,.lsOk').forEach(x=>x.addEventListener('pointerdown',ev=>ev.preventDefault()))}}
   des();
   const r=op.alvo.getBoundingClientRect(),abaixo=window.innerHeight-r.bottom,acima=r.top;
@@ -509,7 +521,7 @@ function abrirLista(op){
   l.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-ls]');if(!b)return;const k=b.dataset.ls;
     if(k==='buscaIn')return;
     if(k==='bX'){const bi=l.querySelector('[data-ls=buscaIn]');bi.value='';busca='';des();bi.blur();return}
-    if(k==='bOk'){l.querySelector('[data-ls=buscaIn]').blur();return}
+    if(k==='bOk'){aplicaBusca();return}
     if(k==='todos'){op.ops.forEach(o=>sel.add(o[0]));op.muda(sel);des();return}
     if(k==='nenhum'){sel.clear();op.muda(sel);des();return}
     if(k==='op'){const v=b.dataset.v;if(op.multi){sel.has(v)?sel.delete(v):sel.add(v);op.muda(sel);des()}else{l.remove();op.muda(v)}}});
