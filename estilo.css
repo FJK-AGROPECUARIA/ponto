@@ -500,3 +500,4 @@ button.grande{font-size:15.5px!important}
 /* v138 */html.iniPess #inicio,html.iniPess .gIniBar,html.iniPess #btnVoltarIni{display:none!important}
 .ppUlt{background:#e6f4e8;color:#1f6b3a;border-radius:12px;padding:12px;text-align:center;font-size:.95rem}.ppUlt b{font-size:1.15rem}
 /* v140 */.ppObsBox{margin:10px 0 4px}.ppObsB{width:100%;min-height:3.4em;overflow:hidden;resize:none;font:inherit;font-size:16px!important;line-height:1.35;padding:8px 10px;display:block;white-space:pre-wrap;text-align:left}
+/* v144 */.tUsu tr.uPendL td{background:#f8c9c9!important}.tUsu tr.uPendL td small.neg{color:#b71c1c;font-weight:700}
