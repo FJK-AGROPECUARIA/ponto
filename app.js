@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='159';
+const VERSAO='160';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -327,7 +327,7 @@ function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloa
 window.addEventListener('resize',()=>fixaTitulos());
 /* v148: no computador os filtros ficam em 2 colunas, um embaixo do outro (1ª coluna: os primeiros; 2ª: o resto) */
 /* v155: todo botão Cancelar fica vermelho */
-new MutationObserver(()=>{document.querySelectorAll('button:not(.btCancV)').forEach(b=>{if(/^\s*(✕\s*)?cancelar\s*$/i.test(b.textContent))b.classList.add('btCancV')})}).observe(document.body,{childList:true,subtree:true});
+new MutationObserver(()=>{document.querySelectorAll('button:not(.btCancV)').forEach(b=>{if(/^\s*(✕\s*)?(cancelar|fechar)\s*$/i.test(b.textContent))b.classList.add('btCancV')})}).observe(document.body,{childList:true,subtree:true});
 function ajFiltros(){document.querySelectorAll('.filtros').forEach(f=>{const n=[...f.children].filter(x=>!x.hidden&&getComputedStyle(x).display!=='none').length,c=n>4&&f.clientWidth>=900?3:2;f.style.setProperty('--fc',c);f.style.setProperty('--fr',Math.max(1,Math.ceil(n/c)))})} // v151: com mais de 4 filtros, até 3 colunas
 window.addEventListener('resize',()=>{clearTimeout(ajFiltros.t);ajFiltros.t=setTimeout(ajFiltros,150)});
 function render(){setTimeout(fixaTitulos,0);setTimeout(ajFiltros,0);setTimeout(()=>confereTrava(false),0);guardaOrdem();aplicaSoRegistro();if(tela!=='inicio'&&disp&&((perfil==='gest'&&!acesso().gest)||(perfil==='reg'&&!acesso().reg)||(perfil==='pess'&&!acesso().pess.length))){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
@@ -1934,6 +1934,7 @@ RENDER.pess=()=>{const L=ppLiberados();if(!L.length)return `<section class="pane
     ${sols.length?`<div class="ppSols">${sols.map(s=>`<div class="${s.ok?'ok':''}">📝 <b>${s.dia}${s.k?' · '+esc(PP_ETN[s.k]):''}</b> ${esc(s.txt)}<small>${s.ok?'✓ Ajustado pelo administrador':'Aguardando o administrador'}</small></div>`).join('')}</div>`:''}
     <button class="ppErro" data-pp="erro">📝 Avisar erro ao administrador</button>
   </section>`};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!b)return;const j=b.closest('.janela'),f=j&&j.querySelector('.ppMapa');if(!f)return;f.src=f.src.replace(/([?&])t=[a-z]+/,'$1t='+b.dataset.mt);j.querySelectorAll('[data-mt]').forEach(x=>x.classList.toggle('sel',x===b))}); // v160: satélite/mapa
 setInterval(()=>{const el=document.getElementById('ppRel');if(el)el.textContent=hmAgora()},5000);
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains('ppObsB'))return;PP.obs=t.value;t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!b||tela!=='pess')return;const k=b.dataset.pp;
@@ -1965,20 +1966,19 @@ RENDER.gpess=()=>{if(!PP.mes)PP.mes=mesDe(hoje());
   const fOps=[...new Set(b2.map(p=>p.func))].map(id=>db.funcs[id]).sort((a,b)=>a.nome.localeCompare(b.nome)),FN=filtroSet(PP,'fn',fOps.map(f=>f.id));
   PP._O={fazenda:ops(fzs),setor:ops(sts),func:fOps.map(f=>[f.id,f.nome])};
   const todos=b2.filter(p=>FN.has(p.func));
-  let L=todos.slice();if(PP.st==='pend')L=L.filter(ppPend);
+  let L=todos.slice();if(PP.st==='pend')L=L.filter(ppPend);if(PP.st==='sol')L=L.filter(p=>(p.bat.sol||[]).some(s=>!s.ok));
   L.sort((a,b)=>b.data.localeCompare(a.data)||db.funcs[a.func].nome.localeCompare(db.funcs[b.func].nome));
   const nc=nomesCurtos(fOps),nPend=todos.filter(ppPend).length,nSol=todos.filter(p=>(p.bat.sol||[]).some(s=>!s.ok)).length;
   const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return `<td class="c"><span style="color:#8a949c">${v||((k==='almI'||k==='almF')&&p.ent&&!p.almI?'<small>padrão</small>':'—')}</span></td>`;
     const ed=v&&b.t&&v!==new Date(b.t).toTimeString().slice(0,5);
     return `<td class="c"><button class="ppCel ${b.conf?'conf':''}" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b>${v||'—'}</b><small>${b.foto?'📷':'⚠📷'}${b.loc?'📍':'⚠📍'}${b.conf?' ✓':''}</small>${ed?'<small class="neg">ajustado</small>':''}${b.obs?`<small class="ppObsT">📝 ${esc(b.obs)}</small>`:''}</button></td>`};
   return `<section class="panel"><div class="filtros">${navMes(PP.mes)}${filtroHtml('fazenda','Fazenda',txtMulti(FZ,PP._O.fazenda,'Fazenda'))}${filtroHtml('setor','Setor',txtMulti(SE,PP._O.setor,'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FN,PP._O.func,'Funcionário'))}</div>
-    <div class="chips"><button data-pg="st" data-v="todos" class="${PP.st==='todos'?'sel':''}">Todos</button><button data-pg="st" data-v="pend" class="${PP.st==='pend'?'sel':''}">Só a conferir</button></div>
+    <div class="chips"><button data-pg="st" data-v="todos" class="${PP.st==='todos'?'sel':''}">Todos</button><button data-pg="st" data-v="pend" class="${PP.st==='pend'?'sel':''}">Só a conferir</button><button data-pg="st" data-v="sol" class="${PP.st==='sol'?'sel':''}">📝 Avisos</button></div>
     <div class="resumo"><div><small>Dias</small><b>${todos.length}</b></div><div><small>A conferir</small><b style="color:var(--warn)">${nPend}</b></div><div><small>Avisos de erro</small><b class="${nSol?'neg':''}">${nSol}</b></div></div>
     ${L.length?`<div class="tablebox"><table class="tPess"><thead><tr><th class="c">Dia</th><th>Funcionário</th>${PP_ETAPAS.map(e=>`<th class="c">${e[0]==='ent'?'Entrada':e[0]==='almI'?'Alm.<br>início':e[0]==='almF'?'Alm.<br>fim':'Saída'}</th>`).join('')}<th>Situação</th></tr></thead><tbody>
     ${L.map(p=>{const sol=(p.bat.sol||[]).filter(s=>!s.ok),pend=ppPend(p);return `<tr class="${sol.length?'lnConf':''}"><td class="c"><b>${p.data.slice(8)}/${p.data.slice(5,7)}</b> <small>${SEM[dow(p.data)]}</small></td><td>${esc(nc[p.func]||db.funcs[p.func].nome)}</td>${PP_ETAPAS.map(e=>cel(p,e[0])).join('')}
       <td>${sol.map(s=>`<div>📝 ${s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':''}${esc(s.txt)} <button class="ppResolv" data-pg="sol" data-id="${esc(p.id)}" data-t="${esc(s.t)}">Ajustar</button></div>`).join('')}${!sol.length?(pend?'<span style="color:var(--warn)">⚠ a conferir</span>':'<span class="pos">✓ conferido</span>'):''}</td></tr>`}).join('')}
-    </tbody></table></div>`:`<p class="note">Nenhum ponto pessoal ${PP.st==='pend'?'a conferir ':''}em ${mesNome(PP.mes)}.</p>`}
-    <p class="note">Toque no horário para ver a foto e o local daquela batida e marcar como conferido. ⚠ = sem foto ou sem localização. "padrão" = não bateu o almoço (fica 12:00–14:00).</p></section>`};
+    </tbody></table></div>`:`<p class="note">Nenhum ponto pessoal ${PP.st==='pend'?'a conferir ':''}em ${mesNome(PP.mes)}.</p>`}</section>`};
 function ppSalvarBat(id,mud){const p=Object.assign({},db.pontos[id]);p.bat=JSON.parse(JSON.stringify(p.bat||{}));mud(p);salvarReg('pontos',p);render()}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],[data-a="mPasso"],[data-a="mHoje"]');if(!b||tela!=='gpess')return;
   if(b.dataset.a==='mPasso'){PP.mes=somaMes(PP.mes,Number(b.dataset.n));render();return}
@@ -1990,7 +1990,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],
   if(k==='sol'){const id=b.dataset.id,t=b.dataset.t,p=db.pontos[id];if(!p)return;
     perguntar('Aviso do funcionário',`<b>${esc(db.funcs[p.func].nome)}</b> · ${dB(p.data)}<br>${(()=>{const s=(p.bat.sol||[]).find(s=>s.t===t)||{};return (s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':'')+esc(s.txt||'')})()}<br><br>Ajuste os horários em Pontos do dia (lápis do dia) e depois marque como ajustado.`,'✓ Marcar ajustado','#1f8f4e',()=>ppSalvarBat(id,q=>{q.bat.sol=(q.bat.sol||[]).map(s=>s.t===t?Object.assign({},s,{ok:true,okPor:disp?disp.nome:'',okEm:agora()}):s)}));return}
   if(k==='ver'){const id=b.dataset.id,et=b.dataset.k,p=db.pontos[id],bt=p&&p.bat&&p.bat[et];if(!bt)return;const f=db.funcs[p.func],q=new Date(bt.t),l=bt.loc;
-    const mapa=l?`<iframe class="ppMapa" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${l.lng-0.004},${l.lat-0.003},${l.lng+0.004},${l.lat+0.003}&layer=mapnik&marker=${l.lat},${l.lng}"></iframe><a class="ppMapaLk" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener">📍 Abrir no Google Maps</a><small>Precisão aproximada: ${l.prec||'?'} m</small>`:'<p class="neg">📍 Sem localização nesta batida.</p>';
+    const gmU=t=>`https://maps.google.com/maps?q=${l.lat},${l.lng}&t=${t}&z=17&hl=pt-BR&output=embed`,mapa=l?`<div class="chips ppMapaTp"><button data-mt="k" class="sel">🛰️ Satélite</button><button data-mt="m">🗺️ Mapa</button></div><iframe class="ppMapa" loading="lazy" src="${gmU('k')}" allowfullscreen></iframe><a class="ppMapaLk" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener" onclick="event.preventDefault();window.open(this.href,'_blank','noopener')">📍 Abrir no Google Maps</a><small>Precisão aproximada: ${l.prec||'?'} m</small>`:'<p class="neg">📍 Sem localização nesta batida.</p>';
     janela(`<h3>${esc(PP_ETN[et])} · ${esc(f.nome)}</h3><p class="note">Batido em ${SEM[dow(p.data)]} ${dB(chave(q))} às <b>${pad(q.getHours())}:${pad(q.getMinutes())}:${pad(q.getSeconds())}</b>${p[et]&&p[et]!==pad(q.getHours())+':'+pad(q.getMinutes())?`<br><span class="neg">Horário no ponto foi ajustado para ${esc(p[et])}.</span>`:''}</p>
       <div class="ppDev">📱 <b>${esc((bt.dev&&bt.dev.nome)||bt.ap||'—')}</b>${bt.dev&&bt.dev.id?' · cód. <b>'+codAp(bt.dev.id)+'</b>':''}${bt.dev?`${bt.dev.tipo?' · '+esc(bt.dev.tipo):''}${bt.dev.so?' · '+esc(bt.dev.so):''}${bt.dev.nav?' · '+esc(bt.dev.nav):''}${bt.dev.app?' · app '+esc(bt.dev.app):''}<br><small>Tela ${esc(bt.dev.tela||'')} · batido ${esc(bt.dev.net||'')} · v${esc(bt.dev.v||'')}</small>`:''}${(()=>{const pp=bt.dev&&bt.dev.id&&acessoDe(bt.dev.id).pess;return bt.dev&&bt.dev.id&&pp&&!pp.includes(p.func)?'<br><span class="neg">⚠ Aparelho não está mais liberado para este funcionário</span>':''})()}</div>
       ${bt.obs?`<p class="note">📝 ${esc(bt.obs)}</p>`:''}<div class="ppFoto" id="ppFoto">${bt.foto?'Carregando a foto…':'<span class="neg">📷 Sem foto nesta batida.</span>'}</div>${mapa}
