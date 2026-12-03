@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='158';
+const VERSAO='159';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -319,7 +319,7 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,nomeFz(f)]);
-function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos'}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.ed=false;FU.funcs=null;FU.funcs_v=null;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
+function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos';['fazendas','setores','fn'].forEach(k=>{PP[k]=null;PP[k+'_v']=null})}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.ed=false;FU.funcs=null;FU.funcs_v=null;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 /* títulos das tabelas presos logo abaixo da barra do menu ao rolar (só nas tabelas que cabem na largura da tela) */
 function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloat(getComputedStyle(b).top)||6;document.documentElement.style.setProperty('--barH',(t+b.offsetHeight+5)+'px')}
@@ -1643,6 +1643,7 @@ document.addEventListener('click',e=>{
   else if(tela==='gfolha')acaoFolha(a,b);
   else if(tela==='grel')acaoRel(a,b);
   else if(tela==='gfunc')acaoFunc(a,b);
+  else if(tela==='gpess'&&(a==='fAbrir'||a==='fSeta')){const id=b.dataset.f,k={fazenda:'fazendas',setor:'setores',func:'fn'}[id],O=(PP._O||{})[id]||[];if(!k)return;if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:PP[k],multi:true,muda:s=>{PP[k]=s;renderManter()}});else{setaMulti(PP[k],O,Number(b.dataset.n));render()}}
   else if(tela==='gfaz'||tela==='gset')acaoCad(a,b);
   else if(tela==='gfer')acaoFer(a,b);
   else if(['gcfg','gusu','ghor','gsen','gbak'].includes(tela))acaoCfg(a,b);
@@ -1957,16 +1958,21 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!
 const ppTem=p=>p&&!p.del&&p.bat&&(PP_ETAPAS.some(e=>p.bat[e[0]])||(p.bat.sol||[]).length);
 const ppPend=p=>PP_ETAPAS.some(e=>p.bat[e[0]]&&!p.bat[e[0]].conf)||(p.bat.sol||[]).some(s=>!s.ok);
 RENDER.gpess=()=>{if(!PP.mes)PP.mes=mesDe(hoje());
-  const todos=vivos('pontos').filter(p=>ppTem(p)&&p.data.startsWith(PP.mes)&&db.funcs[p.func]&&liberada(fz(db.funcs[p.func])));
-  const fOps=[...new Set(todos.map(p=>p.func))].map(id=>db.funcs[id]).sort((a,b)=>a.nome.localeCompare(b.nome));
-  let L=todos.filter(p=>!PP.funcs||PP.funcs.has(p.func));if(PP.st==='pend')L=L.filter(ppPend);
+  const base=vivos('pontos').filter(p=>ppTem(p)&&p.data.startsWith(PP.mes)&&db.funcs[p.func]&&liberada(fz(db.funcs[p.func])));
+  /* v159: filtros Mês, Fazenda, Setor e Funcionário (encadeados) */
+  const fzs=[...new Set(base.map(p=>fz(db.funcs[p.func])))].sort(ordFz),FZ=filtroSet(PP,'fazendas',fzs),b1=base.filter(p=>FZ.has(fz(db.funcs[p.func])));
+  const sts=[...new Set(b1.map(p=>st(db.funcs[p.func])))].sort(ordPt),SE=filtroSet(PP,'setores',sts),b2=b1.filter(p=>SE.has(st(db.funcs[p.func])));
+  const fOps=[...new Set(b2.map(p=>p.func))].map(id=>db.funcs[id]).sort((a,b)=>a.nome.localeCompare(b.nome)),FN=filtroSet(PP,'fn',fOps.map(f=>f.id));
+  PP._O={fazenda:ops(fzs),setor:ops(sts),func:fOps.map(f=>[f.id,f.nome])};
+  const todos=b2.filter(p=>FN.has(p.func));
+  let L=todos.slice();if(PP.st==='pend')L=L.filter(ppPend);
   L.sort((a,b)=>b.data.localeCompare(a.data)||db.funcs[a.func].nome.localeCompare(db.funcs[b.func].nome));
   const nc=nomesCurtos(fOps),nPend=todos.filter(ppPend).length,nSol=todos.filter(p=>(p.bat.sol||[]).some(s=>!s.ok)).length;
   const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return `<td class="c"><span style="color:#8a949c">${v||((k==='almI'||k==='almF')&&p.ent&&!p.almI?'<small>padrão</small>':'—')}</span></td>`;
     const ed=v&&b.t&&v!==new Date(b.t).toTimeString().slice(0,5);
     return `<td class="c"><button class="ppCel ${b.conf?'conf':''}" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b>${v||'—'}</b><small>${b.foto?'📷':'⚠📷'}${b.loc?'📍':'⚠📍'}${b.conf?' ✓':''}</small>${ed?'<small class="neg">ajustado</small>':''}${b.obs?`<small class="ppObsT">📝 ${esc(b.obs)}</small>`:''}</button></td>`};
-  return `<section class="panel"><div class="filtros">${navMes(PP.mes)}<div class="fLin"><span class="fLbl">Funcionário</span><div class="fCaixa" data-f="ppF"><button class="campo" data-pg="fF">${!PP.funcs?'Todos':PP.funcs.size===1?esc(db.funcs[[...PP.funcs][0]].nome):PP.funcs.size+' marcados'}<span>▾</span></button></div></div>
-    <div class="chips"><button data-pg="st" data-v="todos" class="${PP.st==='todos'?'sel':''}">Todos</button><button data-pg="st" data-v="pend" class="${PP.st==='pend'?'sel':''}">Só a conferir</button></div></div>
+  return `<section class="panel"><div class="filtros">${navMes(PP.mes)}${filtroHtml('fazenda','Fazenda',txtMulti(FZ,PP._O.fazenda,'Fazenda'))}${filtroHtml('setor','Setor',txtMulti(SE,PP._O.setor,'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FN,PP._O.func,'Funcionário'))}</div>
+    <div class="chips"><button data-pg="st" data-v="todos" class="${PP.st==='todos'?'sel':''}">Todos</button><button data-pg="st" data-v="pend" class="${PP.st==='pend'?'sel':''}">Só a conferir</button></div>
     <div class="resumo"><div><small>Dias</small><b>${todos.length}</b></div><div><small>A conferir</small><b style="color:var(--warn)">${nPend}</b></div><div><small>Avisos de erro</small><b class="${nSol?'neg':''}">${nSol}</b></div></div>
     ${L.length?`<div class="tablebox"><table class="tPess"><thead><tr><th class="c">Dia</th><th>Funcionário</th>${PP_ETAPAS.map(e=>`<th class="c">${e[0]==='ent'?'Entrada':e[0]==='almI'?'Alm.<br>início':e[0]==='almF'?'Alm.<br>fim':'Saída'}</th>`).join('')}<th>Situação</th></tr></thead><tbody>
     ${L.map(p=>{const sol=(p.bat.sol||[]).filter(s=>!s.ok),pend=ppPend(p);return `<tr class="${sol.length?'lnConf':''}"><td class="c"><b>${p.data.slice(8)}/${p.data.slice(5,7)}</b> <small>${SEM[dow(p.data)]}</small></td><td>${esc(nc[p.func]||db.funcs[p.func].nome)}</td>${PP_ETAPAS.map(e=>cel(p,e[0])).join('')}
