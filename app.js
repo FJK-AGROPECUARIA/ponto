@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='173';
+const VERSAO='174';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1888,7 +1888,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 /* ---------- v120: PONTO PESSOAL (o próprio funcionário bate o ponto: hora real + foto selfie + localização) ---------- */
 const PP_ETAPAS=[['ent','Entrada','☀️'],['almI','Saída para o almoço','🍽'],['almF','Volta do almoço','🔙'],['sai','Saída (fim do dia)','🏁']];
 const PP_ETN=Object.fromEntries(PP_ETAPAS.map(e=>[e[0],e[1]]));
-const PP_ULT={ent:'Você bateu a entrada',almI:'Você saiu para o almoço',almF:'Você voltou do almoço',sai:'Você bateu a saída'};
+const PP_ULT={ent:'Você bateu a entrada',almI:'Você saiu para o almoço',almF:'Você voltou do almoço',sai:'Você bateu a saída final'};
 const PP={fid:null,mes:null,funcs:null,funcs_v:null,st:'todos',obs:''};
 const ppLiberados=()=>{const c=acesso();return (c.pess||[]).map(id=>db.funcs[id]).filter(f=>f&&!f.del&&f.ativo!==false)};
 const hmAgora=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
@@ -1953,7 +1953,7 @@ RENDER.pess=()=>{const L=ppLiberados();if(!L.length)return `<section class="pane
     ${L.length>1?`<button class="ppTroca" data-pp="trocar">👤 ${esc(f.nome)} · trocar</button>`:`<div class="ppQuem">👤 ${esc(f.nome)}</div>`}
     ${!prox.length&&p.ent?`<div class="ppData">${SEM[dow(d)]} ${dB(d)}</div>`:`<div class="ppRel"><span id="ppRel">${hmAgora()}</span><small>${SEM[dow(d)]} ${dB(d)}</small></div>`}
     ${p.sit&&!p.ent?`<p class="ppAvi">Hoje está lançado como <b>${esc(SITN[p.sit]||p.sit)}</b>.</p>`:''}
-    <div class="ppBotoes">${prox.map(k=>`<button class="ppBater ${k==='sai'?'fim':k==='ent'?'ini':'alm'}" data-pp="bater" data-k="${k}">${PP_FOTO(k)?'📸':k==='almI'?'🍽':'🔙'} ${k==='ent'?'BATER ENTRADA':k==='almI'?'SAIR PARA O ALMOÇO':k==='almF'?'VOLTEI DO ALMOÇO':'BATER SAÍDA'}</button>`).join('')}
+    <div class="ppBotoes">${prox.map(k=>`<button class="ppBater ${k==='sai'?'fim':k==='ent'?'ini':'alm'}" data-pp="bater" data-k="${k}">${PP_FOTO(k)?'📸':k==='almI'?'🍽':'🔙'} ${k==='ent'?'BATER ENTRADA':k==='almI'?'SAIR PARA O ALMOÇO':k==='almF'?'VOLTEI DO ALMOÇO':'BATER SAÍDA FINAL'}</button>`).join('')}
     ${!prox.length&&p.ent?`<div class="ppFeito">✅ Ponto de hoje completo</div>`:''}</div>
 
     ${prox.length?`${prox.includes('almI')&&prox.includes('sai')?`<p class="ppDica">Se não bater o almoço, fica o almoço padrão (12:00 às 14:00).</p>`:''}
