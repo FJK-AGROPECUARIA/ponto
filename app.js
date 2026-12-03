@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='151';
+const VERSAO='152';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -319,7 +319,7 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,nomeFz(f)]);
-function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos'}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.ed=false;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
+function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos'}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.ed=false;FU.funcs=null;FU.funcs_v=null;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 /* títulos das tabelas presos logo abaixo da barra do menu ao rolar (só nas tabelas que cabem na largura da tela) */
 function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloat(getComputedStyle(b).top)||6;document.documentElement.style.setProperty('--barH',(t+b.offsetHeight+5)+'px')}
@@ -1281,16 +1281,17 @@ const FU={setores:null,status:new Set(['ativo']),ord:{k:'nome',d:1},ed:false};
 RENDER.gfunc=()=>{
   const FZ=filtroSet(FU,'fazendas',fazendas()),SE=filtroSet(FU,'setores',setores());
   const stOps=[['ativo','Ativos'],['inativo','Inativos']];
-  const L=funcs().filter(f=>FZ.has(fz(f))&&SE.has(st(f))&&FU.status.has(f.ativo===false?'inativo':'ativo'));
-  const o=FU.ord,v=f=>o.k==='setor'?st(f)+f.nome:o.k==='fazenda'?fz(f)+st(f)+f.nome:o.k==='ponto'?(f.ponto===false?'1':'0')+f.nome:o.k==='avis'?(f.avisar===false?'1':'0')+f.nome:o.k==='fb'?(f.faltaBanco?'1':'0')+f.nome:o.k==='ativo'?(f.ativo===false?'1':'0')+f.nome:f.nome;L.sort((a,b)=>(o.k==='sal'?(a.sal||0)-(b.sal||0)||ordPt(a.nome,b.nome):ordPt(v(a),v(b)))*o.d);const vFz=fazendas().length>1;
-  return `<section class="panel"><div class="filtros">${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FZ,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(SE,ops(setores()),'Setor'))}${filtroHtml('status','Situação',txtMulti(FU.status,stOps,'Situação'))}</div>
-    <div class="btsFunc"><button class="verde" data-a="novoF">＋ Novo</button>${FU.ed?`<button class="verde uEdBt" data-a="fEdFim">🔒 Concluir edição</button>`:`<button class="amarelo uEdBt" data-a="fEd">✏️ Editar</button>`}</div>
-    ${L.length?`<div class="tablebox"><table class="tFa tFunc"><thead><tr>${th('Nome','nome',FU.ord)}${vFz?th('Fazenda','fazenda',FU.ord):''}${th('Setor','setor',FU.ord)}${th('Salário líq. (R$)','sal',FU.ord,'c')}${th('Ponto','ponto',FU.ord,'c')}${th('Aviso','avis',FU.ord,'c')}${th('Falta conta','fb',FU.ord,'c')}${th('Situação','ativo',FU.ord,'c')}</tr></thead><tbody>
-    ${L.map(f=>{const ed=FU.ed,bt=(k,txt,on,cl)=>ed?`<button class="fEdB ${cl||''} ${on===false?'off':on?'on':''}" data-a="fCel" data-k="${k}" data-f="${f.id}">${txt}</button>`:txt,
+  const L0=funcs().filter(f=>FZ.has(fz(f))&&SE.has(st(f))&&FU.status.has(f.ativo===false?'inativo':'ativo')),fOps=L0.slice().sort((a,b)=>ordPt(a.nome,b.nome)).map(f=>[f.id,f.nome]),FN=filtroSet(FU,'funcs',fOps.map(o=>o[0]));FU._fOps=fOps; // v152: filtro de funcionário (encadeado)
+  const L=L0.filter(f=>FN.has(f.id));
+  const o=FU.ord,v=f=>o.k==='tipo'?(diarista(f)?'1':'0')+f.nome:o.k==='setor'?st(f)+f.nome:o.k==='fazenda'?fz(f)+st(f)+f.nome:o.k==='ponto'?(f.ponto===false?'1':'0')+f.nome:o.k==='avis'?(f.avisar===false?'1':'0')+f.nome:o.k==='fb'?(f.faltaBanco?'1':'0')+f.nome:o.k==='ativo'?(f.ativo===false?'1':'0')+f.nome:f.nome;L.sort((a,b)=>(o.k==='sal'?(a.sal||0)-(b.sal||0)||ordPt(a.nome,b.nome):ordPt(v(a),v(b)))*o.d);const vFz=fazendas().length>1;
+  return `<section class="panel"><div class="filtros">${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FZ,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(SE,ops(setores()),'Setor'))}${filtroHtml('status','Situação',txtMulti(FU.status,stOps,'Situação'))}${filtroHtml('func','Funcionário',txtMulti(FN,fOps,'Funcionário'))}</div>
+    <div class="btsFunc"><button class="verde fNovo" data-a="novoF">＋ Novo</button>${FU.ed?`<button class="verde uEdBt" data-a="fEdFim">🔒 Concluir edição</button>`:`<button class="amarelo uEdBt" data-a="fEd">✏️ Editar</button>`}</div>
+    ${L.length?`<div class="tablebox"><table class="tFa tFunc"><thead><tr>${th('Nome','nome',FU.ord)}${vFz?th('Fazenda','fazenda',FU.ord):''}${th('Setor','setor',FU.ord)}${th('Tipo de pagamento','tipo',FU.ord,'c')}${th('Salário líq. (R$)','sal',FU.ord,'c')}${th('Ponto','ponto',FU.ord,'c')}${th('Aviso','avis',FU.ord,'c')}${th('Falta conta','fb',FU.ord,'c')}${th('Situação','ativo',FU.ord,'c')}</tr></thead><tbody>
+    ${L.map(f=>{const ed=FU.ed,bt=(k,txt,on,cl)=>ed?`<div class="fCaixa fCxT"><button class="fEdB ${cl||''} ${on===false?'off':on?'on':''}" data-a="fCel" data-k="${k}" data-f="${f.id}">${txt}</button></div>`:txt,
       sal=diarista(f)?(f.diaria?`${brl(f.diaria)}<small>por dia</small>`:'<span style="color:#9aa4ab">—</span>'):f.sal?brl(f.sal):'<span style="color:#9aa4ab">—</span>';
       return `<tr ${ed?'':`data-a="edF" data-f="${f.id}" style="cursor:pointer"`}><td class="${ed?'fNomeEd':''}" ${ed?`data-a="edF" data-f="${f.id}" style="cursor:pointer"`:''}><b>${esc(f.nome)}</b>${!vFz?'':ed?'':`<small>${esc(fzC(f))}</small>`}</td>
-      ${vFz?`<td>${ed?`<div class="fCaixa fCxT">${bt('fazenda',esc(fzC(f))||'—',null,'fTx')}</div>`:esc(fzC(f))}</td>`:''}<td>${ed?`<div class="fCaixa fCxT">${bt('setor',esc(st(f)),null,'fTx')}</div>`:esc(st(f))}</td>
-      <td class="c">${ed?`<button class="fEdB fTx" data-a="fCel" data-k="tipo" data-f="${f.id}">${diarista(f)?'📅 Diária':'💵 Mensal'}</button><button class="campo salEd" data-a="fCel" data-k="sal" data-f="${f.id}">${diarista(f)?(f.diaria?brl(f.diaria):'<span class="vazio">0,00</span>'):(f.sal?brl(f.sal):'<span class="vazio">0,00</span>')}</button>`:sal}</td>
+      ${vFz?`<td>${bt('fazenda',esc(fzC(f))||'—',null,'fTx')}</td>`:''}<td>${bt('setor',esc(st(f)),null,'fTx')}</td>
+      <td class="c">${bt('tipo',diarista(f)?'📅 Diarista':'💵 Salário mensal',null,'fTx')}</td><td class="c">${ed?`<button class="campo salEd" data-a="fCel" data-k="sal" data-f="${f.id}">${diarista(f)?(f.diaria?brl(f.diaria):'<span class="vazio">0,00</span>'):(f.sal?brl(f.sal):'<span class="vazio">0,00</span>')}</button>`:sal}</td>
       <td class="c">${bt('ponto',f.ponto===false?'💼 Fixo':'🕐 Ponto',null,'fTx')}</td>
       <td class="c">${bt('avis',f.avisar===false?'✕':'✓',f.avisar!==false)}</td>
       <td class="c">${bt('fb',f.faltaBanco?'🏦 Banco':'❌ Falta',null,'fTx')}</td>
@@ -1298,7 +1299,7 @@ RENDER.gfunc=()=>{
     <p class="note">${L.length} funcionário(s) · salários líquidos: <b>${rs(L.filter(f=>f.ativo!==false).reduce((s,f)=>s+(f.sal||0),0))}</b>. ${FU.ed?'Toque em cada campo para alterar; toque no nome para abrir o cadastro completo.':'Toque para editar.'}</p>`:'<div class="vazioMsg">Nenhum funcionário neste filtro.</div>'}</section>`;
 };
 async function acaoFunc(a,b){
-  if(a==='fAbrir'||a==='fSeta'){const id=b.dataset.f,k=id==='fazenda'?'fazendas':id==='setor'?'setores':'status',O=k==='fazendas'?ops(fazendas()):k==='setores'?ops(setores()):[['ativo','Ativos'],['inativo','Inativos']];
+  if(a==='fAbrir'||a==='fSeta'){const id=b.dataset.f,k=id==='fazenda'?'fazendas':id==='setor'?'setores':id==='func'?'funcs':'status',O=k==='fazendas'?ops(fazendas()):k==='setores'?ops(setores()):k==='funcs'?(FU._fOps||[]):[['ativo','Ativos'],['inativo','Inativos']];
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:FU[k],multi:true,muda:s=>{FU[k]=s;renderManter()}});else{setaMulti(FU[k],O,Number(b.dataset.n));render()}return}
   if(a==='ord'){ordenar(FU.ord,b.dataset.k);render();return}
   if(a==='novoF'){formFunc(null);return}
@@ -1307,12 +1308,9 @@ async function acaoFunc(a,b){
   if(a==='fCel'){const f=db.funcs[b.dataset.f],k=b.dataset.k;if(!f)return;const grava=p=>{salvarReg('funcs',Object.assign({},f,p));const y=window.scrollY;render();window.scrollTo(0,y)};
     if(k==='fazenda'){abrirLista({alvo:b.closest('.fCaixa'),ops:[['','(em branco)'],...ops(fazendas().filter(x=>x!=='Sem fazenda'))],sel:f.fazenda||'',muda:v=>grava({fazenda:v})});return}
     if(k==='setor'){abrirLista({alvo:b.closest('.fCaixa'),ops:[['','(em branco)'],...setores().filter(x=>x!=='Sem setor').map(x=>[x,x])],sel:f.setor||'',muda:v=>grava({setor:v})});return}
-    if(k==='tipo'){grava({tipoPag:diarista(f)?'mensal':'diaria'});return}
+    const ESC={tipo:[[['mensal','💵 Salário mensal'],['diaria','📅 Diarista']],diarista(f)?'diaria':'mensal',v=>({tipoPag:v})],ponto:[[['1','🕐 Registrar pontos'],['0','💼 Salário fixo/diária']],f.ponto===false?'0':'1',v=>({ponto:v==='1'})],avis:[[['1','🔔 Avisar'],['0','🔕 Não avisar']],f.avisar===false?'0':'1',v=>({avisar:v==='1'})],fb:[[['0','❌ Falta (desconta o dia)'],['1','🏦 Banco de horas']],f.faltaBanco?'1':'0',v=>({faltaBanco:v==='1'})],ativo:[[['1','Ativo'],['0','Inativo']],f.ativo===false?'0':'1',v=>({ativo:v==='1'})]};
+    if(ESC[k]){const [O,sel,pt]=ESC[k];abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel,muda:v=>{if(v!==sel)grava(pt(v))}});return} // v152: abre as opções para escolher
     if(k==='sal'){const d=diarista(f);abrirTec({tipo:'num',moeda:true,tit:`${f.nome.split(' ')[0]} · ${d?'Valor da diária':'Salário líquido'} (R$)`,valor:(d?f.diaria:f.sal)||0,alvo:b,ok:v=>{if(v!==((d?f.diaria:f.sal)||0))grava(d?{diaria:v}:{sal:v})}});return}
-    if(k==='ponto'){grava({ponto:f.ponto===false});return}
-    if(k==='avis'){grava({avisar:f.avisar===false});return}
-    if(k==='fb'){grava({faltaBanco:!f.faltaBanco});return}
-    if(k==='ativo'){grava({ativo:f.ativo===false});return}
     return}
   if(a==='salF'&&false){const fid=b.dataset.f,f=db.funcs[fid];abrirTec({tipo:'num',moeda:true,tit:`${f.nome.split(' ')[0]} · Salário líquido (R$)`,valor:f.sal||0,alvo:b,ok:v=>{if(v!==(f.sal||0))salvarReg('funcs',Object.assign({},f,{sal:v}));const ids=[...document.querySelectorAll('[data-a=salF]')].map(x=>x.dataset.f),i=ids.indexOf(fid);const y=window.scrollY;render();window.scrollTo(0,y);const nx=ids[i+1]&&document.querySelector(`[data-a=salF][data-f="${ids[i+1]}"]`);if(nx)nx.click()}});return}
   if(a==='edF'){if(!await liberarEdicao())return;formFunc(b.dataset.f)}
@@ -1415,7 +1413,7 @@ function formFunc(id){
     <div><span class="rot">Nome completo (opcional · sai na folha de pagamento)</span><button class="campo" data-tec="1" data-j="nomeC">${f.nomeCompleto?esc(f.nomeCompleto):'<span class="vazio">Toque para digitar</span>'}</button></div>
     <div class="g2"><div><span class="rot">Fazenda</span><div class="fCaixa" data-f="jFaz"><button class="campo" data-j="fazenda">${f.fazenda?esc(f.fazenda):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div>
     <div><span class="rot">Setor</span><div class="fCaixa" data-f="jSetor"><button class="campo" data-j="setor">${f.setor?esc(f.setor):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div></div>
-    ${perfil==='gest'?`<div><span class="rot">Pagamento</span><div class="chips"><button data-j="tp0" class="${f.tipoPag!=='diaria'?'sel':''}">💵 Salário mensal</button><button data-j="tp1" class="${f.tipoPag==='diaria'?'sel':''}">📅 Diarista</button></div></div>
+    ${perfil==='gest'?`<div><span class="rot">Tipo de pagamento</span><div class="chips"><button data-j="tp0" class="${f.tipoPag!=='diaria'?'sel':''}">💵 Salário mensal</button><button data-j="tp1" class="${f.tipoPag==='diaria'?'sel':''}">📅 Diarista</button></div></div>
     <div class="${id?'g2':''}">${f.tipoPag==='diaria'?`<div><span class="rot">Valor da diária</span><button class="campo" data-tec="1" data-j="diaria">${f.diaria?rs(f.diaria):'<span class="vazio">R$ 0,00</span>'}</button></div>`:`<div><span class="rot">Salário líquido (mensal)</span><button class="campo" data-tec="1" data-j="sal">${f.sal?rs(f.sal):'<span class="vazio">R$ 0,00</span>'}</button></div>`}${id?`<div><span class="rot">Folhas e pagamentos</span><button class="campo" data-j="extrato" style="justify-content:center"><b>📄 Extrato</b></button></div>`:''}</div>`:''}
     <div><span class="rot">Ponto</span><div class="chips"><button data-j="pt1" class="${f.ponto!==false?'sel':''}">🕐 Registrar pontos</button><button data-j="pt0" class="${f.ponto===false?'sel':''}">💼 Salário fixo/diária</button></div><p class="note" style="margin:4px 0 0">Salário fixo/diária: no Registro marca só Dia completo, Meio dia ou Faltou; na folha mensal entra o salário fixo (ou as diárias trabalhadas, se for diarista), sem horas.</p></div>
     ${f.ponto===false?`<div><span class="rot">Lançamento dos dias</span><div class="chips"><button data-j="au1" class="${autoLig(f)?'sel':''}">✓ Marcar trabalhado automaticamente</button><button data-j="au0" class="${autoLig(f)?'':'sel'}">✋ Lançar manualmente</button></div><p class="note" style="margin:4px 0 0">Automático: todo dia conta como trabalhado (segunda a sexta dia completo, sábado meio dia; domingo e feriado não). No fim do mês, na Folha mensal, altera-se só os dias diferentes.</p></div>`:''}
