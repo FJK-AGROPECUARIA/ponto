@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='179';
+const VERSAO='180';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -278,7 +278,8 @@ async function sincronizar(manual){
   if(!apiUrl()){statusNuvem();return}
   if(sincronizando)return;sincronizando=true;const bt=$('btnAtualizar');if(manual)bt.classList.add('girando');
   try{await enviarFila();enviarFotos();
-    const desde=ler(K.sync,'');
+    /* v180: o ⟳ (manual), versão nova do app ou aparelho sem pontos guardados baixam TUDO da nuvem de novo (recupera o que faltar neste aparelho) */
+    let desde=ler(K.sync,'');if(manual||!Object.keys(db.pontos||{}).length||ler('rp_syncV','')!==VERSAO)desde='';
     const r=await fetch(apiUrl()+'?acao=listar&desde='+encodeURIComponent(desde),{cache:'no-store'});const j=await r.json();
     if(!j.ok)throw new Error(j.erro);
     let mud=false;
@@ -287,7 +288,7 @@ async function sincronizar(manual){
     // o que ainda está na fila deste aparelho continua valendo
     fila.forEach(f=>{const a=db[f.tab][f.dados.id];if(!a||String(f.dados.alt)>=String(a.alt||''))db[f.tab][f.dados.id]=f.dados});
     if(disp){const ap=db.aparelhos[disp.id];if(ap&&ap.del){disp=null;gravar(K.disp,null);if(!ocupado())identificar(()=>{})}else if(ap&&!ap.del&&(ap.nome!==disp.nome||ap.tipo!==disp.tipo)){disp=Object.assign({},disp,{nome:ap.nome,tipo:ap.tipo});gravar(K.disp,disp);mostraDisp()}}
-    gravar(K.db,db);gravar(K.sync,j.ate||'');gravar(K.ult,agora());online=true;
+    gravar(K.db,db);gravar(K.sync,j.ate||'');gravar('rp_syncV',VERSAO);gravar(K.ult,agora());online=true;
     if(mud&&!ocupado())render();
   }catch(e){online=false;if(manual)toast('Sem conexão com a nuvem')}
   sincronizando=false;bt.classList.remove('girando');statusNuvem();mostraHoje();
@@ -1274,7 +1275,7 @@ const cpfOk=d=>{if(!/^\d{11}$/.test(d)||/^(\d)\1{10}$/.test(d))return false;cons
 const cpfErro=(v,fid)=>{const d=soDig(v);if(!d)return '';if(!cpfOk(d))return 'CPF inválido. Confira os números.';const o=vivos('funcs').find(x=>x.id!==fid&&soDig(x.cpf)===d);return o?'Este CPF já está cadastrado para '+o.nome+'.':''};
 const cpfTec=(f,b,ok)=>abrirTec({tipo:'num',tit:`CPF · ${f.nome||'funcionário'}`,valor:soDig(f.cpf),alvo:b,validar:v=>cpfErro(v,f.id),ok:v=>ok(soDig(v)?cpfFmt(v):'')});
 /* v179: documentos individuais (folha de ponto e de pagamento): no cabeçalho o nome completo e o CPF em destaque, sem "Funcionários · FJK" */
-const titDoc=(f,tipo,mes)=>`${nomeComp(f)}${f.cpf?'\nCPF '+f.cpf:''}\n${tipo} · ${mesPer(mes)}`;
+const titDoc=(f,tipo,mes)=>`§${nomeComp(f)}\n${f.cpf?'CPF '+f.cpf:''}\n${tipo}\n${mesPer(mes)}`; // § = cabeçalho de documento: nome e CPF à esquerda, tipo e datas à direita
 const titFolhaPag=(f,mes)=>titDoc(f,'Folha de pagamento',mes);
 function fotoAcerto(x){const f=x.f;enviarImg(titFolhaPag(f,x.mes),secoesAcerto(x),`Folha ${f.nome} ${mesNome(x.mes)}`)}
 /* acerto (recibo) de um funcionário: salário, horas, descontos, total líquido, pagamento e assinatura */
@@ -1758,15 +1759,20 @@ function exportarRel(tipo){const L=linhasRel(),LF=linhasRelF();if(!L.length&&!LF
 function hx(v){if(!v)return {v:''};const m=/^([+-]?)(\d+):(\d\d)$/.exec(v);if(!m)return {v};const n=(Number(m[2])*60+Number(m[3]))*(m[1]==='-'?-1:1)/1440;return m[1]?{v,s:5}:{v:n,s:3}}
 
 /* ---------- imagem dos relatórios (mesmo desenho do Tratos) ---------- */
-function gImagem(titulo,secoes){const pt=String(titulo).split('\n'),tit1=pt[0],cpf1=pt.length>2?pt[1]:null,sub1=pt.length>2?pt[2]:pt[1],HC=cpf1?120:90;titulo=tit1;
+function gImagem(titulo,secoes){const doc=String(titulo).startsWith('§'),pt=String(titulo).replace(/^§/,'').split('\n'),tit1=pt[0],cpf1=doc?(pt[1]||null):(pt.length>2?pt[1]:null),sub1=doc?null:(pt.length>2?pt[2]:pt[1]),HC=doc?110:cpf1?120:90;titulo=tit1;
   const W0=Math.max(560,...secoes.map(s=>s.cols.reduce((a,c)=>a+c[1],0))),M=30,W=M*2+W0,RH=44,F='-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
   let H=HC+30;secoes.forEach(s=>{if(s.assin){H+=150;return}H+=50+(s.cols.some(c=>c[0])?40:6)+RH*s.linhas.length+(s.total?52:0)+24});H+=20;
   const es=Math.min(2,Math.sqrt(15e6/(W*H)));if(es<0.7){const e=new Error('grande');e.grande=true;throw e}
   const cv=document.createElement('canvas');cv.width=Math.floor(W*es);cv.height=Math.floor(H*es);const c=cv.getContext('2d');c.scale(es,es);
   c.fillStyle='#ffffff';c.fillRect(0,0,W,H);c.fillStyle='#11253d';c.fillRect(0,0,W,HC);c.fillStyle='#a7bc09';c.fillRect(0,HC,W,6);
-  c.textBaseline='middle';c.fillStyle='#ffffff';let fs=30;c.font=`700 ${fs}px ${F}`;while(c.measureText(titulo).width>W-2*M&&fs>18){fs--;c.font=`700 ${fs}px ${F}`}c.fillText(titulo,M,40);
+  c.textBaseline='middle';
+  if(doc){/* v180: documento individual: tipo e datas no canto direito */c.textAlign='right';c.font=`700 24px ${F}`;c.fillStyle='#c8dd1e';c.fillText(pt[2]||'',W-M,cpf1?40:42);c.font=`600 16px ${F}`;c.fillStyle='#dfe6ee';c.fillText(pt[3]||'',W-M,cpf1?76:72);
+    const rw=Math.max((c.font=`700 24px ${F}`,c.measureText(pt[2]||'').width),(c.font=`600 16px ${F}`,c.measureText(pt[3]||'').width));c.textAlign='left';
+    c.fillStyle='#ffffff';let fs=30;c.font=`700 ${fs}px ${F}`;while(c.measureText(titulo).width>W-2*M-rw-24&&fs>16){fs--;c.font=`700 ${fs}px ${F}`}c.fillText(titulo,M,cpf1?40:HC/2);
+    if(cpf1){c.font=`700 22px ${F}`;c.fillStyle='#ffffff';c.fillText(cpf1,M,76)}}
+  else{c.fillStyle='#ffffff';let fs=30;c.font=`700 ${fs}px ${F}`;while(c.measureText(titulo).width>W-2*M&&fs>18){fs--;c.font=`700 ${fs}px ${F}`}c.fillText(titulo,M,40);
   if(cpf1){c.font=`700 22px ${F}`;c.fillStyle='#ffffff';c.fillText(cpf1,M,74)}
-  c.font=`600 16px ${F}`;c.fillStyle='#c8dd1e';c.fillText(sub1!=null?sub1:'Funcionários · FJK',M,cpf1?102:70);
+  c.font=`600 16px ${F}`;c.fillStyle='#c8dd1e';c.fillText(sub1!=null?sub1:'Funcionários · FJK',M,cpf1?102:70)}
   let y=HC+30;
   secoes.forEach(s=>{if(s.assin){/* campo para assinatura do funcionário */const lw=Math.min(520,W-2*M-40),x0=(W-lw)/2;y+=80;c.fillStyle='#11253d';c.fillRect(x0,y,lw,2);
       c.textAlign='center';c.font=`600 17px ${F}`;c.fillText('Assinatura do funcionário · '+s.assin,W/2,y+24);c.textAlign='left';y+=70;return}
