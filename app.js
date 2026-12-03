@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='168';
+const VERSAO='169';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1216,7 +1216,7 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
       ${dif?li(dif>0?'Pago a menos':'Pago a mais',rs(Math.abs(dif)),dif>0?'neg':'pos')+`<div class="chips chHoras"><button data-j="difDest" data-v="nao" class="${R.difDest==='nao'?'sel':''}">${dif>0?'✂ Fica como desconto':'✕ Não descontar'}</button><button data-j="difDest" data-v="sim" class="${R.difDest==='sim'?'sel':''}">${dif>0?'⏭ Pendente para o próximo mês':'⏭ Descontar no próximo mês'}</button></div>`:li('Folha quitada','✓','pos')}`:''}
       <div><span class="rot">Observação</span><button class="campo" data-tec="1" data-j="obs">${R.obs?esc(R.obs):'<span class="vazio">Digitar</span>'}</button></div></div>
     ${x.fechado?gradeDias(f,AC.mes,perfil==='gest'&&!pagoDe(r0||{})):''}
-    <div class="acBts4">${x.fechado?'':'<button data-j="folha">🗓 Pontos do mês</button>'}<button class="azul" data-j="foto">🖼 Foto da folha</button><button class="verm" data-j="c">Cancelar</button><button class="verd" data-j="s">Salvar</button></div></div>`};
+    <div class="acBts4">${x.fechado?'':'<button data-j="folha">🗓 Pontos do mês</button>'}<button class="azul" data-j="foto">🖼 Foto da folha</button><button class="verm" data-j="c">Cancelar</button><button class="verd" data-j="s">Salvar acerto</button></div></div>`};
   const difR=()=>{const x=calcR();return x.pago?Math.round((x.receber-x.valorPagoEf)*100)/100:0};
   let redes=()=>{},salvar=()=>{};
   /* pagou valor diferente do "A receber": pergunta se a diferença passa para o mês seguinte */
