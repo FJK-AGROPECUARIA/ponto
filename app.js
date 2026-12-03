@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='181';
+const VERSAO='182';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -126,7 +126,7 @@ const cadNomes=t=>vivos('cad').filter(c=>c.tipo===t).map(c=>c.nome);
 const todasFazendas=()=>[...new Set(cadNomes('fazenda').concat(vivos('funcs').map(fz)))].sort((a,b)=>ordFz(a,b));
 const ordPt=(a,b)=>a.localeCompare(b,'pt-BR');
 /* ordem das fazendas nos filtros: Paraíso, JK, Jurema e depois as demais em ordem alfabética */
-const rankFz=n=>{const t=String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return /paraiso/.test(t)?0:/\bjk\b/.test(t)?1:/jurema/.test(t)?2:9};
+const rankFz=n=>{const t=String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return /engenharia/.test(t)?99:/paraiso/.test(t)?0:/\bjk\b/.test(t)?1:/jurema/.test(t)?2:9};/* v182: FJK ENGENHARIA sempre no final */
 const ordFz=(a,b)=>rankFz(a)-rankFz(b)||ordPt(a,b);
 const fazendas=()=>[...new Set(cadNomes('fazenda').concat(funcs().map(fz)))].filter(liberada).sort(ordFz);
 const setores=()=>[...new Set(cadNomes('setor').concat(funcs().map(st)))].sort(ordPt);
@@ -2057,7 +2057,15 @@ cadIniciais();feriadosIniciais();{const o=ler('rp_ordem',null);if(o){if(o.D&&(o.
 if(!disp)identificar();else marcaAcesso();
 sincronizar();
 /* fazenda GERAL (pedida em 02/12/2026): criada uma vez, com código fixo para não duplicar entre aparelhos */
-setTimeout(()=>{try{if(!db.cad['fz-geral']&&!vivos('cad').some(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz('GERAL')))salvarReg('cad',{id:'fz-geral',tipo:'fazenda',nome:'GERAL'})}catch(e){}},8000);
+/* v182: local GERAL passa a se chamar CIDADE (funcionários e permissões acompanham) */
+setTimeout(()=>{try{const eh=(c,n)=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(n);
+  const ger=vivos('cad').filter(c=>eh(c,'GERAL'));
+  if(ger.length){const temC=vivos('cad').some(c=>eh(c,'CIDADE'));
+    ger.forEach((c,i)=>salvarReg('cad',(temC||i)?Object.assign({},c,{del:true}):Object.assign({},c,{nome:'CIDADE'})));
+    const us=vivos('funcs').filter(f=>chaveFz(f.fazenda||'')===chaveFz('GERAL'));if(us.length)salvarVarios('funcs',us.map(f=>Object.assign({},f,{fazenda:'CIDADE'})));
+    const ps=vivos('cad').filter(c=>c.tipo==='perm'&&Array.isArray(c.fazendas)&&c.fazendas.some(x=>chaveFz(x)===chaveFz('GERAL')));if(ps.length)salvarVarios('cad',ps.map(c=>Object.assign({},c,{fazendas:c.fazendas.map(x=>chaveFz(x)===chaveFz('GERAL')?'CIDADE':x)})));
+    render()}
+  else if(!db.cad['fz-geral']&&!vivos('cad').some(c=>eh(c,'CIDADE')))salvarReg('cad',{id:'fz-geral',tipo:'fazenda',nome:'CIDADE'})}catch(e){}},8000);
 
 /* v172: calendário próprio do sistema (modelo do iPhone) em todos os campos de data: grade do mês, toque no mês/ano para trocar, opção de digitar a data */
 function abrirCalendario(inp){if(!inp||inp.disabled)return;const mn=inp.min||'',mx=inp.max||'',v0=/^\d{4}-\d{2}-\d{2}$/.test(inp.value)?inp.value:hoje();let ano=+v0.slice(0,4),mes=+v0.slice(5,7)-1,modo='dias';
