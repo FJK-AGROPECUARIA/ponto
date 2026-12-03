@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='178';
+const VERSAO='179';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1273,7 +1273,9 @@ const soDig=v=>String(v||'').replace(/\D/g,''),cpfFmt=v=>{const d=soDig(v);retur
 const cpfOk=d=>{if(!/^\d{11}$/.test(d)||/^(\d)\1{10}$/.test(d))return false;const dv=n=>{let s=0;for(let i=0;i<n;i++)s+=+d[i]*(n+1-i);const r=s*10%11;return r===10?0:r};return dv(9)===+d[9]&&dv(10)===+d[10]};
 const cpfErro=(v,fid)=>{const d=soDig(v);if(!d)return '';if(!cpfOk(d))return 'CPF inválido. Confira os números.';const o=vivos('funcs').find(x=>x.id!==fid&&soDig(x.cpf)===d);return o?'Este CPF já está cadastrado para '+o.nome+'.':''};
 const cpfTec=(f,b,ok)=>abrirTec({tipo:'num',tit:`CPF · ${f.nome||'funcionário'}`,valor:soDig(f.cpf),alvo:b,validar:v=>cpfErro(v,f.id),ok:v=>ok(soDig(v)?cpfFmt(v):'')});
-const titFolhaPag=(f,mes)=>`${nomeComp(f)}${f.cpf?' · CPF '+f.cpf:''}\nFolha de pagamento · ${mesPer(mes)}`;
+/* v179: documentos individuais (folha de ponto e de pagamento): no cabeçalho o nome completo e o CPF em destaque, sem "Funcionários · FJK" */
+const titDoc=(f,tipo,mes)=>`${nomeComp(f)}${f.cpf?'\nCPF '+f.cpf:''}\n${tipo} · ${mesPer(mes)}`;
+const titFolhaPag=(f,mes)=>titDoc(f,'Folha de pagamento',mes);
 function fotoAcerto(x){const f=x.f;enviarImg(titFolhaPag(f,x.mes),secoesAcerto(x),`Folha ${f.nome} ${mesNome(x.mes)}`)}
 /* acerto (recibo) de um funcionário: salário, horas, descontos, total líquido, pagamento e assinatura */
 function secoesAcerto(x,comNome){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).sort((a,b)=>a.data.localeCompare(b.data)),cols=[['',470,'l'],['',230,'r']],VERM='#c62828',VERDE='#2e7d32';
@@ -1720,11 +1722,11 @@ function secoesFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),C={trab
 const assinSec=f=>({cab:'',cols:[],linhas:[],assin:f.nome});
 function exportarFolha(tipo){if(FO.fid===TODOS_F){const L=folhaTodos();if(!L.length){toast('Nada neste filtro');return}const nome=`Folhas de ponto ${mesTxt(FO.mes).replace('/','-')}`;
     if(tipo==='xls'){const usados={};return gExcel(nome,L.map(f=>{const a=abaFolha(f,FO.mes);let n=String(a[0]).replace(/[\\/?*\[\]:]/g,' ').slice(0,28);while(usados[n])n=n.slice(0,26)+'_'+(usados[n]++);usados[n]=1;a[0]=n;return a}))}
-    if(tipo==='pdf')return pdfVarias(L.map(f=>({tit:`Folha de ponto · ${mesPer(FO.mes)}`,sec:secoesFolha(f,FO.mes)})),nome);
+    if(tipo==='pdf')return pdfVarias(L.map(f=>({tit:titDoc(f,'Folha de ponto',FO.mes),sec:secoesFolha(f,FO.mes)})),nome);
     return enviarImg(`Folhas de ponto · ${mesPer(FO.mes)}`,[].concat(...L.map(f=>secoesFolha(f,FO.mes))),nome,false)}
   const f=db.funcs[FO.fid];if(!f)return;const nome=`Folha de ponto ${f.nome} ${mesTxt(FO.mes).replace('/','-')}`;
   if(tipo==='xls')return gExcel(nome,[abaFolha(f,FO.mes)]);
-  enviarImg(`Folha de ponto · ${mesPer(FO.mes)}`,secoesFolha(f,FO.mes),nome,tipo==='pdf')}
+  enviarImg(titDoc(f,'Folha de ponto',FO.mes),secoesFolha(f,FO.mes),nome,tipo==='pdf')}
 function abaFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),L=F.linhas.map(x=>[{v:`${x.dia.slice(8)} ${SEM[dow(x.dia)]}`},{v:x.s?SITN[x.s]:''},{v:valDia(x.s),s:5},{v:x.obsTxt}]);
     L.push([],[{v:'Dias completos',s:9},{v:F.t.comp,s:7}],[{v:'Meios dias',s:9},{v:F.t.meio,s:7}],[{v:'Faltas',s:9},{v:F.t.falta,s:7}],[{v:'Dias sem lançamento',s:9},{v:F.t.sem,s:7}],[{v:'Total de dias trabalhados',s:9},{v:F.t.dias,s:5}]);
     return [f.nome,['Dia','Situação','Dias','Obs.'],L,[11,16,8,40]]}
@@ -1749,22 +1751,23 @@ function exportarRel(tipo){const L=linhasRel(),LF=linhasRelF();if(!L.length&&!LF
   const secs=[...(L.length?[res]:[]),...(LF.length?[resF]:[])];
   if(tipo==='img')return enviarImg(`Horas/dias extras · ${mesPer(RE.mes)}`,secs,nome,false);
   // PDF: resumo + a folha de cada funcionário (uma por página)
-  const pags=[{tit:`Horas/dias extras · ${mesPer(RE.mes)}`,sec:secs},...L.concat(LF).map(({f})=>({tit:`Folha de ponto · ${mesPer(RE.mes)}`,sec:secoesFolha(f,RE.mes)}))];
+  const pags=[{tit:`Horas/dias extras · ${mesPer(RE.mes)}`,sec:secs},...L.concat(LF).map(({f})=>({tit:titDoc(f,'Folha de ponto',RE.mes),sec:secoesFolha(f,RE.mes)}))];
   pdfVarias(pags,nome);
 }
 /* hora "07:00" → fração do dia (Excel); "+1:30" → saldo; vazio → '' */
 function hx(v){if(!v)return {v:''};const m=/^([+-]?)(\d+):(\d\d)$/.exec(v);if(!m)return {v};const n=(Number(m[2])*60+Number(m[3]))*(m[1]==='-'?-1:1)/1440;return m[1]?{v,s:5}:{v:n,s:3}}
 
 /* ---------- imagem dos relatórios (mesmo desenho do Tratos) ---------- */
-function gImagem(titulo,secoes){const [tit1,sub1]=String(titulo).split('\n');titulo=tit1;
+function gImagem(titulo,secoes){const pt=String(titulo).split('\n'),tit1=pt[0],cpf1=pt.length>2?pt[1]:null,sub1=pt.length>2?pt[2]:pt[1],HC=cpf1?120:90;titulo=tit1;
   const W0=Math.max(560,...secoes.map(s=>s.cols.reduce((a,c)=>a+c[1],0))),M=30,W=M*2+W0,RH=44,F='-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
-  let H=120;secoes.forEach(s=>{if(s.assin){H+=150;return}H+=50+(s.cols.some(c=>c[0])?40:6)+RH*s.linhas.length+(s.total?52:0)+24});H+=20;
+  let H=HC+30;secoes.forEach(s=>{if(s.assin){H+=150;return}H+=50+(s.cols.some(c=>c[0])?40:6)+RH*s.linhas.length+(s.total?52:0)+24});H+=20;
   const es=Math.min(2,Math.sqrt(15e6/(W*H)));if(es<0.7){const e=new Error('grande');e.grande=true;throw e}
   const cv=document.createElement('canvas');cv.width=Math.floor(W*es);cv.height=Math.floor(H*es);const c=cv.getContext('2d');c.scale(es,es);
-  c.fillStyle='#ffffff';c.fillRect(0,0,W,H);c.fillStyle='#11253d';c.fillRect(0,0,W,90);c.fillStyle='#a7bc09';c.fillRect(0,90,W,6);
+  c.fillStyle='#ffffff';c.fillRect(0,0,W,H);c.fillStyle='#11253d';c.fillRect(0,0,W,HC);c.fillStyle='#a7bc09';c.fillRect(0,HC,W,6);
   c.textBaseline='middle';c.fillStyle='#ffffff';let fs=30;c.font=`700 ${fs}px ${F}`;while(c.measureText(titulo).width>W-2*M&&fs>18){fs--;c.font=`700 ${fs}px ${F}`}c.fillText(titulo,M,40);
-  c.font=`600 16px ${F}`;c.fillStyle='#c8dd1e';c.fillText(sub1!=null?sub1:'Funcionários · FJK',M,70);
-  let y=120;
+  if(cpf1){c.font=`700 22px ${F}`;c.fillStyle='#ffffff';c.fillText(cpf1,M,74)}
+  c.font=`600 16px ${F}`;c.fillStyle='#c8dd1e';c.fillText(sub1!=null?sub1:'Funcionários · FJK',M,cpf1?102:70);
+  let y=HC+30;
   secoes.forEach(s=>{if(s.assin){/* campo para assinatura do funcionário */const lw=Math.min(520,W-2*M-40),x0=(W-lw)/2;y+=80;c.fillStyle='#11253d';c.fillRect(x0,y,lw,2);
       c.textAlign='center';c.font=`600 17px ${F}`;c.fillText('Assinatura do funcionário · '+s.assin,W/2,y+24);c.textAlign='left';y+=70;return}
     const cols=s.cols,px=(k,a)=>{let x=M;for(let i=0;i<k;i++)x+=cols[i][1];const w=cols[k][1];return a==='l'?x+8:a==='c'?x+w/2:x+w-8};const al=a=>a==='l'?'left':a==='c'?'center':'right';
