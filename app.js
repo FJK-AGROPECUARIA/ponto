@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='162';
+const VERSAO='163';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -391,14 +391,14 @@ function abrirTec(op){
 /* campo de letras com o teclado do aparelho: escreve direto no próprio campo, sem abrir outro quadro */
 function abrirTextoNoCampo(op){const al=op.alvo,i=document.createElement('input');i.type='text';i.className=(al.className||'')+' txInline';i.value=op.valor||'';
   ['autocomplete','autocorrect'].forEach(k=>i.setAttribute(k,'off'));i.setAttribute('autocapitalize','characters');i.setAttribute('spellcheck','false');i.setAttribute('enterkeyhint','done');
-  if(al.style.cssText)i.style.cssText=al.style.cssText;al.style.display='none';const wr=document.createElement('div');wr.className='txWrap';wr.appendChild(i);
+  if(al.style.cssText)i.style.cssText=al.style.cssText;const aw=al.offsetWidth,ph=((al.querySelector('.vazio')||{}).textContent||'').trim();if(ph)i.placeholder=ph;al.style.display='none';const wr=document.createElement('div');wr.className='txWrap txIn'+(aw&&aw<150?' txFora':'');if(aw)wr.style.width=aw+'px';wr.appendChild(i);
   wr.insertAdjacentHTML('beforeend','<button type="button" class="txX" aria-label="Cancelar">✕</button><button type="button" class="txOk" aria-label="OK">✓</button>');al.after(wr);let fim=false;
   const orig=op.valor||'';wr.querySelectorAll('button').forEach(x=>x.addEventListener('pointerdown',ev=>ev.preventDefault()));
   wr.querySelector('.txOk').onclick=ev=>{ev.stopPropagation();i.blur()};
   wr.querySelector('.txX').onclick=ev=>{ev.stopPropagation();i.value=orig;if(op.ao)op.ao(orig);fim=true;wr.remove();al.style.display=''};
   i.focus();try{const n=i.value.length;i.setSelectionRange(n,n)}catch(e){}
   i.oninput=()=>{if(op.ao)op.ao(i.value)};
-  const conclui=()=>{if(fim)return;fim=true;const v=i.value;wr.remove();al.style.display='';al.innerHTML=v?esc(v):'<span class="vazio">Digitar</span>';if(op.ao)op.ao(v);else if(op.ok)setTimeout(()=>op.ok(v),250)};
+  const conclui=()=>{if(fim)return;fim=true;const v=i.value;wr.remove();al.style.display='';al.innerHTML=v?esc(v):`<span class="vazio">${esc(ph||'Digitar')}</span>`;if(op.ao)op.ao(v);else if(op.ok)setTimeout(()=>op.ok(v),250)};
   i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}if(e.key==='Escape'){fim=true;wr.remove();al.style.display=''}};
   i.onblur=()=>setTimeout(conclui,0);
   [300,700].forEach(t=>setTimeout(()=>{if(!fim)mostrarAlvo(i,null)},t))}
@@ -427,9 +427,9 @@ function mostra(){const o=TEC.op;if(o.moeda)return 'R$ '+brl(Number(TEC.buf||0)/
 function desenhaTec(){
   const {el,op}=TEC;el.classList.remove('tecLet');const vz=!TEC.buf&&(op.tipo!=='hora'||TEC.limpo||!op.valor);
   if(!TOUCH&&TEC.alvo&&document.body.contains(TEC.alvo)){ // v156: computador digita direto no próprio campo, com ✕ e ✓ ao lado
-    const al=TEC.alvo;el.style.display='none';document.body.classList.remove('comteclado');if(op.tipo==='hora')TEC.buf=(op.valor||'').replace(/\D/g,'');
+    const al=TEC.alvo,aw=al.offsetWidth,ph=((al.querySelector('.vazio')||{}).textContent||'').trim();el.style.display='none';document.body.classList.remove('comteclado');if(op.tipo==='hora')TEC.buf=(op.valor||'').replace(/\D/g,'');
     const i=document.createElement('input');i.type='text';i.className=(al.className||'').replace(/\bativo\b/,'')+' txInline';i.value=op.tipo==='hora'?(op.valor||''):TEC.buf;if(op.tipo==='hora')i.placeholder='07:00';
-    al.style.display='none';const wr=document.createElement('div');wr.className='txWrap';wr.appendChild(i);wr.insertAdjacentHTML('beforeend','<button type="button" class="txX" aria-label="Cancelar">✕</button><button type="button" class="txOk" aria-label="OK">✓</button>');al.after(wr);TEC.wr=wr;
+    if(ph&&!i.placeholder)i.placeholder=ph;al.style.display='none';const wr=document.createElement('div');wr.className='txWrap txIn'+(aw&&aw<150?' txFora':'');if(aw)wr.style.width=aw+'px';wr.appendChild(i);wr.insertAdjacentHTML('beforeend','<button type="button" class="txX" aria-label="Cancelar">✕</button><button type="button" class="txOk" aria-label="OK">✓</button>');al.after(wr);TEC.wr=wr;
     if(op.tipo==='hora'&&op.rapidos){wr.insertAdjacentHTML('beforeend',`<div class="txRap">${op.rapidos.map(r=>`<button type="button" data-r="${r}">${r}</button>`).join('')}${op.semAlm?'<button type="button" data-r="-" class="tecSemAlm">🚫 Sem almoço</button>':''}</div>`);wr.querySelectorAll('[data-r]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();if(!(TEC&&TEC.wr===wr))return;if(x.dataset.r==='-'){const f=op.ok;fecharTec();if(f)f('-');return}TEC.buf=x.dataset.r.replace(':','');tecOk()})} // v157: horários rápidos logo abaixo do campo
     wr.querySelectorAll('button').forEach(x=>x.addEventListener('pointerdown',ev=>ev.preventDefault()));
     wr.querySelector('.txOk').onclick=ev=>{ev.stopPropagation();if(TEC&&TEC.wr===wr)tecOk()};wr.querySelector('.txX').onclick=ev=>{ev.stopPropagation();if(TEC&&TEC.wr===wr)tecCancelar()};
@@ -1199,7 +1199,7 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
       ${x.destino==='banco'?li('Fica no banco de horas para o próximo mês',hmS(x.bancoNovo)+' h',x.bancoNovo<0?'neg':'pos'):li(`Valor das horas ${x.he<0?'descontado':'a pagar'} (sem acréscimo)`,rs(x.valHE),x.valHE<0?'neg':'pos')}`:''}</div>`}
     <div class="quadro"><span class="rot">Total do mês</span>${li('Salário',rs(x.salPag))}${x.valHE?li('Horas',(x.valHE<0?'− ':'+ ')+rs(Math.abs(x.valHE)),x.valHE<0?'neg':'pos'):''}<div class="acLin acGrat"><span>Gratificação</span><button class="campo" data-tec="1" data-j="grat">${x.grat?`<b class="pos">+ ${rs(x.grat)}</b>`:'<span class="vazio">Digitar</span>'}</button></div>${x.saldoAnt>0?li('Saldo da folha anterior',`+ ${rs(x.saldoAnt)}`,'pos'):''}
       <div class="acLin acSub"><span>Total do mês</span><b>${rs(totMes)}</b></div></div>
-    <div class="quadro"><span class="rot">Descontos</span>${V.map(v=>li(`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}${v.obs?' · '+esc(v.obs):''}`,'− '+rs(v.valor),'neg')).join('')}${x.saldoAnt<0?li('Saldo da folha anterior (adiantamento)','− '+rs(-x.saldoAnt),'neg'):''}<div class="acLin acGrat"><button class="campo acOutT" data-tec="1" data-j="outDescObs">${R.outDescObs?esc(R.outDescObs):'<span class="vazio">Outro desconto (descrição)</span>'}</button><button class="campo" data-tec="1" data-j="outDesc">${x.outDesc?`<b class="neg">− ${rs(x.outDesc)}</b>`:'<span class="vazio">Valor</span>'}</button></div>
+    <div class="quadro"><span class="rot">Descontos</span>${V.map(v=>li(`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}${v.obs?' · '+esc(v.obs):''}`,'− '+rs(v.valor),'neg')).join('')}${x.saldoAnt<0?li('Saldo da folha anterior (adiantamento)','− '+rs(-x.saldoAnt),'neg'):''}<div class="acLin acGrat"><button class="campo acOutT" data-tec="1" data-j="outDescObs">${R.outDescObs?esc(R.outDescObs):'<span class="vazio">Descrição</span>'}</button><button class="campo" data-tec="1" data-j="outDesc">${x.outDesc?`<b class="neg">− ${rs(x.outDesc)}</b>`:'<span class="vazio">Valor</span>'}</button></div>
       <div class="acLin acSub"><span>Total de descontos</span><b class="${totDesc?'neg':''}">${totDesc?'− ':''}${rs(totDesc)}</b></div></div>
     <div class="acTot"><span>Total líquido</span><b>${rs(x.receber)}</b></div>
     <div class="quadro"><span class="rot">Pagamento</span><div class="chips chHoras chPag"><button data-j="pago" data-v="1" class="pgSim ${pago?'sel':''}">✓ Pagar</button><button data-j="pago" data-v="0" class="pgNao ${pago?'':'sel'}">⏳ Pendente</button></div>
