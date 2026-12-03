@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='156';
+const VERSAO='157';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -426,10 +426,11 @@ function alturaTec(){if(!TEC)return;const h=TEC.el.offsetHeight;document.documen
 function mostra(){const o=TEC.op;if(o.moeda)return 'R$ '+brl(Number(TEC.buf||0)/100);if(o.tipo==='hora')return TEC.buf?fmtHora(TEC.buf):(!TEC.limpo&&o.valor)?o.valor:'--:--';return TEC.buf||' '}
 function desenhaTec(){
   const {el,op}=TEC;el.classList.remove('tecLet');const vz=!TEC.buf&&(op.tipo!=='hora'||TEC.limpo||!op.valor);
-  if(!TOUCH&&TEC.alvo&&document.body.contains(TEC.alvo)&&!(op.tipo==='hora'&&op.rapidos)){ // v156: computador digita direto no próprio campo, com ✕ e ✓ ao lado
+  if(!TOUCH&&TEC.alvo&&document.body.contains(TEC.alvo)){ // v156: computador digita direto no próprio campo, com ✕ e ✓ ao lado
     const al=TEC.alvo;el.style.display='none';document.body.classList.remove('comteclado');if(op.tipo==='hora')TEC.buf=(op.valor||'').replace(/\D/g,'');
     const i=document.createElement('input');i.type='text';i.className=(al.className||'').replace(/\bativo\b/,'')+' txInline';i.value=op.tipo==='hora'?(op.valor||''):TEC.buf;if(op.tipo==='hora')i.placeholder='07:00';
     al.style.display='none';const wr=document.createElement('div');wr.className='txWrap';wr.appendChild(i);wr.insertAdjacentHTML('beforeend','<button type="button" class="txX" aria-label="Cancelar">✕</button><button type="button" class="txOk" aria-label="OK">✓</button>');al.after(wr);TEC.wr=wr;
+    if(op.tipo==='hora'&&op.rapidos){wr.insertAdjacentHTML('beforeend',`<div class="txRap">${op.rapidos.map(r=>`<button type="button" data-r="${r}">${r}</button>`).join('')}${op.semAlm?'<button type="button" data-r="-" class="tecSemAlm">🚫 Sem almoço</button>':''}</div>`);wr.querySelectorAll('[data-r]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();if(!(TEC&&TEC.wr===wr))return;if(x.dataset.r==='-'){const f=op.ok;fecharTec();if(f)f('-');return}TEC.buf=x.dataset.r.replace(':','');tecOk()})} // v157: horários rápidos logo abaixo do campo
     wr.querySelectorAll('button').forEach(x=>x.addEventListener('pointerdown',ev=>ev.preventDefault()));
     wr.querySelector('.txOk').onclick=ev=>{ev.stopPropagation();if(TEC&&TEC.wr===wr)tecOk()};wr.querySelector('.txX').onclick=ev=>{ev.stopPropagation();if(TEC&&TEC.wr===wr)tecCancelar()};
     i.oninput=()=>{TEC.buf=op.tipo==='hora'?i.value.replace(/\D/g,'').slice(0,4):i.value;if(op.ao)op.ao(TEC.buf)};
