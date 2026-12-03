@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='150';
+const VERSAO='151';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -326,7 +326,8 @@ function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloa
   document.querySelectorAll('#tela .tablebox').forEach(x=>{const tb=x.querySelector('table');x.classList.toggle('stk',!!tb&&tb.scrollWidth<=x.clientWidth+16)})}catch(e){}}
 window.addEventListener('resize',()=>fixaTitulos());
 /* v148: no computador os filtros ficam em 2 colunas, um embaixo do outro (1ª coluna: os primeiros; 2ª: o resto) */
-function ajFiltros(){document.querySelectorAll('.filtros').forEach(f=>{const n=[...f.children].filter(x=>!x.hidden&&getComputedStyle(x).display!=='none').length;f.style.setProperty('--fr',Math.max(1,Math.ceil(n/2)))})}
+function ajFiltros(){document.querySelectorAll('.filtros').forEach(f=>{const n=[...f.children].filter(x=>!x.hidden&&getComputedStyle(x).display!=='none').length,c=n>4&&f.clientWidth>=900?3:2;f.style.setProperty('--fc',c);f.style.setProperty('--fr',Math.max(1,Math.ceil(n/c)))})} // v151: com mais de 4 filtros, até 3 colunas
+window.addEventListener('resize',()=>{clearTimeout(ajFiltros.t);ajFiltros.t=setTimeout(ajFiltros,150)});
 function render(){setTimeout(fixaTitulos,0);setTimeout(ajFiltros,0);setTimeout(()=>confereTrava(false),0);guardaOrdem();aplicaSoRegistro();if(tela!=='inicio'&&disp&&((perfil==='gest'&&!acesso().gest)||(perfil==='reg'&&!acesso().reg)||(perfil==='pess'&&!acesso().pess.length))){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
 /* v133: tudo que se digita no app fica em LETRA MAIÚSCULA */
