@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='142';
+const VERSAO='143';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1845,10 +1845,15 @@ function infoAparelho(){const ua=navigator.userAgent||'';let so='',m;
 /* bater: abre a câmera (selfie); a hora é a hora real do momento da foto e não pode ser mudada */
 let PP_LOC=null;
 const PP_FOTO=k=>k==='ent'||k==='sai'; // v138: foto só na entrada e na saída final
+/* v143: depois da foto (ou do toque, quando não tem foto) pede a observação; OK sem escrever segue sem observação */
+function ppPedeObs(k,hora){return new Promise(ok=>{let feito=false;
+  janela(`<h3>${esc(PP_ETN[k])} · ${hora}</h3><div class="ppObsBox"><span class="rot">Observação (opcional)</span><textarea class="campo ppObsB" rows="2" placeholder="Se quiser, escreva aqui"></textarea></div><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,fq)=>{
+    j.querySelector('[data-j=ok]').onclick=()=>{if(feito)return;feito=true;const t=(j.querySelector('.ppObsB')||{}).value||'';fq();ok(t)}},true)})}
 function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); // já começa a buscar o local enquanto tira a foto
   const comFoto=PP_FOTO(k);let inp=null;
   const vai=async file=>{
     const quando=new Date(),dia=chave(quando),hora=pad(quando.getHours())+':'+pad(quando.getMinutes());
+    PP.obs=await ppPedeObs(k,hora);
     janela(`<div class="ppSalvando"><div class="ppGira">⏳</div><b>Registrando o ponto…</b><span>Aguarde.</span></div>`,()=>{},true);
     let img=null;if(file){try{img=await reduzFoto(file)}catch(e){}}
     const loc=await PP_LOC;fecharTudo();
@@ -1870,7 +1875,7 @@ TELAS.gpess={tit:'Pontos pessoais',ic:'⏱️',pai:'gest'};
 RENDER.pess=()=>{const L=ppLiberados();if(!L.length)return `<section class="panel"><p class="note">Nenhum funcionário liberado para este aparelho.</p></section>`;
   if(!PP.fid||!L.some(f=>f.id===PP.fid))PP.fid=L.length===1?L[0].id:null;
   if(!PP.fid)return `<section class="panel ppTela"><h2 class="ppTit">Quem vai bater o ponto?</h2>${L.map(f=>`<button class="ppNome" data-pp="quem" data-f="${f.id}">👤 ${esc(f.nome)}</button>`).join('')}</section>`;
-  const f=db.funcs[PP.fid],d=hoje(),p=ponto(d,f.id)||{},prox=ppProximas(p),po=ponto(somaDias(d,-1),f.id)||{},sols=[...((po.bat&&po.bat.sol)||[]).map(s=>Object.assign({dia:'Ontem'},s)),...((p.bat&&p.bat.sol)||[]).map(s=>Object.assign({dia:'Hoje'},s))];
+  const f=db.funcs[PP.fid],d=hoje(),p=ponto(d,f.id)||{},prox=ppProximas(p),po=ponto(somaDias(d,-1),f.id)||{},sols=[...((p.bat&&p.bat.sol)||[]).map(s=>Object.assign({dia:'Hoje'},s))]; // v143: só as do dia
   const cel=k=>{const v=p[k]&&p[k]!=='-'?p[k]:'',b=p.bat&&p.bat[k];return `<div class="ppEt ${v?'ok':''}"><span>${PP_ETAPAS.find(e=>e[0]===k)[2]} ${PP_ETN[k]}</span><b>${v||((k==='almI'||k==='almF')&&!p.almI&&p.sai?'padrão':'—')}</b>${v&&b?'<small>📷📍</small>':''}</div>`};
   return `<section class="panel ppTela">
     ${L.length>1?`<button class="ppTroca" data-pp="trocar">👤 ${esc(f.nome)} · trocar</button>`:`<div class="ppQuem">👤 ${esc(f.nome)}</div>`}
@@ -1878,7 +1883,7 @@ RENDER.pess=()=>{const L=ppLiberados();if(!L.length)return `<section class="pane
     ${p.sit&&!p.ent?`<p class="ppAvi">Hoje está lançado como <b>${esc(SITN[p.sit]||p.sit)}</b>.</p>`:''}
     <div class="ppBotoes">${prox.map(k=>`<button class="ppBater ${k==='sai'?'fim':k==='ent'?'ini':'alm'}" data-pp="bater" data-k="${k}">${PP_FOTO(k)?'📸':k==='almI'?'🍽':'🔙'} ${k==='ent'?'BATER ENTRADA':k==='almI'?'SAIR PARA O ALMOÇO':k==='almF'?'VOLTEI DO ALMOÇO':'BATER SAÍDA'}</button>`).join('')}
     ${!prox.length&&p.ent?`<div class="ppFeito">✅ Ponto de hoje completo</div>`:''}</div>
-    ${prox.length?`<div class="ppObsBox"><span class="rot">Observação (opcional, vai junto com o ponto)</span><textarea class="campo ppObsB" rows="2" placeholder="Escreva aqui antes de bater, se quiser">${esc(PP.obs||'')}</textarea></div>`:''}
+
     ${prox.length?`${prox.includes('almI')&&prox.includes('sai')?`<p class="ppDica">Se não bater o almoço, fica o almoço padrão (12:00 às 14:00).</p>`:''}
     ${(()=>{const u=[...PP_ETAPAS].reverse().find(e=>p[e[0]]&&p[e[0]]!=='-');return u?`<div class="ppUlt">✓ ${PP_ULT[u[0]]} às <b>${p[u[0]]}</b></div>`:''})()}`:''}
     ${sols.length?`<div class="ppSols">${sols.map(s=>`<div class="${s.ok?'ok':''}">📝 <b>${s.dia}${s.k?' · '+esc(PP_ETN[s.k]):''}</b> ${esc(s.txt)}<small>${s.ok?'✓ Ajustado pelo administrador':'Aguardando o administrador'}</small></div>`).join('')}</div>`:''}
