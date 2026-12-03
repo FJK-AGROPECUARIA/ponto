@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='141';
+const VERSAO='142';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -79,7 +79,7 @@ const pendentes=()=>vivos('aparelhos').filter(x=>{const c=acessoDe(x.id);return 
 /* v127: aparelho liberado só para o ponto pessoal: abre direto na tela de bater o ponto, sem menu */
 const codAp=id=>String(id||'').replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase(); // código do aparelho (gerado no 1º acesso; muda se o app for reinstalado ou os dados apagados)
 const soPessoal=()=>{if(!disp)return false;const c=acesso();return !c.reg&&!c.gest&&c.pess.length>0};
-function aplicaSoPessoal(){const s=soPessoal();document.body.classList.toggle('soPess',s);try{if(s)localStorage.setItem('rp_soPess','1');else if(disp)localStorage.removeItem('rp_soPess')}catch(e){}if(!s&&disp)document.documentElement.classList.remove('iniPess');if(s&&tela!=='pess'&&!document.querySelector('.fundo,.senhaFundo')){perfil='pess';setTimeout(()=>{if(soPessoal()&&tela!=='pess'){perfil='pess';ir('pess')}},0)}}
+function aplicaSoPessoal(){const s=soPessoal();document.body.classList.toggle('soPess',s);try{if(s)localStorage.setItem('fjkSoPess','1');else if(disp)localStorage.removeItem('fjkSoPess')}catch(e){}if(!s&&disp)document.documentElement.classList.remove('iniPess');if(!s||tela==='pess')document.documentElement.classList.remove('carregando');else setTimeout(()=>document.documentElement.classList.remove('carregando'),300);if(s&&tela!=='pess'&&!document.querySelector('.fundo,.senhaFundo')){perfil='pess';setTimeout(()=>{if(soPessoal()&&tela!=='pess'){perfil='pess';ir('pess')}},0)}}
 function aplicaSoRegistro(){setTimeout(aplicaSoPessoal,0);const c=acesso(),r=document.querySelector('[data-entrar="reg"]'),g=document.querySelector('[data-entrar="gest"]'),pe=document.querySelector('[data-entrar="pess"]'),d=$('iniDisp');if(pe)pe.hidden=!(disp&&c.pess.length);if(!disp)return;
   if(r)r.hidden=!c.reg;if(g)g.hidden=!c.gest;let s=$('semAcesso');
   if(!c.reg&&!c.gest&&!c.pess.length){if(!s&&d){s=document.createElement('div');s.id='semAcesso';s.className='semAcesso';d.before(s)}if(s)s.innerHTML=c.inativo?`<b>🚫 Aparelho inativo</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')} · cód. ${codAp(disp.id)}) está inativo e não tem acesso a nada. Peça ao responsável para ativar em Gestão › Configurações › Usuários.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>`:`<b>🔒 Aguardando liberação do acesso</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')}) ainda não foi liberado. Peça ao responsável para liberar em Gestão › Configurações › Usuários.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>`}
