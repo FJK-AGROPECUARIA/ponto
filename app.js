@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='145';
+const VERSAO='146';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1866,7 +1866,7 @@ function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); /
     p[k]=hora;if(p.sit&&p.sit!=='feriado')p.sit='';const obsB=String(PP.obs||'').trim();if(obsB)p.obs=(p.obs?p.obs+' · ':'')+PP_ETN[k]+': '+obsB;PP.obs='';
     p.bat=Object.assign({},p.bat||{});p.bat[k]={t:quando.toISOString(),foto:fotoId,loc:loc||null,ap:disp?disp.nome:'',dev:infoAparelho()};if(obsB)p.bat[k].obs=obsB;
     salvarReg('pontos',p);enviarFotos();render();
-    janela(`<div class="ppOk"><div class="ppOkIc">✅</div><b>${esc(PP_ETN[k])} registrada</b><div class="ppOkH">${hora}</div><span>${esc(f.nome)} · ${SEM[dow(dia)]} ${dB(dia)}</span>${comFoto&&!img?'<span class="neg">📷 A foto não foi salva</span>':''}</div><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,fq)=>j.querySelector('[data-j=ok]').onclick=fq)};
+    janela(`<div class="ppOk"><div class="ppOkIc">✅</div><b>${esc(PP_ETN[k])} registrada</b><div class="ppOkH">${hora}</div><span>${esc(f.nome)} · ${SEM[dow(dia)]} ${dB(dia)}</span>${obsB?`<span>📝 ${esc(obsB)}</span>`:''}${comFoto&&!img?'<span class="neg">📷 A foto não foi salva</span>':''}</div><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,fq)=>j.querySelector('[data-j=ok]').onclick=fq,true)};
   if(!comFoto){vai(null);return}
   inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','user');inp.style.display='none';document.body.appendChild(inp);
   inp.onchange=()=>{const file=inp.files&&inp.files[0];inp.remove();if(!file)return;vai(file)};
