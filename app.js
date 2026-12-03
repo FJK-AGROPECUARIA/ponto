@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='149';
+const VERSAO='150';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -319,7 +319,7 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,nomeFz(f)]);
-function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos'}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.edSal=false;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
+function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos'}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.ed=false;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 /* títulos das tabelas presos logo abaixo da barra do menu ao rolar (só nas tabelas que cabem na largura da tela) */
 function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloat(getComputedStyle(b).top)||6;document.documentElement.style.setProperty('--barH',(t+b.offsetHeight+5)+'px')}
@@ -1276,28 +1276,45 @@ function renderManter(){const ab=document.querySelector('.lista');const f=ab&&ab
   render();if(f){const b=document.querySelector(`.fCaixa[data-f="${f}"] [data-a=fAbrir]`);if(b){b.click();const n=document.querySelector('.lista .lsOps');if(n)n.scrollTop=sc||0}}}
 
 /* ---------- Funcionários ---------- */
-const FU={setores:null,status:new Set(['ativo']),ord:{k:'nome',d:1}};
+const FU={setores:null,status:new Set(['ativo']),ord:{k:'nome',d:1},ed:false};
 RENDER.gfunc=()=>{
   const FZ=filtroSet(FU,'fazendas',fazendas()),SE=filtroSet(FU,'setores',setores());
   const stOps=[['ativo','Ativos'],['inativo','Inativos']];
   const L=funcs().filter(f=>FZ.has(fz(f))&&SE.has(st(f))&&FU.status.has(f.ativo===false?'inativo':'ativo'));
-  const o=FU.ord,v=f=>o.k==='setor'?st(f)+f.nome:o.k==='fazenda'?fz(f)+st(f)+f.nome:f.nome;L.sort((a,b)=>(o.k==='sal'?(a.sal||0)-(b.sal||0)||ordPt(a.nome,b.nome):ordPt(v(a),v(b)))*o.d);const vFz=fazendas().length>1;
+  const o=FU.ord,v=f=>o.k==='setor'?st(f)+f.nome:o.k==='fazenda'?fz(f)+st(f)+f.nome:o.k==='ponto'?(f.ponto===false?'1':'0')+f.nome:o.k==='avis'?(f.avisar===false?'1':'0')+f.nome:o.k==='fb'?(f.faltaBanco?'1':'0')+f.nome:o.k==='ativo'?(f.ativo===false?'1':'0')+f.nome:f.nome;L.sort((a,b)=>(o.k==='sal'?(a.sal||0)-(b.sal||0)||ordPt(a.nome,b.nome):ordPt(v(a),v(b)))*o.d);const vFz=fazendas().length>1;
   return `<section class="panel"><div class="filtros">${fazendas().length>1?filtroHtml('fazenda','Fazenda',txtMulti(FZ,ops(fazendas()),'Fazenda')):''}${filtroHtml('setor','Setor',txtMulti(SE,ops(setores()),'Setor'))}${filtroHtml('status','Situação',txtMulti(FU.status,stOps,'Situação'))}</div>
-    <div class="btsFunc"><button class="verde" data-a="novoF">＋ Novo</button>${FU.edSal?`<button class="primary" data-a="salFim">✓ Concluir salários</button>`:`<button data-a="salEd">✏️ Editar salários</button>`}</div>
-    ${FU.edSal?`<p class="note" style="color:var(--warn);font-weight:700">Edição de salários liberada: toque no salário de cada funcionário; ao confirmar, já abre o próximo.</p>`:''}
-    ${L.length?`<div class="tablebox"><table class="tFa"><thead><tr>${th('Nome','nome',FU.ord)}${th('Setor','setor',FU.ord)}${th('Salário líq. (R$)','sal',FU.ord,'c')}<th class="c">Situação</th></tr></thead><tbody>
-    ${L.map(f=>`<tr data-a="edF" data-f="${f.id}" style="cursor:pointer"><td><b>${esc(f.nome)}</b>${vFz?`<small>${esc(fzC(f))}</small>`:''}</td><td>${esc(st(f))}</td><td class="c">${FU.edSal?`<button class="campo salEd" data-tec="1" data-a="salF" data-f="${f.id}">${f.sal?brl(f.sal):'<span class="vazio">0,00</span>'}</button>`:diarista(f)?(f.diaria?`${brl(f.diaria)}<small>por dia</small>`:'<span style="color:#9aa4ab">—</span>'):f.sal?brl(f.sal):'<span style="color:#9aa4ab">—</span>'}</td><td class="c">${f.ativo===false?'<span class="neg">Inativo</span>':'Ativo'}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">${L.length} funcionário(s) · salários líquidos: <b>${rs(L.filter(f=>f.ativo!==false).reduce((s,f)=>s+(f.sal||0),0))}</b>. Toque para editar.</p>`:'<div class="vazioMsg">Nenhum funcionário neste filtro.</div>'}</section>`;
+    <div class="btsFunc"><button class="verde" data-a="novoF">＋ Novo</button>${FU.ed?`<button class="verde uEdBt" data-a="fEdFim">🔒 Concluir edição</button>`:`<button class="amarelo uEdBt" data-a="fEd">✏️ Editar</button>`}</div>
+    ${L.length?`<div class="tablebox"><table class="tFa tFunc"><thead><tr>${th('Nome','nome',FU.ord)}${vFz?th('Fazenda','fazenda',FU.ord):''}${th('Setor','setor',FU.ord)}${th('Salário líq. (R$)','sal',FU.ord,'c')}${th('Ponto','ponto',FU.ord,'c')}${th('Aviso','avis',FU.ord,'c')}${th('Falta conta','fb',FU.ord,'c')}${th('Situação','ativo',FU.ord,'c')}</tr></thead><tbody>
+    ${L.map(f=>{const ed=FU.ed,bt=(k,txt,on,cl)=>ed?`<button class="fEdB ${cl||''} ${on===false?'off':on?'on':''}" data-a="fCel" data-k="${k}" data-f="${f.id}">${txt}</button>`:txt,
+      sal=diarista(f)?(f.diaria?`${brl(f.diaria)}<small>por dia</small>`:'<span style="color:#9aa4ab">—</span>'):f.sal?brl(f.sal):'<span style="color:#9aa4ab">—</span>';
+      return `<tr ${ed?'':`data-a="edF" data-f="${f.id}" style="cursor:pointer"`}><td class="${ed?'fNomeEd':''}" ${ed?`data-a="edF" data-f="${f.id}" style="cursor:pointer"`:''}><b>${esc(f.nome)}</b>${!vFz?'':ed?'':`<small>${esc(fzC(f))}</small>`}</td>
+      ${vFz?`<td>${ed?`<div class="fCaixa fCxT">${bt('fazenda',esc(fzC(f))||'—',null,'fTx')}</div>`:esc(fzC(f))}</td>`:''}<td>${ed?`<div class="fCaixa fCxT">${bt('setor',esc(st(f)),null,'fTx')}</div>`:esc(st(f))}</td>
+      <td class="c">${ed?`<button class="fEdB fTx" data-a="fCel" data-k="tipo" data-f="${f.id}">${diarista(f)?'📅 Diária':'💵 Mensal'}</button><button class="campo salEd" data-a="fCel" data-k="sal" data-f="${f.id}">${diarista(f)?(f.diaria?brl(f.diaria):'<span class="vazio">0,00</span>'):(f.sal?brl(f.sal):'<span class="vazio">0,00</span>')}</button>`:sal}</td>
+      <td class="c">${bt('ponto',f.ponto===false?'💼 Fixo':'🕐 Ponto',null,'fTx')}</td>
+      <td class="c">${bt('avis',f.avisar===false?'✕':'✓',f.avisar!==false)}</td>
+      <td class="c">${bt('fb',f.faltaBanco?'🏦 Banco':'❌ Falta',null,'fTx')}</td>
+      <td class="c">${bt('ativo',f.ativo===false?(ed?'✕':'<span class="neg">Inativo</span>'):(ed?'✓':'Ativo'),f.ativo!==false)}</td></tr>`}).join('')}</tbody></table></div>
+    <p class="note">${L.length} funcionário(s) · salários líquidos: <b>${rs(L.filter(f=>f.ativo!==false).reduce((s,f)=>s+(f.sal||0),0))}</b>. ${FU.ed?'Toque em cada campo para alterar; toque no nome para abrir o cadastro completo.':'Toque para editar.'}</p>`:'<div class="vazioMsg">Nenhum funcionário neste filtro.</div>'}</section>`;
 };
 async function acaoFunc(a,b){
   if(a==='fAbrir'||a==='fSeta'){const id=b.dataset.f,k=id==='fazenda'?'fazendas':id==='setor'?'setores':'status',O=k==='fazendas'?ops(fazendas()):k==='setores'?ops(setores()):[['ativo','Ativos'],['inativo','Inativos']];
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:FU[k],multi:true,muda:s=>{FU[k]=s;renderManter()}});else{setaMulti(FU[k],O,Number(b.dataset.n));render()}return}
   if(a==='ord'){ordenar(FU.ord,b.dataset.k);render();return}
   if(a==='novoF'){formFunc(null);return}
-  if(a==='salEd'){if(!await liberarEdicao())return;FU.edSal=true;render();return}
-  if(a==='salFim'){FU.edSal=false;render();return}
-  if(a==='salF'){const fid=b.dataset.f,f=db.funcs[fid];abrirTec({tipo:'num',moeda:true,tit:`${f.nome.split(' ')[0]} · Salário líquido (R$)`,valor:f.sal||0,alvo:b,ok:v=>{if(v!==(f.sal||0))salvarReg('funcs',Object.assign({},f,{sal:v}));const ids=[...document.querySelectorAll('[data-a=salF]')].map(x=>x.dataset.f),i=ids.indexOf(fid);const y=window.scrollY;render();window.scrollTo(0,y);const nx=ids[i+1]&&document.querySelector(`[data-a=salF][data-f="${ids[i+1]}"]`);if(nx)nx.click()}});return}
-  if(a==='edF'){if(FU.edSal)return;if(!await liberarEdicao())return;formFunc(b.dataset.f)}
+  if(a==='fEd'){if(!await liberarEdicao())return;FU.ed=true;render();return}
+  if(a==='fEdFim'){FU.ed=false;render();return}
+  if(a==='fCel'){const f=db.funcs[b.dataset.f],k=b.dataset.k;if(!f)return;const grava=p=>{salvarReg('funcs',Object.assign({},f,p));const y=window.scrollY;render();window.scrollTo(0,y)};
+    if(k==='fazenda'){abrirLista({alvo:b.closest('.fCaixa'),ops:[['','(em branco)'],...ops(fazendas().filter(x=>x!=='Sem fazenda'))],sel:f.fazenda||'',muda:v=>grava({fazenda:v})});return}
+    if(k==='setor'){abrirLista({alvo:b.closest('.fCaixa'),ops:[['','(em branco)'],...setores().filter(x=>x!=='Sem setor').map(x=>[x,x])],sel:f.setor||'',muda:v=>grava({setor:v})});return}
+    if(k==='tipo'){grava({tipoPag:diarista(f)?'mensal':'diaria'});return}
+    if(k==='sal'){const d=diarista(f);abrirTec({tipo:'num',moeda:true,tit:`${f.nome.split(' ')[0]} · ${d?'Valor da diária':'Salário líquido'} (R$)`,valor:(d?f.diaria:f.sal)||0,alvo:b,ok:v=>{if(v!==((d?f.diaria:f.sal)||0))grava(d?{diaria:v}:{sal:v})}});return}
+    if(k==='ponto'){grava({ponto:f.ponto===false});return}
+    if(k==='avis'){grava({avisar:f.avisar===false});return}
+    if(k==='fb'){grava({faltaBanco:!f.faltaBanco});return}
+    if(k==='ativo'){grava({ativo:f.ativo===false});return}
+    return}
+  if(a==='salF'&&false){const fid=b.dataset.f,f=db.funcs[fid];abrirTec({tipo:'num',moeda:true,tit:`${f.nome.split(' ')[0]} · Salário líquido (R$)`,valor:f.sal||0,alvo:b,ok:v=>{if(v!==(f.sal||0))salvarReg('funcs',Object.assign({},f,{sal:v}));const ids=[...document.querySelectorAll('[data-a=salF]')].map(x=>x.dataset.f),i=ids.indexOf(fid);const y=window.scrollY;render();window.scrollTo(0,y);const nx=ids[i+1]&&document.querySelector(`[data-a=salF][data-f="${ids[i+1]}"]`);if(nx)nx.click()}});return}
+  if(a==='edF'){if(!await liberarEdicao())return;formFunc(b.dataset.f)}
 }
 /* ---------- cadastro de fazendas e setores ---------- */
 function novoCad(tipo,depois){abrirTec({tipo:'abc',tit:tipo==='fazenda'?'Nome da nova fazenda':'Nome do novo setor',valor:'',ok:n=>{n=(n||'').trim();if(!n)return;
