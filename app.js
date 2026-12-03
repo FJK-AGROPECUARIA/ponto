@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='126';
+const VERSAO='138';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -70,15 +70,19 @@ const chaveFz=n=>String(n||'').replace(/^Fazenda\s+/i,'').normalize('NFD').repla
 const liberada=nome=>{const p=permitidas();return !p||p.some(x=>chaveFz(x)===chaveFz(nome))};
 /* acesso por usuário (Gestão › Configurações › Usuários): aparelho novo entra sem acesso a nada até ser liberado */
 const ANTES_LIBERACAO='2026-11-29T18:40:00Z'; // aparelhos que já usavam o app antes da liberação por usuário continuam com o acesso que tinham
-const acessoDe=id=>{const p=db.cad['perm-'+id],ap=db.aparelhos[id];
+const acessoDe=id=>{const p=db.cad['perm-'+id],ap=db.aparelhos[id];if(p&&!p.del&&p.inativo)return {reg:false,gest:false,pess:[],inativo:true};
   if(!p||p.del){if(ap&&ap.primeiro&&ap.primeiro<ANTES_LIBERACAO)return {reg:true,gest:true,pess:[]};return vivos('cad').some(c=>c.tipo==='perm')?{reg:false,gest:false,pess:[]}:{reg:true,gest:true,pess:[]}} // sistema novo sem ninguém liberado: libera tudo
   return {reg:p.reg!==undefined?!!p.reg:true,gest:p.gest!==undefined?!!p.gest:!p.soReg,pess:Array.isArray(p.pess)?p.pess:[]}};
 const acesso=()=>disp?acessoDe(disp.id):{reg:false,gest:false,pess:[]};
 const soRegistro=()=>!acesso().gest;
-const pendentes=()=>vivos('aparelhos').filter(x=>{const c=acessoDe(x.id);return !c.reg&&!c.gest&&!c.pess.length});
-function aplicaSoRegistro(){const c=acesso(),r=document.querySelector('[data-entrar="reg"]'),g=document.querySelector('[data-entrar="gest"]'),pe=document.querySelector('[data-entrar="pess"]'),d=$('iniDisp');if(pe)pe.hidden=!(disp&&c.pess.length);if(!disp)return;
+const pendentes=()=>vivos('aparelhos').filter(x=>{const c=acessoDe(x.id);return !c.inativo&&!c.reg&&!c.gest&&!c.pess.length});
+/* v127: aparelho liberado só para o ponto pessoal: abre direto na tela de bater o ponto, sem menu */
+const codAp=id=>String(id||'').replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase(); // código do aparelho (gerado no 1º acesso; muda se o app for reinstalado ou os dados apagados)
+const soPessoal=()=>{if(!disp)return false;const c=acesso();return !c.reg&&!c.gest&&c.pess.length>0};
+function aplicaSoPessoal(){const s=soPessoal();document.body.classList.toggle('soPess',s);try{if(s)localStorage.setItem('rp_soPess','1');else if(disp)localStorage.removeItem('rp_soPess')}catch(e){}if(!s&&disp)document.documentElement.classList.remove('iniPess');if(s&&tela!=='pess'&&!document.querySelector('.fundo,.senhaFundo')){perfil='pess';setTimeout(()=>{if(soPessoal()&&tela!=='pess'){perfil='pess';ir('pess')}},0)}}
+function aplicaSoRegistro(){setTimeout(aplicaSoPessoal,0);const c=acesso(),r=document.querySelector('[data-entrar="reg"]'),g=document.querySelector('[data-entrar="gest"]'),pe=document.querySelector('[data-entrar="pess"]'),d=$('iniDisp');if(pe)pe.hidden=!(disp&&c.pess.length);if(!disp)return;
   if(r)r.hidden=!c.reg;if(g)g.hidden=!c.gest;let s=$('semAcesso');
-  if(!c.reg&&!c.gest&&!c.pess.length){if(!s&&d){s=document.createElement('div');s.id='semAcesso';s.className='semAcesso';d.before(s)}if(s)s.innerHTML=`<b>🔒 Aguardando liberação do acesso</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')}) ainda não foi liberado. Peça ao responsável para liberar em Gestão › Configurações › Usuários.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>`}
+  if(!c.reg&&!c.gest&&!c.pess.length){if(!s&&d){s=document.createElement('div');s.id='semAcesso';s.className='semAcesso';d.before(s)}if(s)s.innerHTML=c.inativo?`<b>🚫 Aparelho inativo</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')} · cód. ${codAp(disp.id)}) está inativo e não tem acesso a nada. Peça ao responsável para ativar em Gestão › Configurações › Usuários.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>`:`<b>🔒 Aguardando liberação do acesso</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')}) ainda não foi liberado. Peça ao responsável para liberar em Gestão › Configurações › Usuários.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>`}
   else if(s)s.remove()}
 document.addEventListener('click',async e=>{if(!e.target.closest('[data-a2=verAcesso]'))return;await sincronizar(true);aplicaSoRegistro();if(!acesso().reg&&!acesso().gest&&!acesso().pess.length)toast('Ainda não liberado')});
 const funcs=()=>vivos('funcs').filter(f=>liberada(f.fazenda||'Sem fazenda')).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
@@ -274,7 +278,7 @@ function mostraHoje(){const u=ler(K.ult,''),d=u?new Date(u):null;
 
 /* ---------- navegação (barra com o caminho; clicar volta para a tela anterior) ---------- */
 const TELAS={
-  reg:{tit:'Registro de Ponto',ic:'🕐',pai:'inicio'},
+  reg:{tit:'Registro de Ponto',ic:'🗓️',pai:'inicio'},
   gest:{tit:'Gestão',ic:'📊',pai:'inicio'},
   gdia:{tit:'Pontos do dia',ic:'📅',pai:'gest'},
   gfolha:{tit:'Pontos do mês',ic:'🗓',pai:'gest'},
@@ -314,7 +318,7 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,nomeFz(f)]);
-function zerarFiltros(t){if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.edSal=false;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
+function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos'}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.edSal=false;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 /* títulos das tabelas presos logo abaixo da barra do menu ao rolar (só nas tabelas que cabem na largura da tela) */
 function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloat(getComputedStyle(b).top)||6;document.documentElement.style.setProperty('--barH',(t+b.offsetHeight+5)+'px')}
@@ -322,6 +326,8 @@ function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloa
 window.addEventListener('resize',()=>fixaTitulos());
 function render(){setTimeout(fixaTitulos,0);setTimeout(()=>confereTrava(false),0);guardaOrdem();aplicaSoRegistro();if(tela!=='inicio'&&disp&&((perfil==='gest'&&!acesso().gest)||(perfil==='reg'&&!acesso().reg)||(perfil==='pess'&&!acesso().pess.length))){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
+/* v133: tudo que se digita no app fica em LETRA MAIÚSCULA */
+document.addEventListener('input',e=>{const t=e.target;if(!t||!(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&/^(text|search|)$/i.test(t.type||''))))return;const v=t.value,u=v.toLocaleUpperCase('pt-BR');if(v===u)return;let s=null,f=null;try{s=t.selectionStart;f=t.selectionEnd}catch(x){}t.value=u;try{if(s!=null)t.setSelectionRange(s,f)}catch(x){}},true);
 /* v118: ocupado = janela/teclado/lista aberta, campo em edição, ou mexeu no app nos últimos 2 minutos (aí espera para atualizar a versão ou redesenhar a tela) */
 var ULT_MEXEU=0;['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>{ULT_MEXEU=Date.now()},true));
 const ocupado=()=>{if(document.querySelector('.teclado,.fundo,.senhaFundo,.lista,.txInline input,.txIn'))return true;const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return true;if(document.documentElement.classList.contains('txOn'))return true;return Date.now()-ULT_MEXEU<120000};
@@ -379,15 +385,19 @@ function abrirTec(op){
 /* campo de letras com o teclado do aparelho: escreve direto no próprio campo, sem abrir outro quadro */
 function abrirTextoNoCampo(op){const al=op.alvo,i=document.createElement('input');i.type='text';i.className=(al.className||'')+' txInline';i.value=op.valor||'';
   ['autocomplete','autocorrect'].forEach(k=>i.setAttribute(k,'off'));i.setAttribute('autocapitalize','characters');i.setAttribute('spellcheck','false');i.setAttribute('enterkeyhint','done');
-  if(al.style.cssText)i.style.cssText=al.style.cssText;al.style.display='none';al.after(i);let fim=false;
+  if(al.style.cssText)i.style.cssText=al.style.cssText;al.style.display='none';const wr=document.createElement('div');wr.className='txWrap';wr.appendChild(i);
+  wr.insertAdjacentHTML('beforeend','<button type="button" class="txX" aria-label="Cancelar">✕</button><button type="button" class="txOk" aria-label="OK">✓</button>');al.after(wr);let fim=false;
+  const orig=op.valor||'';wr.querySelectorAll('button').forEach(x=>x.addEventListener('pointerdown',ev=>ev.preventDefault()));
+  wr.querySelector('.txOk').onclick=ev=>{ev.stopPropagation();i.blur()};
+  wr.querySelector('.txX').onclick=ev=>{ev.stopPropagation();i.value=orig;if(op.ao)op.ao(orig);fim=true;wr.remove();al.style.display=''};
   i.focus();try{const n=i.value.length;i.setSelectionRange(n,n)}catch(e){}
   i.oninput=()=>{if(op.ao)op.ao(i.value)};
-  const conclui=()=>{if(fim)return;fim=true;const v=i.value;i.remove();al.style.display='';al.innerHTML=v?esc(v):'<span class="vazio">Digitar</span>';if(op.ao)op.ao(v);else if(op.ok)setTimeout(()=>op.ok(v),250)};
-  i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}if(e.key==='Escape'){fim=true;i.remove();al.style.display=''}};
+  const conclui=()=>{if(fim)return;fim=true;const v=i.value;wr.remove();al.style.display='';al.innerHTML=v?esc(v):'<span class="vazio">Digitar</span>';if(op.ao)op.ao(v);else if(op.ok)setTimeout(()=>op.ok(v),250)};
+  i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}if(e.key==='Escape'){fim=true;wr.remove();al.style.display=''}};
   i.onblur=()=>setTimeout(conclui,0);
   [300,700].forEach(t=>setTimeout(()=>{if(!fim)mostrarAlvo(i,null)},t))}
 function abrirTexto(op){
-  if(op.alvo&&op.alvo.classList&&op.alvo.classList.contains('campo')&&op.tit!=='Procurar'&&document.body.contains(op.alvo))return abrirTextoNoCampo(op);
+  if(op.alvo&&op.alvo.classList&&op.alvo.classList.contains('campo')&&document.body.contains(op.alvo))return abrirTextoNoCampo(op);
   const el=document.createElement('div');el.className='teclado tecTexto';
   el.innerHTML=`<div class="tecTopo"><span>${esc(op.tit)}</span></div><input type="text" class="txIn" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" value="${esc(op.valor||'')}">
     <div class="tecAcoes"><button class="tecCan" data-k="can">✕ Cancelar</button><button class="tecVol" data-k="limpar">Limpar</button><button class="tecOk" data-k="ok">✓ OK</button></div>`;
@@ -480,17 +490,20 @@ function abrirLista(op){
   fecharTec();
   const l=document.createElement('div');l.className='lista';op.alvo.appendChild(l);
   let busca='';
-  const sel=op.multi?new Set(op.sel):op.sel;
-  const des=()=>{const q=busca.toLowerCase();const os=op.ops.filter(o=>!q||String(o[1]).toLowerCase().includes(q));
-    l.innerHTML=`${op.ops.length>6?`<div class="campo lsBusca" data-tec="1" data-ls="busca">${busca?esc(busca):'<span class="vazio">🔍 Digite para procurar</span>'}</div>`:''}
-    ${op.multi&&op.ops.length>1?`<div class="lsTodos"><button class="on" data-ls="todos">Marcar todos</button><button class="off" data-ls="nenhum">Desmarcar todos</button></div>`:''}
-    <div class="lsOps">${os.map(o=>{const s=op.multi?sel.has(o[0]):sel===o[0];return `<button class="lsOp ${s?'sel':''}" data-ls="op" data-v="${esc(o[0])}">${op.multi?`<span class="ck">${s?'✓':''}</span>`:''}${esc(o[1])}</button>`}).join('')||'<p class="note" style="padding:6px">Nada encontrado</p>'}</div>`;
-    if(!TOUCH&&op.ops.length>6){const c=l.querySelector('[data-ls=busca]');c.outerHTML=`<input type="text" class="lsBusca" data-ls="buscaPc" placeholder="🔍 Digite para procurar" value="${esc(busca)}">`;const i=l.querySelector('[data-ls=buscaPc]');i.oninput=()=>{busca=i.value;const p=i.selectionStart;des();const n=l.querySelector('[data-ls=buscaPc]');n.focus();n.setSelectionRange(p,p)}}};
+  const sel=op.multi?new Set(op.sel):op.sel;const nrmL=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  l.innerHTML=`${op.ops.length>6?`<div class="lsBuscaBox"><input type="text" class="lsBusca" data-ls="buscaIn" placeholder="🔍 Digite para procurar" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button class="lsX" data-ls="bX" aria-label="Limpar">✕</button><button class="lsOk" data-ls="bOk" aria-label="OK">✓</button></div>`:''}
+    ${op.multi&&op.ops.length>1?`<div class="lsTodos"><button class="on" data-ls="todos">Marcar todos</button><button class="off" data-ls="nenhum">Desmarcar todos</button></div>`:''}<div class="lsOps"></div>`;
+  const des=()=>{const q=nrmL(busca);const os=op.ops.filter(o=>!q||nrmL(o[1]).includes(q));
+    l.querySelector('.lsOps').innerHTML=os.map(o=>{const s=op.multi?sel.has(o[0]):sel===o[0];return `<button class="lsOp ${s?'sel':''}" data-ls="op" data-v="${esc(o[0])}">${op.multi?`<span class="ck">${s?'✓':''}</span>`:''}${esc(o[1])}</button>`}).join('')||'<p class="note" style="padding:6px">Nada encontrado</p>'};
+  {const bi=l.querySelector('[data-ls=buscaIn]');if(bi){bi.oninput=()=>{busca=bi.value;des()};bi.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();bi.blur()}};
+    l.querySelectorAll('.lsX,.lsOk').forEach(x=>x.addEventListener('pointerdown',ev=>ev.preventDefault()))}}
   des();
   const r=op.alvo.getBoundingClientRect(),abaixo=window.innerHeight-r.bottom,acima=r.top;
   const naJan=!!op.alvo.closest('.janela');l.classList.add(!naJan&&abaixo<260&&acima>abaixo?'cima':'baixo');if(naJan)setTimeout(()=>l.scrollIntoView({block:'nearest',behavior:'smooth'}),30);if(r.left+250>window.innerWidth-8)l.classList.add('dir');
   l.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-ls]');if(!b)return;const k=b.dataset.ls;
-    if(k==='busca'){abrirTec({tipo:'abc',tit:'Procurar',valor:busca,alvo:b,ao:v=>{busca=v;des()},ok:v=>{busca=v;des()}});return}
+    if(k==='buscaIn')return;
+    if(k==='bX'){const bi=l.querySelector('[data-ls=buscaIn]');bi.value='';busca='';des();bi.blur();return}
+    if(k==='bOk'){l.querySelector('[data-ls=buscaIn]').blur();return}
     if(k==='todos'){op.ops.forEach(o=>sel.add(o[0]));op.muda(sel);des();return}
     if(k==='nenhum'){sel.clear();op.muda(sel);des();return}
     if(k==='op'){const v=b.dataset.v;if(op.multi){sel.has(v)?sel.delete(v):sel.add(v);op.muda(sel);des()}else{l.remove();op.muda(v)}}});
@@ -559,8 +572,9 @@ function identificar(depois){
       salvarReg('aparelhos',a);fechar();mostraDisp();depois&&depois();};
   },obrig);
 }
-function mostraDisp(){$('iniDisp').innerHTML=disp?`Aparelho: <b>${esc(disp.nome)}</b> · ${esc(disp.tipo)}`:'';aplicaSoRegistro()}
-function marcaAcesso(){if(!disp)return;const a=db.aparelhos[disp.id];if(a&&a.del)return;const u=a&&a.ultimo;if(!u||u.slice(0,10)!==agora().slice(0,10)){const r=Object.assign({},a||{id:disp.id,nome:disp.nome,tipo:disp.tipo,primeiro:agora()},{ultimo:agora()});salvarReg('aparelhos',r)}}
+function mostraDisp(){$('iniDisp').innerHTML=disp?`Aparelho: <b>${esc(disp.nome)}</b> · ${esc(disp.tipo)} · cód. <b>${codAp(disp.id)}</b>`:'';aplicaSoRegistro()}
+function marcaAcesso(){if(!disp)return;const a=db.aparelhos[disp.id];if(a&&a.del)return;const u=a&&a.ultimo;let inf=null;try{inf=infoAparelho();delete inf.net;delete inf.id;delete inf.nome;inf.idioma=navigator.language||'';try{inf.fuso=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}inf.dpr=window.devicePixelRatio||1;inf.mem=navigator.deviceMemory||'';inf.cpu=navigator.hardwareConcurrency||'';inf.plat=navigator.platform||''}catch(e){}
+  const mudouInf=inf&&JSON.stringify(Object.assign({},inf,{v:''}))!==JSON.stringify(Object.assign({},(a&&a.info)||{},{v:''}));if(!u||u.slice(0,10)!==agora().slice(0,10)||mudouInf){const r=Object.assign({},a||{id:disp.id,nome:disp.nome,tipo:disp.tipo,primeiro:agora()},{ultimo:agora()});if(inf)r.info=inf;salvarReg('aparelhos',r)}}
 
 /* =====================================================================
    REGISTRO DO DIA (lista de todos os funcionários do dia)
@@ -1467,13 +1481,56 @@ RENDER.gbak=()=>`<section class="panel"><h2>Nuvem (Google Script)</h2>
     <p class="note">${fila.length?`${fila.length} registro(s) aguardando envio.`:'Tudo enviado.'}</p>
     <div class="row"><button data-a="sinc">⟳ Sincronizar agora</button><button data-a="backup">💾 Backup manual</button></div>
     <p class="note">O backup automático é feito todo dia de madrugada na pasta do Google Drive.</p></section>`;
-RENDER.gusu=()=>{const ap=vivos('aparelhos').sort((x,y)=>{const px=pendentes().includes(x)?0:1,py=pendentes().includes(y)?0:1;return px-py||String(y.ultimo||'').localeCompare(String(x.ultimo||''))});
-  const tag=(on,t)=>`<span class="tagAc ${on?'on':''}">${on?'✓':'✕'} ${t}</span>`;
-  return `<section class="panel"><p class="note">Aparelho novo entra sem acesso a nada. Toque no usuário para liberar o Registro de Ponto e/ou a Gestão e as fazendas.</p>
-    ${ap.length?`<div class="tablebox"><table class="tFa"><thead><tr><th>Usuário</th><th class="c">Acesso</th></tr></thead><tbody>
-    ${ap.map(x=>{const c=acessoDe(x.id),p=permDe(x.id),pend=!c.reg&&!c.gest;return `<tr data-a="perm" data-d="${x.id}" style="cursor:pointer" class="${pend?'lnPend':''}"><td><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')}${disp&&x.id===disp.id?' · este aparelho':''}</small><small>Fazendas: ${p?esc(p.join(', ')||'nenhuma'):'todas'}</small><small>1º acesso ${x.primeiro?dB(x.primeiro.slice(0,10)):'—'} · último ${x.ultimo?dB(x.ultimo.slice(0,10)):'—'}</small></td>
-      <td class="c">${pend?'<b class="neg">Aguardando liberação</b>':tag(c.reg,'Registro')+tag(c.gest,'Gestão')}${(()=>{const pp=db.cad['perm-'+x.id];return pp&&!pp.del&&pp.avisar?'<span class="tagAc on">🔔 Aviso</span>':''})()}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho registrado.</p>'}
+/* v128: filtros de Usuários (tipo de aparelho e situação) */
+const UF={tipos:null,sits:null,noms:null};const UF_SITS=[['lib','Liberado'],['pend','Aguardando liberação'],['inat','Inativo']];const ufSit=x=>acessoDe(x.id).inativo?'inat':pendentes().includes(x)?'pend':'lib';
+const ufTipos=()=>[...new Set(vivos('aparelhos').map(x=>x.tipo||'Sem tipo'))].sort();
+const ufTxt=(s,ops)=>!s?'Todos':s.size===1?esc((ops.find(o=>s.has(o[0]))||['',''])[1]):s.size+' marcados';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-uf]');if(!b||tela!=='gusu'||b.dataset.uf==='ed')return;const k=b.dataset.uf;
+  const ops=k==='tipo'?ufTipos().map(t=>[t,t]):k==='nome'?vivos('aparelhos').slice().sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})).map(x=>[x.id,(x.nome||'')+' · '+(x.tipo||'')]):UF_SITS,cur=k==='tipo'?UF.tipos:k==='nome'?UF.noms:UF.sits;
+  abrirLista({alvo:b.closest('.fCaixa'),multi:true,ops,sel:cur||new Set(ops.map(o=>o[0])),muda:s=>{const v=s.size===ops.length?null:new Set(s);if(k==='tipo')UF.tipos=v;else if(k==='nome')UF.noms=v;else UF.sits=v;renderManter()}})});
+RENDER.gusu=()=>{const ap=vivos('aparelhos').filter(x=>(!UF.noms||UF.noms.has(x.id))&&(!UF.tipos||UF.tipos.has(x.tipo||'Sem tipo'))&&(!UF.sits||UF.sits.has(ufSit(x)))).sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})||String(y.ultimo||'').localeCompare(String(x.ultimo||'')));
+  const tOps=ufTipos().map(t=>[t,t]),ed=!!UF.ed,o=UF.ord||{k:'nome',d:1};
+  const val=x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null;return {nome:String(x.nome||'').toLowerCase(),ativo:c.inativo?0:1,reg:(pv?(pv.reg!==undefined?!!pv.reg:true):c.reg)?1:0,gest:(pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest)?1:0,pess:pv&&Array.isArray(pv.pess)?pv.pess.length:0,avis:pv&&pv.avisar?1:0}[o.k]};
+  if(o.k!=='nome'||o.d<0)ap.sort((x,y)=>{const a1=val(x),b1=val(y);return (a1<b1?-1:a1>b1?1:0)*o.d||String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})});
+  const thU=(t,k,c)=>`<th class="${c||''} ${o.k===k?'ord':''}" data-uo="${k}" style="cursor:pointer"><span class="sa">${o.k===k?(o.d>0?'▲':'▼'):'⇅'}</span>${t}</th>`;
+  const cel=(id,k,on,txt)=>ed?`<td class="c"><button class="uCk ${on?'on':'off'}" data-ue="${k}" data-d="${id}">${on?'✓':'✕'}</button></td>`:`<td class="c">${on?`<span class="uOn">${txt||'✓'}</span>`:'<span class="uOff">✕</span>'}</td>`;
+  const nOps=vivos('aparelhos').slice().sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})).map(x=>[x.id,(x.nome||'')+' · '+(x.tipo||'')]);
+  return `<section class="panel"><div class="filtros"><div class="fLin"><span class="fLbl">Nome</span><div class="fCaixa"><button class="campo" data-uf="nome"><span>${ufTxt(UF.noms,nOps)}</span><span>▾</span></button></div></div><div class="fLin"><span class="fLbl">Tipo de aparelho</span><div class="fCaixa"><button class="campo" data-uf="tipo"><span>${ufTxt(UF.tipos,tOps)}</span><span>▾</span></button></div></div>
+    <div class="fLin"><span class="fLbl">Situação</span><div class="fCaixa"><button class="campo" data-uf="sit"><span>${ufTxt(UF.sits,UF_SITS)}</span><span>▾</span></button></div></div></div>
+    ${ed?`<button class="verde uEdBt" data-uf="ed">🔒 Concluir edição</button>`:`<button class="amarelo uEdBt" data-uf="ed">✏️ Editar</button>`}
+    ${ap.length?`<div class="tablebox"><table class="tFa tUsu"><thead><tr>${thU('Usuário','nome')}${thU('Ativo','ativo','c')}${thU('🗓️<br>Registro','reg','c')}${thU('📊<br>Gestão','gest','c')}${thU('⏱️<br>Pessoal','pess','c')}${thU('🔔<br>Aviso','avis','c')}</tr></thead><tbody>
+    ${ap.map(x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null,pend=!c.inativo&&!c.reg&&!c.gest&&!c.pess.length,
+      reg=pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest=pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,nP=pv&&Array.isArray(pv.pess)?pv.pess.length:0;
+      return `<tr class="${pend?'lnPend':''}" style="${c.inativo?'opacity:.6':''}"><td class="uNome" data-a="perm" data-d="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')}${disp&&x.id===disp.id?' · este':''}</small>${pend?'<small class="neg">Aguardando liberação</small>':''}</td>
+        ${cel(x.id,'ativo',!c.inativo)}${cel(x.id,'reg',reg)}${cel(x.id,'gest',gest)}<td class="c">${ed?`<button class="uCk uPess ${nP?'on':'off'}" data-ue="pess" data-d="${x.id}">${nP||'✕'}</button>`:nP?`<span class="uOn">${nP}</span>`:'<span class="uOff">✕</span>'}</td>${cel(x.id,'avis',!!(pv&&pv.avisar))}</tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho com esses filtros.</p>'}
+    <p class="note">${ed?'Toque nos quadrados para marcar ou desmarcar. Em Pessoal, toque para escolher os funcionários. Toque no nome para abrir o cadastro completo.':'Toque no nome para abrir o cadastro completo do aparelho.'}</p>
     <button data-a="meuDisp">✏️ Alterar a identificação deste aparelho</button></section>`};
+/* v131: edição rápida em Usuários (quadrados de marcar em cada aparelho) */
+function salvaPermRapida(id,k){const pp=db.cad['perm-'+id],pv=pp&&!pp.del?pp:null,c=acessoDe(id);
+  const r=Object.assign({id:'perm-'+id,tipo:'perm',disp:id,fazendas:null},pv||{},{reg:pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest:pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest});delete r.del;delete r.soReg;
+  if(k==='reg')r.reg=!r.reg;if(k==='gest')r.gest=!r.gest;if(k==='avis')r.avisar=!r.avisar;if(k==='ativo')r.inativo=!r.inativo;
+  if(disp&&id===disp.id&&k==='gest'&&!r.gest){aviso('Não permitido','Não dá para tirar a Gestão deste próprio aparelho por aqui (você perderia o acesso).');return}
+  if(disp&&id===disp.id&&k==='ativo'&&r.inativo){aviso('Não permitido','Não dá para inativar este próprio aparelho.');return}
+  salvarReg('cad',r);aplicaSoRegistro();const y=window.scrollY;render();window.scrollTo(0,y)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-uo]');if(!b||tela!=='gusu')return;const k=b.dataset.uo,o=UF.ord||{k:'nome',d:1};UF.ord={k,d:o.k===k?-o.d:(k==='nome'?1:-1)};render()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-uf="ed"],[data-ue]');if(!b||tela!=='gusu')return;
+  if(b.dataset.uf==='ed'){if(!UF.ed&&!await liberarEdicao())return;UF.ed=!UF.ed;render();return}
+  if(b.dataset.ue==='pess'){ppEscolher(b.dataset.d);return}
+  salvaPermRapida(b.dataset.d,b.dataset.ue)});
+/* só a escolha dos funcionários do ponto pessoal daquele aparelho */
+function ppEscolher(id){const ap=db.aparelhos[id];if(!ap)return;const pp=db.cad['perm-'+id],pv=pp&&!pp.del?pp:null,pess=new Set(pv&&Array.isArray(pv.pess)?pv.pess:[]);let busca='';
+  const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const html=()=>{const F=ativos().slice().sort((x,y)=>x.nome.localeCompare(y.nome)),Fv=F.filter(f=>!busca||nrm(nomeFz(f)).includes(nrm(busca)));return `<h3>⏱️ Ponto pessoal · ${esc(ap.nome||'')}</h3><p class="note" style="margin-top:0">Funcionários que batem o próprio ponto neste aparelho (${esc(ap.tipo||'')} · cód. ${codAp(id)}).</p>
+    ${F.length>1?`<div class="lsTodos"><button class="on" data-q="todos">Marcar todos</button><button class="off" data-q="nenhum">Desmarcar todos</button></div>`:''}${F.length>6?`<button class="campo" data-tec="1" data-q="busca" style="margin-bottom:6px">${busca?esc(busca):'<span class="vazio">🔎 Procurar funcionário</span>'}</button>`:''}
+    <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:50vh;overflow:auto;min-width:0"><div class="lsOps">${Fv.map(f=>`<button class="lsOp ${pess.has(f.id)?'sel':''}" data-q="f" data-v="${f.id}"><span class="ck">${pess.has(f.id)?'✓':''}</span>${esc(nomeFz(f))}</button>`).join('')}</div></div>
+    <p class="note" style="margin:4px 0 0">${pess.size} marcado(s).</p><div class="jBtns"><button data-q="c">Cancelar</button><button class="primary" data-q="s">Salvar</button></div>`};
+  janela(html(),(j,fq)=>{const redes=()=>{const sc=(j.querySelector('.lsOps')||{}).parentElement;const t=sc?sc.scrollTop:0;j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fq;const s2=j.querySelector('.lsOps');if(s2)s2.parentElement.scrollTop=t};
+    j.addEventListener('click',e=>{const x=e.target.closest('[data-q]');if(!x)return;const q=x.dataset.q;
+      if(q==='f'){const v=x.dataset.v;pess.has(v)?pess.delete(v):pess.add(v);redes();return}
+      if(q==='todos'||q==='nenhum'){j.querySelectorAll('[data-q=f]').forEach(o=>{if(o.hidden)return;if(q==='todos')pess.add(o.dataset.v);else pess.delete(o.dataset.v)});redes();return}
+      if(q==='busca'){const filtra=v=>j.querySelectorAll('[data-q=f]').forEach(o=>{o.hidden=!!v&&!nrm(o.textContent).includes(nrm(v))});abrirTec({tipo:'abc',tit:'Procurar funcionário',valor:busca,alvo:x,ao:v=>{busca=v||'';filtra(busca)},ok:v=>{busca=v||'';redes()}});return}
+      if(q==='c'){fq();return}
+      if(q==='s'){const c=acessoDe(id),r=Object.assign({id:'perm-'+id,tipo:'perm',disp:id,fazendas:null},pv||{},{reg:pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest:pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,pess:[...pess]});delete r.del;delete r.soReg;salvarReg('cad',r);fq();aplicaSoRegistro();const y=window.scrollY;render();window.scrollTo(0,y)}})})}
 async function acaoCfg(a,b){
   if(!await liberarEdicao())return;const c=cfg();
   if(a==='cfgDSR'){salvarReg('cfg',Object.assign(c,{descDSR:b.dataset.v==='1'}));render();return}
@@ -1481,33 +1538,38 @@ async function acaoCfg(a,b){
   if(a==='cfgH'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:'Horário',valor:c[k],alvo:b,validar:v=>k==='saiSab'?(min(v)<=min(c.ent)?'A saída do sábado tem que ser depois da entrada':''):validaOrdem({ent:c.ent,almI:c.almI,almF:c.almF,sai:c.sai,[k]:''},k,v),ok:v=>{if(!v)return;salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='cfgS'){const k=b.dataset.k;abrirTec({tipo:'num',tit:'Nova senha',valor:'',alvo:b,ok:v=>{if(!/^\d{4,8}$/.test(v)){toast('A senha deve ter de 4 a 8 números');return}salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
   if(a==='meuDisp')identificar(()=>render());
-  if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual?todas.filter(n=>atual.some(x=>chaveFz(x)===chaveFz(n))):todas);let nome=ap.nome||'',tipo=ap.tipo||'',ac=acessoDe(id),aReg=ac.reg,aGest=ac.gest,pAt=db.cad['perm-'+id],aAvis=!!(pAt&&!pAt.del&&pAt.avisar),pess=new Set(ac.pess),ppBusca='';
+  if(a==='perm'){const id=b.dataset.d,ap=db.aparelhos[id],todas=todasFazendas(),atual=permDe(id);const sel=new Set(atual?todas.filter(n=>atual.some(x=>chaveFz(x)===chaveFz(n))):todas);let nome=ap.nome||'',tipo=ap.tipo||'',ac=acessoDe(id),aReg=ac.reg,aGest=ac.gest,pAt=db.cad['perm-'+id],aAvis=!!(pAt&&!pAt.del&&pAt.avisar),pess=new Set(pAt&&!pAt.del&&Array.isArray(pAt.pess)?pAt.pess:[]),ppBusca='',inat=!!(pAt&&!pAt.del&&pAt.inativo);if(inat){const p2=pAt;aReg=p2.reg!==undefined?!!p2.reg:true;aGest=p2.gest!==undefined?!!p2.gest:!p2.soReg}
     const html=()=>`<h3>Usuário</h3>
-      <div class="g2"><div><span class="rot">Nome do responsável</span><button class="campo" data-tec="1" data-p="nome">${nome?esc(nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
-      <div><span class="rot">Tipo do aparelho</span><div class="chips">${['Celular','Tablet','Computador'].map(t=>`<button data-p="tipo" data-v="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div></div>
-      <div><span class="rot">Telas liberadas</span><div class="chips"><button data-p="acc" data-v="reg" class="${aReg?'sel':''}">${aReg?'✓ ':''}🕐 Registro de Ponto</button><button data-p="acc" data-v="gest" class="${aGest?'sel':''}">${aGest?'✓ ':''}📊 Gestão</button></div></div>
-      <div><span class="rot">Aviso de ponto não lançado</span><div class="chips"><button data-p="avis" class="${aAvis?'sel':''}">${aAvis?'✓ ':''}🔔 Avisar às 18h, 19h e 20h</button></div><p class="note" style="margin:4px 0 0">Avisa neste aparelho quando ainda faltar lançar o ponto de algum funcionário no dia (dias de expediente). Para chegar a notificação no iPhone, o app precisa estar instalado na tela de início e com as notificações permitidas.</p></div>
+      <div><span class="rot">Nome do responsável</span><button class="campo" data-tec="1" data-p="nome">${nome?esc(nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
+      <div><span class="rot">Tipo do aparelho</span><div class="chips chipsP">${['Celular','Tablet','Computador'].map(t=>`<button data-p="tipo" data-v="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div>
+      <div><span class="rot">Situação do aparelho</span><div class="chips chipsP"><button data-p="ativo" data-v="1" class="${inat?'':'sel'}">✓ Ativo</button><button data-p="ativo" data-v="0" class="${inat?'selV':''}">🚫 Inativo</button></div>${inat?'<p class="note neg" style="margin:4px 0 0">Inativo: este aparelho não entra em nada (Registro, Ponto pessoal e Gestão ficam bloqueados).</p>':''}</div>
+      <div><span class="rot">Telas liberadas</span><div class="chips"><button data-p="acc" data-v="reg" class="${aReg?'sel':''}">${aReg?'✓ ':''}🗓️ Registro de Ponto</button><button data-p="acc" data-v="gest" class="${aGest?'sel':''}">${aGest?'✓ ':''}📊 Gestão</button></div></div>
+      <div><span class="rot">Aviso de ponto não lançado</span><div class="chips"><button data-p="avis" class="${aAvis?'sel':''}">${aAvis?'✓ ':''}🔔 Avisar às 18h, 19h e 20h</button></div></div>
       <div class="quadro"><span class="rot">⏱️ Ponto pessoal: funcionários que batem o próprio ponto neste aparelho (com foto e localização)</span>
-      ${(()=>{const F=ativos().slice().sort((x,y)=>x.nome.localeCompare(y.nome)),Fv=F.filter(f=>!ppBusca||f.nome.toLowerCase().includes(ppBusca.toLowerCase()));return `${F.length>6?`<button class="campo" data-tec="1" data-p="ppBusca" style="margin-bottom:6px">${ppBusca?esc(ppBusca):'<span class="vazio">🔎 Procurar funcionário</span>'}</button>`:''}<div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:220px;overflow:auto;min-width:0"><div class="lsOps">${Fv.map(f=>`<button class="lsOp ${pess.has(f.id)?'sel':''}" data-p="ppF" data-v="${f.id}"><span class="ck">${pess.has(f.id)?'✓':''}</span>${esc(nomeFz(f))}</button>`).join('')}</div></div><p class="note" style="margin:4px 0 0">${pess.size?`${pess.size} marcado(s): aparece o botão "Registrar ponto pessoal" no menu deste aparelho.`:'Nenhum marcado: o botão "Registrar ponto pessoal" não aparece neste aparelho.'}</p>`})()}</div>
-      <div class="quadro"><span class="rot">Fazendas liberadas (só vê e lança os funcionários das marcadas)</span>${todas.length>1?`<div class="lsTodos"><button class="on" data-p="todos">Marcar todos</button><button class="off" data-p="nenhum">Desmarcar todos</button></div>`:''}
-      <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:none;min-width:0"><div class="lsOps">${todas.map(n=>`<button class="lsOp ${sel.has(n)?'sel':''}" data-p="op" data-v="${esc(n)}"><span class="ck">${sel.has(n)?'✓':''}</span>${esc(n)}</button>`).join('')}</div></div></div>
+      ${(()=>{const F=ativos().slice().sort((x,y)=>x.nome.localeCompare(y.nome)),nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),Fv=F.filter(f=>!ppBusca||nrm(nomeFz(f)).includes(nrm(ppBusca)));return `${F.length>1?`<div class="lsTodos"><button class="on" data-p="ppTodos">Marcar todos</button><button class="off" data-p="ppNenhum">Desmarcar todos</button></div>`:''}${F.length>6?`<button class="campo" data-tec="1" data-p="ppBusca" style="margin-bottom:6px">${ppBusca?esc(ppBusca):'<span class="vazio">🔎 Procurar funcionário</span>'}</button>`:''}<div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:220px;overflow:auto;min-width:0"><div class="lsOps">${Fv.map(f=>`<button class="lsOp ${pess.has(f.id)?'sel':''}" data-p="ppF" data-v="${f.id}"><span class="ck">${pess.has(f.id)?'✓':''}</span>${esc(nomeFz(f))}</button>`).join('')}</div></div><p class="note" style="margin:4px 0 0">${pess.size?`${pess.size} marcado(s): aparece o botão "Registrar ponto pessoal" no menu deste aparelho.`:'Nenhum marcado: o botão "Registrar ponto pessoal" não aparece neste aparelho.'}</p>`})()}</div>
+      ${aReg||aGest?`<div class="quadro"><span class="rot">Fazendas liberadas (só vê e lança os funcionários das marcadas)</span>${todas.length>1?`<div class="lsTodos"><button class="on" data-p="todos">Marcar todos</button><button class="off" data-p="nenhum">Desmarcar todos</button></div>`:''}
+      <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:none;min-width:0"><div class="lsOps">${todas.map(n=>`<button class="lsOp ${sel.has(n)?'sel':''}" data-p="op" data-v="${esc(n)}"><span class="ck">${sel.has(n)?'✓':''}</span>${esc(n)}</button>`).join('')}</div></div></div>`:''}
+      <div class="quadro ppInfoAp"><span class="rot">📱 Informações do aparelho (geradas pelo próprio aparelho)</span>${(()=>{const i=ap.info||{},L=[['Código',codAp(id)],['Sistema',i.so||infoAparelhoUA(ap.ua||'')],['Navegador',i.nav],['Abre como',i.app?(i.app==='instalado'?'App instalado na tela de início':'Navegador'):''],['Tela',i.tela?i.tela+(i.dpr?' (densidade '+i.dpr+')':''):''],['Plataforma',i.plat],['Memória / processador',[i.mem?i.mem+' GB':'',i.cpu?i.cpu+' núcleos':''].filter(Boolean).join(' · ')],['Idioma / fuso',[i.idioma,i.fuso].filter(Boolean).join(' · ')],['Versão do app',i.v?'v'+i.v:''],['1º acesso',ap.primeiro?dB(ap.primeiro.slice(0,10))+' '+new Date(ap.primeiro).toTimeString().slice(0,5):''],['Último acesso',ap.ultimo?dB(ap.ultimo.slice(0,10))+' '+new Date(ap.ultimo).toTimeString().slice(0,5):''],['Identificação técnica',i.ua||ap.ua||'']].filter(l=>l[1]);return `<table class="tInfoAp">${L.map(l=>`<tr><td>${l[0]}</td><td>${esc(l[1])}</td></tr>`).join('')}</table>${!ap.info?'<p class="note" style="margin:4px 0 0">As informações completas aparecem depois que o aparelho abrir o app na versão nova.</p>':''}`})()}</div>
       <div class="jBtns"><button data-p="c">Cancelar</button><button class="primary" data-p="s">Salvar</button><button class="vermelho" data-p="x">Excluir</button></div>
       <p class="note">Excluir serve para tirar aparelho repetido. Se ele for usado de novo, pede a identificação outra vez.</p>`;
     janela(html(),(j,fechar)=>{const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
       j.addEventListener('click',e=>{const x=e.target.closest('[data-p]');if(!x)return;const k=x.dataset.p;
         if(k==='nome'){abrirTec({tipo:'abc',tit:'Nome do responsável',valor:nome,alvo:x,ao:v=>nome=v,ok:v=>{nome=v;redes()}});return}
         if(k==='tipo'){tipo=x.dataset.v;redes();return}
+        if(k==='ativo'){inat=x.dataset.v==='0';redes();return}
         if(k==='acc'){if(x.dataset.v==='reg')aReg=!aReg;else aGest=!aGest;redes();return}
         if(k==='avis'){aAvis=!aAvis;if(aAvis&&disp&&disp.id===id&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission().then(()=>redes())}catch(e){}}redes();return}
         if(k==='ppF'){const v=x.dataset.v;pess.has(v)?pess.delete(v):pess.add(v);redes();return}
-        if(k==='ppBusca'){abrirTec({tipo:'abc',tit:'Procurar funcionário',valor:ppBusca,alvo:x,ao:v=>{ppBusca=v},ok:v=>{ppBusca=v||'';redes()}});return}
+        if(k==='ppBusca'){const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const filtra=v=>j.querySelectorAll('[data-p=ppF]').forEach(o=>{o.hidden=!!v&&!nrm(o.textContent).includes(nrm(v))});
+          abrirTec({tipo:'abc',tit:'Procurar funcionário',valor:ppBusca,alvo:x,ao:v=>{ppBusca=v||'';filtra(ppBusca)},ok:v=>{ppBusca=v||'';redes()}});return}
+        if(k==='ppTodos'||k==='ppNenhum'){j.querySelectorAll('[data-p=ppF]').forEach(o=>{if(o.hidden)return;if(k==='ppTodos')pess.add(o.dataset.v);else pess.delete(o.dataset.v)});redes();return}
         if(k==='todos'){todas.forEach(n=>sel.add(n));redes()}if(k==='nenhum'){sel.clear();redes()}
         if(k==='op'){const v=x.dataset.v;sel.has(v)?sel.delete(v):sel.add(v);redes()}
         if(k==='c')fechar();
         if(k==='x'){confirmarExcluir(`Excluir o aparelho <b>${esc(ap.nome||'')}</b> (${esc(ap.tipo||'')})?${disp&&disp.id===id?' É este aparelho: ele vai pedir a identificação de novo.':''}`,()=>{excluirReg('aparelhos',id);if(db.cad['perm-'+id])excluirReg('cad','perm-'+id);fechar();if(disp&&disp.id===id){disp=null;gravar(K.disp,null);ir('inicio');identificar(()=>{})}else render()});return}
-        if(k==='s'){if(!sel.size){toast('Marque pelo menos uma fazenda');return}if(!nome.trim()){toast('Informe o nome do responsável');return}
+        if(k==='s'){if(!sel.size&&(aReg||aGest)){toast('Marque pelo menos uma fazenda');return}if(!nome.trim()){toast('Informe o nome do responsável');return}
           if(nome.trim()!==ap.nome||tipo!==ap.tipo){salvarReg('aparelhos',Object.assign({},ap,{nome:nome.trim(),tipo}));if(disp&&disp.id===id){disp=Object.assign({},disp,{nome:nome.trim(),tipo});gravar(K.disp,disp)}}
-          salvarReg('cad',{id:'perm-'+id,tipo:'perm',disp:id,fazendas:sel.size===todas.length?null:[...sel],reg:aReg,gest:aGest,avisar:aAvis,pess:[...pess]});fechar();aplicaSoRegistro();render()}})})}
+          salvarReg('cad',{id:'perm-'+id,tipo:'perm',disp:id,fazendas:sel.size===todas.length?null:sel.size?[...sel]:[],reg:aReg,gest:aGest,avisar:aAvis,pess:[...pess],inativo:inat});fechar();aplicaSoRegistro();render()}})})}
   if(a==='cfgApi'){if(TOUCH&&navigator.clipboard&&navigator.clipboard.readText){try{const t=(await navigator.clipboard.readText()).trim();if(/^https:\/\/script\.google\.com\/.+\/exec$/.test(t)){perguntar('Usar o link copiado?',esc(t),'Usar','#1f8f4e',()=>{gravar(K.api,t);gravar(K.sync,'');render();sincronizar(true)});return}}catch(e){}}
     abrirTec({tipo:'abc',tit:'Link do Google Script',valor:apiUrl(),alvo:b,ok:v=>{gravar(K.api,v.trim());gravar(K.sync,'');render();sincronizar(true)}})}
   if(a==='sinc'){await sincronizar(true);render()}
@@ -1741,6 +1803,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 /* ---------- v120: PONTO PESSOAL (o próprio funcionário bate o ponto: hora real + foto selfie + localização) ---------- */
 const PP_ETAPAS=[['ent','Entrada','☀️'],['almI','Saída para o almoço','🍽'],['almF','Volta do almoço','🔙'],['sai','Saída (fim do dia)','🏁']];
 const PP_ETN=Object.fromEntries(PP_ETAPAS.map(e=>[e[0],e[1]]));
+const PP_ULT={ent:'Você bateu a entrada',almI:'Você saiu para o almoço',almF:'Você voltou do almoço',sai:'Você bateu a saída'};
 const PP={fid:null,mes:null,funcs:null,funcs_v:null,st:'todos'};
 const ppLiberados=()=>{const c=acesso();return (c.pess||[]).map(id=>db.funcs[id]).filter(f=>f&&!f.del&&f.ativo!==false)};
 const hmAgora=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
@@ -1759,18 +1822,20 @@ function reduzFoto(file){return new Promise((ok,no)=>{const u=URL.createObjectUR
 function pegaLocal(){return new Promise(ok=>{if(!navigator.geolocation){ok(null);return}let feito=false;const fim=v=>{if(!feito){feito=true;ok(v)}};
   setTimeout(()=>fim(null),20000);navigator.geolocation.getCurrentPosition(p=>fim({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),prec:Math.round(p.coords.accuracy||0)}),()=>fim(null),{enableHighAccuracy:true,timeout:18000,maximumAge:0})})}
 /* v124: informações do aparelho gravadas em cada batida (qual aparelho, sistema, navegador, tela, internet) */
+function infoAparelhoUA(ua){let so='',m;if((m=ua.match(/iPhone OS ([\d_]+)/)))so='iPhone · iOS '+m[1].replace(/_/g,'.');else if((m=ua.match(/iPad.*OS ([\d_]+)/)))so='iPad · iOS '+m[1].replace(/_/g,'.');else if((m=ua.match(/Android ([\d.]+);\s*([^;)]+)/)))so='Android '+m[1]+' · '+m[2].replace(/ Build.*/,'').trim();else if(/Macintosh/.test(ua))so='Mac/iPad';else if(/Windows/.test(ua))so='Windows';return so}
 function infoAparelho(){const ua=navigator.userAgent||'';let so='',m;
   if((m=ua.match(/iPhone OS ([\d_]+)/)))so='iPhone · iOS '+m[1].replace(/_/g,'.');else if((m=ua.match(/iPad.*OS ([\d_]+)/)))so='iPad · iOS '+m[1].replace(/_/g,'.');else if((m=ua.match(/Android ([\d.]+);\s*([^;)]+)/)))so='Android '+m[1]+' · '+m[2].replace(/ Build.*/,'').trim();else if(/Mac OS X/.test(ua))so=navigator.maxTouchPoints>1?'iPad':'Mac';else if(/Windows/.test(ua))so='Windows';
   const nav=/CriOS|Chrome/.test(ua)?'Chrome':/FxiOS|Firefox/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'';
   return {id:disp?disp.id:'',nome:disp?disp.nome:'',tipo:disp?disp.tipo:'',so,nav,app:(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone?'instalado':'navegador',tela:screen.width+'×'+screen.height,net:navigator.onLine?'com internet':'sem internet',v:VERSAO,ua:ua.slice(0,200)}}
 /* bater: abre a câmera (selfie); a hora é a hora real do momento da foto e não pode ser mudada */
 let PP_LOC=null;
+const PP_FOTO=k=>k==='ent'||k==='sai'; // v138: foto só na entrada e na saída final
 function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); // já começa a buscar o local enquanto tira a foto
-  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','user');inp.style.display='none';document.body.appendChild(inp);
-  inp.onchange=async()=>{const file=inp.files&&inp.files[0];inp.remove();if(!file)return;
+  const comFoto=PP_FOTO(k);let inp=null;
+  const vai=async file=>{
     const quando=new Date(),dia=chave(quando),hora=pad(quando.getHours())+':'+pad(quando.getMinutes());
-    janela(`<div class="ppSalvando"><div class="ppGira">⏳</div><b>Registrando o ponto…</b><span>Pegando a localização. Aguarde.</span></div>`,()=>{},true);
-    let img=null;try{img=await reduzFoto(file)}catch(e){}
+    janela(`<div class="ppSalvando"><div class="ppGira">⏳</div><b>Registrando o ponto…</b><span>Aguarde.</span></div>`,()=>{},true);
+    let img=null;if(file){try{img=await reduzFoto(file)}catch(e){}}
     const loc=await PP_LOC;fecharTudo();
     const p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
     if(p[k]&&p[k]!=='-'){aviso('Já registrado',`${PP_ETN[k]} de hoje já foi registrada às ${p[k]}.`);render();return}
@@ -1779,7 +1844,10 @@ function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); /
     p[k]=hora;if(p.sit&&p.sit!=='feriado')p.sit='';
     p.bat=Object.assign({},p.bat||{});p.bat[k]={t:quando.toISOString(),foto:fotoId,loc:loc||null,ap:disp?disp.nome:'',dev:infoAparelho()};
     salvarReg('pontos',p);enviarFotos();render();
-    janela(`<div class="ppOk"><div class="ppOkIc">✅</div><b>${esc(PP_ETN[k])} registrada</b><div class="ppOkH">${hora}</div><span>${esc(f.nome)} · ${SEM[dow(dia)]} ${dB(dia)}</span>${loc?'<span>📍 Local registrado</span>':'<span class="neg">📍 Sem localização (GPS desligado ou não permitido)</span>'}${img?'':'<span class="neg">📷 A foto não foi salva</span>'}</div><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,fq)=>j.querySelector('[data-j=ok]').onclick=fq)};
+    janela(`<div class="ppOk"><div class="ppOkIc">✅</div><b>${esc(PP_ETN[k])} registrada</b><div class="ppOkH">${hora}</div><span>${esc(f.nome)} · ${SEM[dow(dia)]} ${dB(dia)}</span>${comFoto&&!img?'<span class="neg">📷 A foto não foi salva</span>':''}</div><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,fq)=>j.querySelector('[data-j=ok]').onclick=fq)};
+  if(!comFoto){vai(null);return}
+  inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','user');inp.style.display='none';document.body.appendChild(inp);
+  inp.onchange=()=>{const file=inp.files&&inp.files[0];inp.remove();if(!file)return;vai(file)};
   inp.click()}
 /* tela do ponto pessoal: bem simples, botões grandes */
 TELAS.pess={tit:'Ponto pessoal',ic:'⏱️',pai:'inicio'};
@@ -1793,10 +1861,10 @@ RENDER.pess=()=>{const L=ppLiberados();if(!L.length)return `<section class="pane
     ${L.length>1?`<button class="ppTroca" data-pp="trocar">👤 ${esc(f.nome)} · trocar</button>`:`<div class="ppQuem">👤 ${esc(f.nome)}</div>`}
     ${!prox.length&&p.ent?`<div class="ppData">${SEM[dow(d)]} ${dB(d)}</div>`:`<div class="ppRel"><span id="ppRel">${hmAgora()}</span><small>${SEM[dow(d)]} ${dB(d)}</small></div>`}
     ${p.sit&&!p.ent?`<p class="ppAvi">Hoje está lançado como <b>${esc(SITN[p.sit]||p.sit)}</b>.</p>`:''}
-    <div class="ppBotoes">${prox.map(k=>`<button class="ppBater ${k==='sai'?'fim':k==='ent'?'ini':'alm'}" data-pp="bater" data-k="${k}">📸 ${k==='ent'?'BATER ENTRADA':k==='almI'?'SAIR PARA O ALMOÇO':k==='almF'?'VOLTEI DO ALMOÇO':'BATER SAÍDA'}</button>`).join('')}
+    <div class="ppBotoes">${prox.map(k=>`<button class="ppBater ${k==='sai'?'fim':k==='ent'?'ini':'alm'}" data-pp="bater" data-k="${k}">${PP_FOTO(k)?'📸':k==='almI'?'🍽':'🔙'} ${k==='ent'?'BATER ENTRADA':k==='almI'?'SAIR PARA O ALMOÇO':k==='almF'?'VOLTEI DO ALMOÇO':'BATER SAÍDA'}</button>`).join('')}
     ${!prox.length&&p.ent?`<div class="ppFeito">✅ Ponto de hoje completo</div>`:''}</div>
     ${prox.length?`${prox.includes('almI')&&prox.includes('sai')?`<p class="ppDica">Se não bater o almoço, fica o almoço padrão (12:00 às 14:00).</p>`:''}
-    <div class="ppEts">${PP_ETAPAS.map(e=>cel(e[0])).join('')}</div>`:''}
+    ${(()=>{const u=[...PP_ETAPAS].reverse().find(e=>p[e[0]]&&p[e[0]]!=='-');return u?`<div class="ppUlt">✓ ${PP_ULT[u[0]]} às <b>${p[u[0]]}</b></div>`:''})()}`:''}
     ${sols.length?`<div class="ppSols">${sols.map(s=>`<div class="${s.ok?'ok':''}">📝 <b>${s.dia}${s.k?' · '+esc(PP_ETN[s.k]):''}</b> ${esc(s.txt)}<small>${s.ok?'✓ Ajustado pelo administrador':'Aguardando o administrador'}</small></div>`).join('')}</div>`:''}
     <button class="ppErro" data-pp="erro">📝 Avisar erro ao administrador</button>
   </section>`};
@@ -1852,7 +1920,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],
   if(k==='ver'){const id=b.dataset.id,et=b.dataset.k,p=db.pontos[id],bt=p&&p.bat&&p.bat[et];if(!bt)return;const f=db.funcs[p.func],q=new Date(bt.t),l=bt.loc;
     const mapa=l?`<iframe class="ppMapa" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${l.lng-0.004},${l.lat-0.003},${l.lng+0.004},${l.lat+0.003}&layer=mapnik&marker=${l.lat},${l.lng}"></iframe><a class="ppMapaLk" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener">📍 Abrir no Google Maps</a><small>Precisão aproximada: ${l.prec||'?'} m</small>`:'<p class="neg">📍 Sem localização nesta batida.</p>';
     janela(`<h3>${esc(PP_ETN[et])} · ${esc(f.nome)}</h3><p class="note">Batido em ${SEM[dow(p.data)]} ${dB(chave(q))} às <b>${pad(q.getHours())}:${pad(q.getMinutes())}:${pad(q.getSeconds())}</b>${p[et]&&p[et]!==pad(q.getHours())+':'+pad(q.getMinutes())?`<br><span class="neg">Horário no ponto foi ajustado para ${esc(p[et])}.</span>`:''}</p>
-      <div class="ppDev">📱 <b>${esc((bt.dev&&bt.dev.nome)||bt.ap||'—')}</b>${bt.dev?`${bt.dev.tipo?' · '+esc(bt.dev.tipo):''}${bt.dev.so?' · '+esc(bt.dev.so):''}${bt.dev.nav?' · '+esc(bt.dev.nav):''}${bt.dev.app?' · app '+esc(bt.dev.app):''}<br><small>Tela ${esc(bt.dev.tela||'')} · batido ${esc(bt.dev.net||'')} · v${esc(bt.dev.v||'')}</small>`:''}${(()=>{const pp=bt.dev&&bt.dev.id&&acessoDe(bt.dev.id).pess;return bt.dev&&bt.dev.id&&pp&&!pp.includes(p.func)?'<br><span class="neg">⚠ Aparelho não está mais liberado para este funcionário</span>':''})()}</div>
+      <div class="ppDev">📱 <b>${esc((bt.dev&&bt.dev.nome)||bt.ap||'—')}</b>${bt.dev&&bt.dev.id?' · cód. <b>'+codAp(bt.dev.id)+'</b>':''}${bt.dev?`${bt.dev.tipo?' · '+esc(bt.dev.tipo):''}${bt.dev.so?' · '+esc(bt.dev.so):''}${bt.dev.nav?' · '+esc(bt.dev.nav):''}${bt.dev.app?' · app '+esc(bt.dev.app):''}<br><small>Tela ${esc(bt.dev.tela||'')} · batido ${esc(bt.dev.net||'')} · v${esc(bt.dev.v||'')}</small>`:''}${(()=>{const pp=bt.dev&&bt.dev.id&&acessoDe(bt.dev.id).pess;return bt.dev&&bt.dev.id&&pp&&!pp.includes(p.func)?'<br><span class="neg">⚠ Aparelho não está mais liberado para este funcionário</span>':''})()}</div>
       <div class="ppFoto" id="ppFoto">${bt.foto?'Carregando a foto…':'<span class="neg">📷 Sem foto nesta batida.</span>'}</div>${mapa}
       ${bt.conf?`<p class="note pos">✓ Conferido por ${esc(bt.confPor||'')}${bt.confEm?' em '+dB(bt.confEm.slice(0,10)):''}</p>`:''}
       <div class="jBtns"><button data-j="c">Fechar</button>${bt.conf?'<button data-j="d" class="btCancelar">Desmarcar conferido</button>':'<button class="primary" data-j="ok">✓ Conferido</button>'}</div>`,(j,fq)=>{
