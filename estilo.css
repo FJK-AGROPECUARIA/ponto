@@ -502,3 +502,4 @@ button.grande{font-size:15.5px!important}
 /* v140 */.ppObsBox{margin:10px 0 4px}.ppObsB{width:100%;min-height:3.4em;overflow:hidden;resize:none;font:inherit;font-size:16px!important;line-height:1.35;padding:8px 10px;display:block;white-space:pre-wrap;text-align:left}
 /* v144 */.tUsu tr.uPendL td{background:#f8c9c9!important}.tUsu tr.uPendL td small.neg{color:#b71c1c;font-weight:700}
 /* v145 */html body .janela .jBtns button.ppCanc{background:#c62828!important;border-color:#c62828!important;color:#fff!important}
+/* v148 */@media (min-width:760px){.filtros{grid-template-columns:repeat(2,minmax(0,560px))!important;grid-auto-flow:column;grid-template-rows:repeat(var(--fr,2),auto);justify-content:start;column-gap:14px}}
