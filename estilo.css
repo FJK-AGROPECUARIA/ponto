@@ -503,3 +503,5 @@ button.grande{font-size:15.5px!important}
 /* v144 */.tUsu tr.uPendL td{background:#f8c9c9!important}.tUsu tr.uPendL td small.neg{color:#b71c1c;font-weight:700}
 /* v145 */html body .janela .jBtns button.ppCanc{background:#c62828!important;border-color:#c62828!important;color:#fff!important}
 /* v148 */@media (min-width:760px){.filtros{grid-template-columns:repeat(2,minmax(0,560px))!important;grid-auto-flow:column;grid-template-rows:repeat(var(--fr,2),auto);justify-content:start;column-gap:14px}}
+/* v150 */.fEdB{min-height:30px;padding:3px 8px;border-radius:8px;border:2px solid #1f8f4e;background:#fff;font-weight:800;font-size:.76rem;white-space:nowrap;color:#1f8f4e;line-height:1.1}.fEdB.on{background:#1f8f4e;color:#fff}.fEdB.off{color:#c62828;border-color:#e0a3a3;background:#fff}.fEdB.fTx{border-color:#c5ccd2;color:#1f2a33;background:#f3f4f6}.tFunc td{white-space:nowrap}.tFunc td .salEd{min-height:30px;margin-top:4px;display:flex;justify-content:center;padding:3px 8px}
+.tFunc .fCxT{position:relative;display:inline-block}.tFunc .fCxT .lista{min-width:180px;text-align:left}
