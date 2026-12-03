@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='172';
+const VERSAO='173';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -82,8 +82,26 @@ const soPessoal=()=>{if(!disp)return false;const c=acesso();return !c.reg&&!c.ge
 function aplicaSoPessoal(){const s=soPessoal();document.body.classList.toggle('soPess',s);try{if(s)localStorage.setItem('fjkSoPess','1');else if(disp)localStorage.removeItem('fjkSoPess')}catch(e){}if(!s&&disp)document.documentElement.classList.remove('iniPess');if(!s||tela==='pess')document.documentElement.classList.remove('carregando');else setTimeout(()=>document.documentElement.classList.remove('carregando'),300);if(s&&tela!=='pess'&&!document.querySelector('.fundo,.senhaFundo')){perfil='pess';setTimeout(()=>{if(soPessoal()&&tela!=='pess'){perfil='pess';ir('pess')}},0)}}
 function aplicaSoRegistro(){setTimeout(aplicaSoPessoal,0);const c=acesso(),r=document.querySelector('[data-entrar="reg"]'),g=document.querySelector('[data-entrar="gest"]'),pe=document.querySelector('[data-entrar="pess"]'),d=$('iniDisp');if(pe)pe.hidden=!(disp&&c.pess.length);if(!disp)return;
   if(r)r.hidden=!c.reg;if(g)g.hidden=!c.gest;let s=$('semAcesso');
-  if(!c.reg&&!c.gest&&!c.pess.length){if(!s&&d){s=document.createElement('div');s.id='semAcesso';s.className='semAcesso';d.before(s)}if(s)s.innerHTML=c.inativo?`<b>🚫 Aparelho inativo</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')} · cód. ${codAp(disp.id)}) está inativo e não tem acesso a nada. Peça ao responsável para ativar em Gestão › Configurações › Usuários.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>`:`<b>🔒 Aguardando liberação do acesso</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')}) ainda não foi liberado. Peça ao responsável para liberar em Gestão › Configurações › Usuários.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>`}
+  if(!c.reg&&!c.gest&&!c.pess.length){if(!s&&d){s=document.createElement('div');s.id='semAcesso';s.className='semAcesso';d.before(s)}const apx=db.aparelhos[disp.id],apag=!apx||apx.del,bSol=`<button class="btSolNovo" data-a2="solNovo">📨 Solicitar acesso de novo</button>`;
+    if(s)s.innerHTML=c.inativo?`<b>🚫 Acesso recusado</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')} · cód. ${codAp(disp.id)}) está inativo e não tem acesso a nada. Se precisar, envie a solicitação de novo.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>${bSol}`:apag?`<b>🔒 Solicitação apagada</b><span>A solicitação de acesso deste aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')}) foi apagada antes de ser aceita. Envie de novo para o responsável liberar em Gestão › Configurações › Usuários.</span>${bSol}<button data-a2="verAcesso">⟳ Verificar de novo</button>`:`<b>🔒 Aguardando liberação do acesso</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')}) ainda não foi liberado. Peça ao responsável para liberar em Gestão › Configurações › Usuários.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>${bSol}`}
   else if(s)s.remove()}
+/* v173: aparelho com solicitação apagada ou recusada (ou ainda não aceita) pode enviar o pedido de acesso de novo */
+function solicitarDeNovo(){if(!disp)return;let nome=disp.nome||'',tipo=disp.tipo||'';
+  janela(`<h3>Solicitar acesso de novo</h3><p class="note">Confira o nome do responsável e o tipo do aparelho e envie. O aparelho volta a aparecer em Gestão › Configurações › Usuários, aguardando liberação.</p>
+    <div><span class="rot">Nome do responsável</span><button class="campo" data-tec="1" id="sNome">${nome?esc(nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
+    <div><span class="rot">Tipo do aparelho</span><div class="chips" id="sTipo">${['Celular','Tablet','Computador'].map(t=>`<button data-t="${t}" class="${t===tipo?'sel':''}">${t}</button>`).join('')}</div></div>
+    <div class="jBtns"><button data-j="c" id="sCanc">Cancelar</button><button class="primary" id="sOk">📨 Enviar solicitação</button></div>`,(j,fechar)=>{
+    const n=j.querySelector('#sNome'),pin=v=>{nome=v;n.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'};
+    n.onclick=()=>abrirTec({tipo:'abc',tit:'Nome do responsável',valor:nome,alvo:n,ao:pin,ok:pin});
+    j.querySelector('#sTipo').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tipo=b.dataset.t;j.querySelectorAll('#sTipo button').forEach(x=>x.classList.toggle('sel',x===b))};
+    j.querySelector('#sCanc').onclick=fechar;
+    j.querySelector('#sOk').onclick=async()=>{if(!nome.trim()){toast('Informe o nome do responsável');return}if(!tipo){toast('Escolha o tipo do aparelho');return}
+      disp=Object.assign({},disp,{nome:nome.trim(),tipo});gravar(K.disp,disp);
+      salvarReg('aparelhos',Object.assign({},db.aparelhos[disp.id]||{},{id:disp.id,nome:disp.nome,tipo,ua:navigator.userAgent.slice(0,180),ultimo:agora(),primeiro:agora(),pedido:agora(),del:false}));
+      const p=db.cad['perm-'+disp.id];if(p&&(p.inativo||p.del))salvarReg('cad',{id:'perm-'+disp.id,tipo:'perm',disp:disp.id,fazendas:[],reg:false,gest:false,avisar:false,pess:[],inativo:false,del:false});
+      fechar();mostraDisp();toast('Solicitação enviada. Aguarde a liberação.');try{await enviarFila();await sincronizar(true)}catch(e){}aplicaSoRegistro()};
+  })}
+document.addEventListener('click',e=>{if(e.target.closest('[data-a2=solNovo]'))solicitarDeNovo()});
 document.addEventListener('click',async e=>{if(!e.target.closest('[data-a2=verAcesso]'))return;await sincronizar(true);aplicaSoRegistro();if(!acesso().reg&&!acesso().gest&&!acesso().pess.length)toast('Ainda não liberado')});
 const funcs=()=>vivos('funcs').filter(f=>liberada(f.fazenda||'Sem fazenda')).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
 const ativos=()=>funcs().filter(f=>f.ativo!==false);
