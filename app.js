@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='157';
+const VERSAO='158';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -380,7 +380,7 @@ function mostrarAlvo(alvo,tec){if(!alvo||!document.body.contains(alvo))return;co
 function abrirTec(op){
   if(TEC&&TEC.modo==='num'&&TEC.alvo&&TEC.alvoHTML!=null)TEC.alvo.innerHTML=TEC.alvoHTML; // trocou de campo sem OK: volta o valor anterior
   fecharTec();
-  if(op.tipo==='abc'&&(TOUCH||(op.alvo&&op.alvo.classList&&op.alvo.classList.contains('campo')&&document.body.contains(op.alvo))))return abrirTexto(op); // v156: no computador também digita no próprio campo
+  if(op.tipo==='abc'&&(TOUCH||(op.alvo&&document.body.contains(op.alvo))))return abrirTexto(op); // v156: no computador também digita no próprio campo
   const el=document.createElement('div');el.className='teclado';document.body.appendChild(el);document.body.classList.add('comteclado');
   TEC={el,op,buf:op.tipo==='hora'?'':op.moeda?(TOUCH?(op.valor?String(Math.round(op.valor*100)):''):(op.valor?brl(op.valor):'')):(op.valor||''),limpo:false,modo:op.tipo==='abc'?'abc':'num',ac:false,alvo:op.alvo,alvoHTML:op.alvo?op.alvo.innerHTML:null};
   if(op.alvo){op.alvo.classList.add('ativo');mostrarAlvo(op.alvo,el);setTimeout(()=>mostrarAlvo(op.alvo,el),250)}
@@ -403,7 +403,7 @@ function abrirTextoNoCampo(op){const al=op.alvo,i=document.createElement('input'
   i.onblur=()=>setTimeout(conclui,0);
   [300,700].forEach(t=>setTimeout(()=>{if(!fim)mostrarAlvo(i,null)},t))}
 function abrirTexto(op){
-  if(op.alvo&&op.alvo.classList&&op.alvo.classList.contains('campo')&&document.body.contains(op.alvo))return abrirTextoNoCampo(op);
+  if(op.alvo&&document.body.contains(op.alvo))return abrirTextoNoCampo(op); // v158: sempre no próprio campo
   const el=document.createElement('div');el.className='teclado tecTexto';
   el.innerHTML=`<div class="tecTopo"><span>${esc(op.tit)}</span></div><input type="text" class="txIn" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" value="${esc(op.valor||'')}">
     <div class="tecAcoes"><button class="tecCan" data-k="can">✕ Cancelar</button><button class="tecVol" data-k="limpar">Limpar</button><button class="tecOk" data-k="ok">✓ OK</button></div>`;
@@ -1331,9 +1331,11 @@ async function acaoFunc(a,b){
   if(a==='edF'){if(!await liberarEdicao())return;formFunc(b.dataset.f)}
 }
 /* ---------- cadastro de fazendas e setores ---------- */
-function novoCad(tipo,depois){abrirTec({tipo:'abc',tit:tipo==='fazenda'?'Nome da nova fazenda':'Nome do novo setor',valor:'',ok:n=>{n=(n||'').trim();if(!n)return;
+function novoCad(tipo,depois){const salvaN=n=>{n=(n||'').trim();if(!n)return;
   const ja=vivos('cad').find(c=>c.tipo===tipo&&c.nome.toLowerCase()===n.toLowerCase());if(ja){depois&&depois(ja.nome);return}
-  salvarReg('cad',{id:uid(),tipo,nome:n});depois&&depois(n)}})}
+  salvarReg('cad',{id:uid(),tipo,nome:n});depois&&depois(n)};
+  /* v158: digita no próprio campo da janela */
+  janela(`<h3>${tipo==='fazenda'?'Nova fazenda':'Novo setor'}</h3><div><span class="rot">Nome</span><input type="text" class="campo ncIn" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></div><div class="jBtns"><button data-n="c">Cancelar</button><button class="primary" data-n="s">Salvar</button></div>`,(j,fq)=>{const i=j.querySelector('.ncIn');setTimeout(()=>i.focus(),60);const ok=()=>{const v=i.value;fq();salvaN(v)};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}};j.querySelector('[data-n=c]').onclick=fq;j.querySelector('[data-n=s]').onclick=ok})}
 /* ---------- Fazendas e Setores (telas no padrão de Funcionários) ---------- */
 const CA={fazenda:{ord:{k:'nome',d:1}},setor:{ord:{k:'nome',d:1}}};
 const tipoCad=()=>tela==='gfaz'?'fazenda':'setor';
@@ -1962,7 +1964,7 @@ RENDER.gpess=()=>{if(!PP.mes)PP.mes=mesDe(hoje());
   const nc=nomesCurtos(fOps),nPend=todos.filter(ppPend).length,nSol=todos.filter(p=>(p.bat.sol||[]).some(s=>!s.ok)).length;
   const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return `<td class="c"><span style="color:#8a949c">${v||((k==='almI'||k==='almF')&&p.ent&&!p.almI?'<small>padrão</small>':'—')}</span></td>`;
     const ed=v&&b.t&&v!==new Date(b.t).toTimeString().slice(0,5);
-    return `<td class="c"><button class="ppCel ${b.conf?'conf':''}" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b>${v||'—'}</b><small>${b.foto?'📷':'⚠📷'}${b.loc?'📍':'⚠📍'}${b.conf?' ✓':''}</small>${ed?'<small class="neg">ajustado</small>':''}</button></td>`};
+    return `<td class="c"><button class="ppCel ${b.conf?'conf':''}" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b>${v||'—'}</b><small>${b.foto?'📷':'⚠📷'}${b.loc?'📍':'⚠📍'}${b.conf?' ✓':''}</small>${ed?'<small class="neg">ajustado</small>':''}${b.obs?`<small class="ppObsT">📝 ${esc(b.obs)}</small>`:''}</button></td>`};
   return `<section class="panel"><div class="filtros">${navMes(PP.mes)}<div class="fLin"><span class="fLbl">Funcionário</span><div class="fCaixa" data-f="ppF"><button class="campo" data-pg="fF">${!PP.funcs?'Todos':PP.funcs.size===1?esc(db.funcs[[...PP.funcs][0]].nome):PP.funcs.size+' marcados'}<span>▾</span></button></div></div>
     <div class="chips"><button data-pg="st" data-v="todos" class="${PP.st==='todos'?'sel':''}">Todos</button><button data-pg="st" data-v="pend" class="${PP.st==='pend'?'sel':''}">Só a conferir</button></div></div>
     <div class="resumo"><div><small>Dias</small><b>${todos.length}</b></div><div><small>A conferir</small><b style="color:var(--warn)">${nPend}</b></div><div><small>Avisos de erro</small><b class="${nSol?'neg':''}">${nSol}</b></div></div>
