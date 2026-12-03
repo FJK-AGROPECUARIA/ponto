@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='163';
+const VERSAO='164';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1197,7 +1197,7 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
       ${x.he?`<div class="chips chH3">${ch('horas','pagar',x.he<0?'💵 Descontar total':'💵 Pagar total')}${ch('horas','parcial',x.he<0?'✂ Descontar parcial':'✂ Pagar parcial')}${ch('horas','banco','🏦 Banco de horas')}</div>
       ${x.destino==='parcial'?`<div class="g2"><div><span class="rot">Valor ${x.he<0?'a descontar':'a pagar'}</span><button class="campo" data-tec="1" data-j="heValor" style="justify-content:center">${R.heValor?`<b>${rs(Math.abs(x.valHE))}</b>`:'<span class="vazio">Digitar</span>'}</button></div><div><span class="rot">Restante no banco</span><div class="campo" style="justify-content:center"><b class="${x.bancoNovo<0?'neg':'pos'}">${hmS(x.bancoNovo)} h</b></div></div></div>`:''}
       ${x.destino==='banco'?li('Fica no banco de horas para o próximo mês',hmS(x.bancoNovo)+' h',x.bancoNovo<0?'neg':'pos'):li(`Valor das horas ${x.he<0?'descontado':'a pagar'} (sem acréscimo)`,rs(x.valHE),x.valHE<0?'neg':'pos')}`:''}</div>`}
-    <div class="quadro"><span class="rot">Total do mês</span>${li('Salário',rs(x.salPag))}${x.valHE?li('Horas',(x.valHE<0?'− ':'+ ')+rs(Math.abs(x.valHE)),x.valHE<0?'neg':'pos'):''}<div class="acLin acGrat"><span>Gratificação</span><button class="campo" data-tec="1" data-j="grat">${x.grat?`<b class="pos">+ ${rs(x.grat)}</b>`:'<span class="vazio">Digitar</span>'}</button></div>${x.saldoAnt>0?li('Saldo da folha anterior',`+ ${rs(x.saldoAnt)}`,'pos'):''}
+    <div class="quadro"><span class="rot">Total do mês</span>${li('Salário',rs(x.salPag))}${x.valHE?li('Horas',(x.valHE<0?'− ':'+ ')+rs(Math.abs(x.valHE)),x.valHE<0?'neg':'pos'):''}<div class="acLin acGrat"><span>Adicionais</span><button class="campo" data-tec="1" data-j="grat">${x.grat?`<b class="pos">+ ${rs(x.grat)}</b>`:'<span class="vazio">Digitar</span>'}</button></div>${x.saldoAnt>0?li('Saldo da folha anterior',`+ ${rs(x.saldoAnt)}`,'pos'):''}
       <div class="acLin acSub"><span>Total do mês</span><b>${rs(totMes)}</b></div></div>
     <div class="quadro"><span class="rot">Descontos</span>${V.map(v=>li(`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}${v.obs?' · '+esc(v.obs):''}`,'− '+rs(v.valor),'neg')).join('')}${x.saldoAnt<0?li('Saldo da folha anterior (adiantamento)','− '+rs(-x.saldoAnt),'neg'):''}<div class="acLin acGrat"><button class="campo acOutT" data-tec="1" data-j="outDescObs">${R.outDescObs?esc(R.outDescObs):'<span class="vazio">Descrição</span>'}</button><button class="campo" data-tec="1" data-j="outDesc">${x.outDesc?`<b class="neg">− ${rs(x.outDesc)}</b>`:'<span class="vazio">Valor</span>'}</button></div>
       <div class="acLin acSub"><span>Total de descontos</span><b class="${totDesc?'neg':''}">${totDesc?'− ':''}${rs(totDesc)}</b></div></div>
@@ -1230,7 +1230,7 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
       if(k==='obs'){abrirTec({tipo:'abc',tit:'Observação da folha',valor:R.obs||'',alvo:b,ao:v=>{R.obs=v},ok:v=>{R.obs=v;redes()}});return}
       if(k==='outDesc'){abrirTec({tipo:'num',moeda:true,tit:'Outro desconto (R$)',valor:R.outDesc||0,alvo:b,ok:v=>{R.outDesc=v>0?v:0;redes()}});return}
       if(k==='outDescObs'){abrirTec({tipo:'abc',tit:'Descrição do desconto',valor:R.outDescObs||'',alvo:b,ao:v=>{R.outDescObs=v},ok:v=>{R.outDescObs=v;redes()}});return}
-      if(k==='grat'){abrirTec({tipo:'num',moeda:true,tit:'Gratificação (R$)',valor:R.grat||0,alvo:b,ok:v=>{R.grat=v>0?v:0;redes()}});return}
+      if(k==='grat'){abrirTec({tipo:'num',moeda:true,tit:'Adicionais (R$)',valor:R.grat||0,alvo:b,ok:v=>{R.grat=v>0?v:0;redes()}});return}
       if(k==='gDia'){trocaDiaFixo(f,b.dataset.d);redes();return}
       if(k==='foto'){fotoAcerto(calcR());return}
       if(k==='folha'){fechar();FO.fid=fid;FO.mes=AC.mes;FO.fazendas=null;FO.setores=null;irVoltando('gfolha',()=>verAcerto(fid));return}
@@ -1252,7 +1252,7 @@ function secoesAcerto(x,comNome){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).s
   if(x.antes)ad(s1,c1,`Antes do início do controle: ${x.antes} dia(s) · dias pagos ${x.dias}/30`,'− '+rs(x.sal/30*x.antes),VERM);
   ad(s1,c1,'Salário do mês'+(x.salModo==='parcial'?` (pago parcial; resta ${rs(x.salResto)} de crédito)`:''),rs(x.salPag));
   if(x.he)ad(s1,c1,`Horas: saldo ${hmS(x.he)} h · ${x.destino==='banco'?'guardado no banco':x.destino==='parcial'?'parcial, banco '+hmS(x.bancoNovo)+' h':x.he<0?'descontado':'pago'}`,x.valHE?(x.valHE<0?'− ':'+ ')+rs(Math.abs(x.valHE)):'',x.valHE<0?VERM:VERDE);
-  if(x.grat)ad(s1,c1,'Gratificação','+ '+rs(x.grat),VERDE);
+  if(x.grat)ad(s1,c1,'Adicionais','+ '+rs(x.grat),VERDE);
   if(x.saldoAnt>0)ad(s1,c1,'Saldo da folha anterior','+ '+rs(x.saldoAnt),VERDE);
   const totMes=x.salPag+x.valHE+x.grat+Math.max(0,x.saldoAnt);
   const s2=[],c2=[];V.forEach(v=>ad(s2,c2,`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}${v.obs?' · '+v.obs:''}`,'− '+rs(v.valor),VERM));if(x.outDesc)ad(s2,c2,'Outro desconto'+(R.outDescObs?' – '+R.outDescObs:''),'− '+rs(x.outDesc),VERM);if(x.saldoAnt<0)ad(s2,c2,'Adiantamento do mês anterior','− '+rs(-x.saldoAnt),VERM);if(!s2.length)ad(s2,c2,'Sem descontos','R$ 0,00');
@@ -1281,7 +1281,7 @@ function exportarAc(tipo){const L=linhasAc();if(!L.length){toast('Nada neste fil
     if(tipo==='pdf')return pdfVarias(L.map(x=>({tit:titFolhaPag(x.f,AC.mes),sec:secoesAcerto(x)})),nI);
     return enviarImg(`Folhas individuais · ${mesPer(AC.mes)}`,[].concat(...L.map(x=>secoesAcerto(x,true))),nI,false)}
   const T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));
-  if(tipo==='xls')return gExcel(nome,[['Folha',['Nome','Fazenda','Setor','Salário líquido','Valor da hora','Faltas','DSR/feriado perdido','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Horas a menos (h)','Valor saldo de horas','Gratificação','Vales','A receber','Horas','Pagamento','Observação'],
+  if(tipo==='xls')return gExcel(nome,[['Folha',['Nome','Fazenda','Setor','Salário líquido','Valor da hora','Faltas','DSR/feriado perdido','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Horas a menos (h)','Valor saldo de horas','Adicionais','Vales','A receber','Horas','Pagamento','Observação'],
     [...L.map(x=>[{v:x.f.nome},{v:fzC(x.f)},{v:st(x.f)},{v:x.sal,s:20},{v:x.vh,s:20},{v:x.t.faltas,s:4},{v:x.dsr+x.ferPerd,s:4},{v:x.dias,s:4},{v:x.salMes,s:20},{v:x.t.heU/1440,s:16},{v:x.t.heE/1440,s:16},{v:x.t.menos/1440,s:16},{v:x.valHE,s:20},{v:x.grat,s:20},{v:x.vales,s:20},{v:x.receber,s:20},{v:x.destino==='banco'?'Banco de horas ('+hmS(x.he)+')':x.destino==='parcial'?'Parcial · banco '+hmS(x.bancoNovo):'Em dinheiro'},{v:x.pago?`Pago ${dB(x.rec.dataPag||'')} ${FORMAN[x.rec.forma||'pix']} ${brl(x.valorPagoEf)}${x.difPag?(x.difPag>0?' · crédito ':' · adiantamento ')+brl(Math.abs(x.difPag)):''}`:'Pendente'},{v:x.rec.obs||''}]),
      [{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.salMes,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.valHE,s:20},{v:L.reduce((s,x)=>s+x.grat,0),s:20},{v:T.vales,s:20},{v:T.receber,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9}]],[28,16,16,14,12,8,10,10,14,12,14,14,14,12,12,14,22,30,30]]]);
   enviarImg(`Folha mensal · ${mesPer(AC.mes)}`,[{cab:`Valores em R$ · hora = salário ÷ ${HORAS_MES} h · falta = ${cfg().descDSR===true?'1 dia + DSR da semana':'1 dia'} · horas sem acréscimo`,cols:[['Nome',280,'l'],['Salário líq.',150,'c'],['Faltas',90,'c'],['DSR',80,'c'],['Dias pagos',110,'c'],['Salário mês',150,'c'],['Saldo (h)',120,'c'],['Valor horas',150,'c'],['Vales',130,'c'],['A receber',160,'c']],
@@ -1379,7 +1379,7 @@ function lancExtrato(f,x){const R=x.rec||{},mes=x.mes,fimM=diasDoMes(mes).slice(
   if(x.valHE>0)add(dFol,`Horas extras ${cur} (${hmS(x.he)} h${x.destino==='parcial'?', parcial':''})`,x.valHE,0);
   if(x.valHE<0)add(dFol,`Horas a menos ${cur} (${hmS(x.he)} h${x.destino==='parcial'?', parcial':''})`,0,-x.valHE);
   if(x.bancoNovo)add(dFol,`Banco de horas ao fim de ${cur}: ${hmS(x.bancoNovo)} h`,0,0,true);
-  if(x.grat)add(dFol,`Gratificação ${cur}`,x.grat,0);
+  if(x.grat)add(dFol,`Adicionais ${cur}`,x.grat,0);
   if(x.outDesc)add(dFol,`Outro desconto ${cur}${R.outDescObs?' – '+R.outDescObs:''}`,0,x.outDesc);
   if(x.pago){add(R.dataPag||dFol,`Pagamento da folha ${cur} – ${FORMAN[R.forma||'pix']}`,0,x.valorPagoEf);
     const d=Math.round((x.receber-x.valorPagoEf)*100)/100;if(d&&R.difDest==='nao')add(R.dataPag||dFol,d>0?`Diferença da folha ${cur} considerada desconto`:`Pago a mais na folha ${cur} (não descontado)`,d<0?-d:0,d>0?d:0)}
@@ -1408,7 +1408,7 @@ function verExtrato(fid){const f=db.funcs[fid];if(!f)return;const iniF=mesDe(ini
       <div class="chips chHoras"><button data-q="ver" data-v="conta" class="${EXT.ver==='conta'?'sel':''}">📒 Conta corrente</button><button data-q="ver" data-v="folhas" class="${EXT.ver==='folhas'?'sel':''}">🧾 Folhas do período</button></div>
       <div class="quadro">${li('Créditos no período','+ '+rs(tc),'pos')}${li('Débitos no período (vales, descontos e pagamentos)','− '+rs(td),'neg')}${li('<b>Saldo atual</b>',rs(s),s<0?'neg':s>0?'pos':'')}${ult&&ult.he?li('Banco de horas (até hoje)',hmS(ult.he)+' h',ult.he<0?'neg':'pos'):''}</div>
       ${EXT.ver==='conta'?(M.length?`<div class="tablebox"><table class="tEx"><thead><tr><th class="c">Data</th><th>Descrição</th><th class="c">Valor</th><th class="c">Saldo</th></tr></thead><tbody>${linhas.join('')}</tbody></table></div>
-        <p class="note">Valor + (verde): o que o funcionário tem a receber (salário, horas, gratificação). Valor − (vermelho): vales, descontos e pagamentos. Saldo positivo = a receber pelo funcionário; negativo = adiantado.</p>`:'<div class="vazioMsg">Sem lançamentos no período.</div>'):(cards||'<div class="vazioMsg">Sem folhas no período.</div>')}
+        <p class="note">Valor + (verde): o que o funcionário tem a receber (salário, horas, adicionais). Valor − (vermelho): vales, descontos e pagamentos. Saldo positivo = a receber pelo funcionário; negativo = adiantado.</p>`:'<div class="vazioMsg">Sem lançamentos no período.</div>'):(cards||'<div class="vazioMsg">Sem folhas no período.</div>')}
       <div class="acBts4 ex"><button class="azul" data-q="fotoEx">🖼 Foto do extrato</button><button class="verd" data-q="c">Fechar</button></div></div>`};
   janela(html(),(j,fq)=>{const redes=()=>{const sc=j.scrollTop;j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fq;j.scrollTop=sc};
     j.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=b.dataset.q;
