@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='242';
+const VERSAO='243';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -375,7 +375,8 @@ const TELAS={
   gcfg:{tit:'Configurações',ic:'⚙️',pai:'gest'},
   gconf:{tit:'Conferência',ic:'🔎',pai:'gest'},
   gusu:{tit:'Usuários',ic:'👤',pai:'gcfg'},
-  ghor:{tit:'Horários',ic:'🕐',pai:'gcfg'},
+  ghor:{tit:'Faltas',ic:'🚫',pai:'gcfg'},
+  gjpad:{tit:'Jornada padrão',ic:'🕐',pai:'gjor'},
   gsen:{tit:'Senhas',ic:'🔑',pai:'gcfg'},
   gbak:{tit:'Backup e nuvem',ic:'💾',pai:'gcfg'},
   gvales:{tit:'Vales',ic:'💵',pai:'gest'},
@@ -1550,11 +1551,12 @@ RENDER.gjor=()=>{if(!RENDER.gjor._mig){RENDER.gjor._mig=true;try{if(jorMigrar())
   const cp=cfg(),nPad=funcs().filter(f=>f.ativo!==false&&!f.jorId&&!f.escala&&!jorLocal(fz(f))).length,lPad=fazendas().filter(n=>!/^Sem /.test(n)&&!jorLocal(n)).length;
   return `<section class="panel"><div class="btsFunc"><button class="verde" data-a="jorNovo">＋ Nova jornada</button></div>
     <div class="tablebox"><table class="tFa"><thead><tr>${th('Jornada','nome',o)}<th class="c">Horário</th>${th('Locais','nl',o,'c')}${th('Funcionários','nf',o,'c')}</tr></thead><tbody>
-    <tr data-ir="ghor" style="cursor:pointer"><td><b>${esc(jorPadNome())}</b><small>padrão do sistema · toque para editar</small></td><td class="c">${jorHor({jor:cp})}</td><td class="c">${lPad}</td><td class="c">${nPad}</td></tr>
+    <tr data-a="jorPad" style="cursor:pointer"><td><b>${esc(jorPadNome())}</b><small>padrão do sistema · toque para editar</small></td><td class="c">${jorHor({jor:cp})}</td><td class="c">${lPad}</td><td class="c">${nPad}</td></tr>
     ${L.map(x=>`<tr data-a="jorEd" data-id="${x.c.id}" style="cursor:pointer"><td><b>${esc(x.c.nome)}</b></td><td class="c">${jorHor(x.c)}</td><td class="c">${x.c.esc?'—':x.nl+(x.nl?`<small>${esc(x.loc.join(', '))}</small>`:'')}</td><td class="c">${x.nf}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">Toque para editar. No cadastro do local escolha a jornada do local; no funcionário, ele segue a do local ou escolhe outra (inclusive escala de vigia). Alterando aqui, muda em todos que usam.</p></section>`};
 async function acaoJor(a,b){if(a==='ord'){ordenar(JA.ord,b.dataset.k);render();return}
   if(a==='jorNovo'){formJor(null,()=>render());return}
+  if(a==='jorPad'){if(!await liberarEdicao())return;ir('gjpad');return}
   if(a==='jorEd'){if(!await liberarEdicao())return;formJor(b.dataset.id,()=>render())}}
 function formJor(id,depois){const c0=id&&db.cad[id],JN={ent:'Entrada',almI:'Saída pro almoço',almF:'Volta do almoço',sai:'Saída',saiSab:'Saída no sábado'};
   let nome=c0?c0.nome:'',ehEsc=!!(c0&&c0.esc);const J=Object.assign({},(({ent,almI,almF,sai,saiSab})=>({ent,almI,almF,sai,saiSab}))(cfg()),c0&&c0.jor?c0.jor:{}),ES=Object.assign({ent:'18:00',sai:'06:00'},c0&&c0.esc?c0.esc:{});const u=c0?jorUso(id):{loc:[],fun:[]};
@@ -1760,15 +1762,16 @@ async function acaoFer(a,b){
 /* ---------- Configurações ---------- */
 RENDER.gcfg=()=>{const np=pendentes().length;return `<div class="gTiles">
   <button data-ir="gusu" style="--c:#2e5e8c"><span class="gIc">👤</span><span>Usuários${np?` <em class="bdg">${np}</em>`:''}</span></button>
-  <button data-ir="ghor" style="--c:#2e7d32"><span class="gIc">🕐</span><span>Horários</span></button>
+  <button data-ir="ghor" style="--c:#b3261e"><span class="gIc">🚫</span><span>Faltas</span></button>
   <button data-ir="gsen" style="--c:#c25e00"><span class="gIc">🔑</span><span>Senhas</span></button>
   <button data-ir="gbak" style="--c:#3b444b"><span class="gIc">💾</span><span>Backup</span></button></div>`};
-RENDER.ghor=()=>{const c=cfg(),hc=(k,t)=>`<div><span class="rot">${t}</span><button class="campo" style="justify-content:center" data-tec="1" data-a="cfgH" data-k="${k}">${c[k]}</button></div>`;
+RENDER.gjpad=()=>{const c=cfg(),hc=(k,t)=>`<div><span class="rot">${t}</span><button class="campo" style="justify-content:center" data-tec="1" data-a="cfgH" data-k="${k}">${c[k]}</button></div>`;
   return `<section class="panel"><h2>Jornada padrão</h2>
     <div><span class="rot">Nome da jornada</span><button class="campo" data-tec="1" data-a="cfgJN">${esc(jorPadNome())}</button></div>
     <div class="g2">${hc('ent','Entrada')}${hc('sai','Saída (seg a sex)')}${hc('almI','Almoço início')}${hc('almF','Almoço fim')}${hc('saiSab','Saída no sábado')}</div>
-    <p class="note">Jornada: seg a sex ${hm(jornada('2026-11-23'))} · sábado ${hm(jornada('2026-11-28'))} · domingo e feriado sem jornada.</p></section>
-   <section class="panel"><h2>Falta na folha mensal</h2><div class="chips"><button data-a="cfgDSR" data-v="0" class="${c.descDSR!==true?'sel':''}">Só o dia da falta</button><button data-a="cfgDSR" data-v="1" class="${c.descDSR===true?'sel':''}">Dia + DSR e feriado da semana</button></div>
+    <p class="note">Jornada: seg a sex ${hm(jornada('2026-11-23'))} · sábado ${hm(jornada('2026-11-28'))} · domingo e feriado sem jornada.</p></section>`};
+RENDER.ghor=()=>{const c=cfg();
+  return `<section class="panel"><h2>Falta na folha mensal</h2><div class="chips"><button data-a="cfgDSR" data-v="0" class="${c.descDSR!==true?'sel':''}">Só o dia da falta</button><button data-a="cfgDSR" data-v="1" class="${c.descDSR===true?'sel':''}">Dia + DSR e feriado da semana</button></div>
     <p class="note">Só o dia da falta: desconta apenas o dia que faltou (dia completo). Dia + DSR e feriado: desconta também o DSR e o feriado da semana (Lei 605/49). Vale para o mês atual e para os meses com folha ainda não paga; folha já paga fica como foi fechada.</p></section>
    <section class="panel"><h2>Dia em branco</h2><div class="chips"><button data-a="cfgBF" data-v="1" class="${c.brancoFalta!==false?'sel':''}">Vira falta</button><button data-a="cfgBF" data-v="0" class="${c.brancoFalta===false?'sel':''}">Fica em branco</button></div>
     <p class="note">Vira falta: o dia útil (segunda a sábado, fora feriado) que passar com tudo em branco, sem entrada, saída, almoço nem situação, conta como falta automática na folha, nas horas extras, na folha mensal e na conferência. O dia de hoje vira falta às 18h, se até lá não tiver nada preenchido. Depois disso ainda dá para lançar: pelo Registro de Ponto no mesmo dia ou no dia seguinte, e pela Gestão a qualquer momento; lançando, a falta automática some. Se tiver só a entrada ou só a saída, continua como dia em branco para conferir.</p></section>`};
@@ -1921,7 +1924,7 @@ document.addEventListener('click',e=>{
   else if(tela==='gfaz'||tela==='gset')acaoCad(a,b);
   else if(tela==='gjor')acaoJor(a,b);
   else if(tela==='gfer')acaoFer(a,b);
-  else if(['gcfg','gusu','ghor','gsen','gbak'].includes(tela))acaoCfg(a,b);
+  else if(['gcfg','gusu','ghor','gsen','gbak','gjpad'].includes(tela))acaoCfg(a,b);
   else if(tela==='gedit')acaoEd(a,b);
   else if(tela==='glog')acaoLog(a,b);
   else if(tela==='gvales')acaoVa(a,b);
