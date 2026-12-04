@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='246';
+const VERSAO='247';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1537,7 +1537,7 @@ function telaCadT(tipo){const o=CA[tipo].ord,campo=tipo==='fazenda'?fz:st;
   const L=(tipo==='fazenda'?fazendas():setores()).filter(x=>!/^Sem /.test(x)).map(n=>{const fs=funcs().filter(f=>campo(f)===n);return {n,q:fs.filter(f=>f.ativo!==false).length,i:fs.filter(f=>f.ativo===false).length}});
   L.sort((x,y)=>(o.k==='q'?x.q-y.q||ordPt(x.n,y.n):ordPt(x.n,y.n))*o.d);
   return `<section class="panel"><div class="btsFunc"><button class="verde" data-a="cadNovo">＋ Novo</button></div>
-    ${L.length?`<div class="tablebox"><table class="tFa"><thead><tr>${th(tipo==='fazenda'?'Local':'Setor','nome',o)}${th('Funcionários ativos','q',o,'c')}${tipo==='fazenda'?'<th class="c">Jornada</th>':''}</tr></thead><tbody>
+    ${L.length?`<div class="tablebox"><table class="tFa"><thead><tr>${th(tipo==='fazenda'?'Local':'Setor','nome',o)}${th('Func.<br>ativos','q',o,'c')}${tipo==='fazenda'?'<th class="c">Jornada</th>':''}</tr></thead><tbody>
     ${L.map(x=>`<tr data-a="cadEd" data-n="${esc(x.n)}" style="cursor:pointer"><td><b>${esc(x.n)}</b></td><td class="c">${x.q}${x.i?` <small>+ ${x.i} inativo(s)</small>`:''}</td>${tipo==='fazenda'?`<td class="c">${(j=>j?`${(c=>c&&jorDe(c.jorId)?`<small>🕐 ${esc(db.cad[c.jorId].nome)}</small>`:'')(vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(x.n)&&c.jorId))}<b>${j.ent}–${j.almI} · ${j.almF}–${j.sai}</b><small>sábado ${j.ent}–${j.saiSab}</small>`:'<span class="note">padrão</span>')(jorLocal(x.n))}</td>`:''}</tr>`).join('')}</tbody></table></div>
     <p class="note">${L.length} ${tipo==='fazenda'?'local(is)':'setor(es)'}. Toque para editar ou excluir (pede a senha de edição).</p>`:'<div class="vazioMsg">Nenhum cadastro.</div>'}</section>`}
 /* ---------- v236: Jornadas ---------- */
@@ -1554,7 +1554,7 @@ RENDER.gjor=()=>{if(!RENDER.gjor._mig){RENDER.gjor._mig=true;try{const a=jorMigr
   const o=JA.ord,L=jornadas().map(c=>{const u=jorUso(c.id);return {c,nl:u.loc.length,nf:u.fun.length,loc:u.loc}});
   L.sort((x,y)=>((x.c.esc?1:0)-(y.c.esc?1:0))||(o.k==='nf'?x.nf-y.nf||ordPt(x.c.nome,y.c.nome):o.k==='nl'?x.nl-y.nl||ordPt(x.c.nome,y.c.nome):ordPt(x.c.nome,y.c.nome))*o.d);
   return `<section class="panel"><div class="btsFunc"><button class="verde" data-a="jorNovo">＋ Nova jornada</button></div>
-    <div class="tablebox"><table class="tFa"><thead><tr>${th('Jornada','nome',o)}<th class="c">Horário</th>${th('Locais','nl',o,'c')}${th('Funcionários','nf',o,'c')}</tr></thead><tbody>
+    <div class="tablebox"><table class="tFa"><thead><tr>${th('Jornada','nome',o)}<th class="c">Horário</th>${th('Locais','nl',o,'c')}${th('Func.<br>ativos','nf',o,'c')}</tr></thead><tbody>
 
     ${L.map(x=>`<tr data-a="jorEd" data-id="${x.c.id}" style="cursor:pointer"><td><b>${esc(x.c.nome)}</b></td><td class="c">${jorHor(x.c)}</td><td class="c">${x.c.esc?'—':x.nl+(x.nl?`<small>${esc(x.loc.join(', '))}</small>`:'')}</td><td class="c">${x.nf}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">Toque para editar. Cada local tem a sua jornada (cadastro do local); o funcionário novo já vem com a do local e pode trocar para outra (inclusive escala de vigia). Alterando aqui, muda em todos que usam.</p></section>`};
