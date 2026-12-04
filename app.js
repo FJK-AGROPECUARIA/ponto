@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='194';
+const VERSAO='195';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1756,8 +1756,8 @@ function linhasFolha(fid,mes){const t=resumoMes(fid,mes),c=cfgF(fid);return {t,l
   return [`${dia.slice(8)} ${SEM[dow(dia)]}`,p&&p.ent||'',p&&p.almI||(almPad(p)?'('+c.almI+')':''),p&&p.almF||(almPad(p)?'('+c.almF+')':''),p&&p.sai||'',r.vazio||r.inc||r.abono?'':hm(r.trab),r.saldo==null||r.abono?'':hmS(r.saldo),
     [feriado(dia)?'Feriado: '+feriado(dia).nome:'',p&&p.sit?SITN[p.sit]:'',p&&p.obs||'',!fut&&!r.antes&&r.vazio&&r.jor>0?'sem lançamento':''].filter(Boolean).join(' · ')]}),
   cores:t.linhas.map(({r})=>[null,null,null,null,null,null,r.saldo>0?'#2e7d32':r.saldo<0?'#c62828':null,null])}}
-const COLS_FOLHA=[['Dia',110,'c'],['Entrada',110,'c'],['Alm. início',120,'c'],['Alm. fim',110,'c'],['Saída',110,'c'],['Trab.',100,'c'],['Extra',100,'c'],['Obs.',560,'l']];
-const kvTot=t=>({cab:'Totais do mês',cols:[['',420,'l'],['',220,'c']],linhas:[['Dias trabalhados',String(t.dias)],['Faltas',String(t.faltas)],['Dias sem lançamento',String(t.semReg)],['Horas trabalhadas',hm(t.trab)],['Horas extras · dias úteis',hm(t.heU)],['Horas extras · domingos e feriados',hm(t.heE)],['Horas a menos',hm(t.menos)],['Saldo do mês',hmS(t.saldo)]]});
+const COLS_FOLHA=[['Dia',95,'c'],['Entrada',88,'c'],['Alm. início',98,'c'],['Alm. fim',88,'c'],['Saída',85,'c'],['Trab.',78,'c'],['Extra',82,'c'],['Obs.',620,'l']];
+const kvTot=t=>({cab:'Totais do mês',cols:[['',420,'l'],['',220,'c']],linhas:[['Dias trabalhados',String(t.dias)],['Faltas',String(t.faltas)],['Dias sem lançamento',String(t.semReg)],['Horas trabalhadas',hm(t.trab)],['Horas extras',hm(t.heU+t.heE)],['Horas a menos',hm(t.menos)],['Saldo do mês',hmS(t.saldo)]]});
 function secoesFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),C={trab:'#2e7d32',meio:'#ef6c00',falta:'#c62828'};
     return [{cab:`${f.nome} · ${fz(f)} · ${st(f)} · ${diarista(f)?'diarista':'salário fixo'}`,cols:[['Dia',140,'c'],['Situação',260,'c'],['Obs.',420,'l']],linhas:F.linhas.map(x=>[`${x.dia.slice(8)} ${SEM[dow(x.dia)]}`,x.s?SITN[x.s]:'',x.obsTxt]),cores:F.linhas.map(x=>[null,C[x.s]||null,x.obsTxt.includes('sem lançamento')?'#c62828':null])},
       {cab:'Totais do mês',cols:[['',420,'l'],['',220,'c']],linhas:[['Dias completos',String(F.t.comp)],['Meios dias',String(F.t.meio)],['Faltas',String(F.t.falta)],['Dias sem lançamento',String(F.t.sem)],['Total de dias trabalhados',nDia(F.t.dias)]]},assinSec(f)]}
@@ -1775,7 +1775,7 @@ function abaFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),L=F.linhas
     return [f.nome,['Dia','Situação','Dias','Obs.'],L,[11,16,8,40]]}
   const F=linhasFolha(f.id,mes),t=F.t;
   const L=F.linhas.map(l=>l.map((v,i)=>i===0||i===7?{v}:hx(v)));
-  L.push([],[{v:'Dias trabalhados',s:9},{v:t.dias,s:7}],[{v:'Faltas',s:9},{v:t.faltas,s:7}],[{v:'Dias sem lançamento',s:9},{v:t.semReg,s:7}],[{v:'Horas trabalhadas',s:9},{v:t.trab/1440,s:16}],[{v:'Extras dias úteis',s:9},{v:t.heU/1440,s:16}],[{v:'Extras dom./feriados',s:9},{v:t.heE/1440,s:16}],[{v:'Horas a menos',s:9},{v:t.menos/1440,s:16}],[{v:'Saldo do mês',s:9},{v:hmS(t.saldo),s:6}]);
+  L.push([],[{v:'Dias trabalhados',s:9},{v:t.dias,s:7}],[{v:'Faltas',s:9},{v:t.faltas,s:7}],[{v:'Dias sem lançamento',s:9},{v:t.semReg,s:7}],[{v:'Horas trabalhadas',s:9},{v:t.trab/1440,s:16}],[{v:'Horas extras',s:9},{v:(t.heU+t.heE)/1440,s:16}],[{v:'Horas a menos',s:9},{v:t.menos/1440,s:16}],[{v:'Saldo do mês',s:9},{v:hmS(t.saldo),s:6}]);
   return [f.nome,['Dia','Entrada','Alm. início','Alm. fim','Saída','Trabalhadas','Extra','Obs.'],L,[11,10,11,10,10,12,10,60]]}
 function exportarRel(tipo){const L=linhasRel(),LF=linhasRelF();if(!L.length&&!LF.length){toast('Nada neste filtro');return}const nome=`Horas e dias extras ${mesTxt(RE.mes).replace('/','-')}`,TF=totF(LF);
   const resF={cab:`Dias · salário fixo e diária · ${mesNome(RE.mes)}`,cols:[['Nome',280,'l'],['Local',190,'l'],['Setor',170,'l'],['Previstos',110,'c'],['Trabalhados',130,'c'],['Faltas',80,'c'],['A mais',100,'c'],['A menos',100,'c'],['Saldo',100,'c']],
@@ -1803,7 +1803,12 @@ function hx(v){if(!v)return {v:''};const m=/^([+-]?)(\d+):(\d\d)$/.exec(v);if(!m
 /* ---------- imagem dos relatórios (mesmo desenho do Tratos) ---------- */
 function gImagem(titulo,secoes){const doc=String(titulo).startsWith('§'),pt=String(titulo).replace(/^§/,'').split('\n'),tit1=pt[0],cpf1=doc?(pt[1]||null):(pt.length>2?pt[1]:null),sub1=doc?null:(pt.length>2?pt[2]:pt[1]),HC=doc?110:cpf1?120:90;titulo=tit1;
   const W0=Math.max(560,...secoes.map(s=>s.cols.reduce((a,c)=>a+c[1],0))),M=30,W=M*2+W0,RH=44,F='-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
-  let H=HC+30;secoes.forEach(s=>{if(s.assin){H+=150;return}H+=50+(s.cols.some(c=>c[0])?40:6)+RH*s.linhas.length+(s.total?52:0)+24});H+=20;
+  /* v195: texto longo em coluna alinhada à esquerda (ex.: Obs.) quebra em linhas com letra legível, em vez de ficar miúdo */
+  const mc=document.createElement('canvas').getContext('2d'),FQ=17,LH=22,quebra=(t,w)=>{mc.font=`500 ${FQ}px ${F}`;const ws=String(t).split(/\s+/),L=[];let cur='';ws.forEach(x=>{const tt=cur?cur+' '+x:x;if(mc.measureText(tt).width>w&&cur){L.push(cur);cur=x}else cur=tt});if(cur)L.push(cur);return L};
+  const cabe=(t,w,k)=>{mc.font=(k===0?'700 ':'500 ')+FQ+'px '+F;return mc.measureText(String(t)).width<=w};
+  secoes.forEach(s=>{if(s.assin)return;s._q=s.linhas.map(l=>l.map((v,k)=>{const cl=s.cols[k];if(!cl||k===0||cl[2]!=='l')return null;const t=String(v??'');return t&&!cabe(t,cl[1]-16,k)?quebra(t,cl[1]-16):null}));
+    s._h=s._q.map(q=>Math.max(RH,...q.map(x=>x?x.length*LH+14:0)))});
+  let H=HC+30;secoes.forEach(s=>{if(s.assin){H+=150;return}H+=50+(s.cols.some(c=>c[0])?40:6)+s._h.reduce((a,b)=>a+b,0)+(s.total?52:0)+24});H+=20;
   const es=Math.min(2,Math.sqrt(15e6/(W*H)));if(es<0.7){const e=new Error('grande');e.grande=true;throw e}
   const cv=document.createElement('canvas');cv.width=Math.floor(W*es);cv.height=Math.floor(H*es);const c=cv.getContext('2d');c.scale(es,es);
   c.fillStyle='#ffffff';c.fillRect(0,0,W,H);c.fillStyle='#11253d';c.fillRect(0,0,W,HC);c.fillStyle='#a7bc09';c.fillRect(0,HC,W,6);
@@ -1821,10 +1826,11 @@ function gImagem(titulo,secoes){const doc=String(titulo).startsWith('§'),pt=Str
     const cols=s.cols,px=(k,a)=>{let x=M;for(let i=0;i<k;i++)x+=cols[i][1];const w=cols[k][1];return a==='l'?x+8:a==='c'?x+w/2:x+w-8};const al=a=>a==='l'?'left':a==='c'?'center':'right';
     c.fillStyle='#f3f7dc';c.fillRect(M,y,W-2*M,44);c.fillStyle='#a7bc09';c.fillRect(M,y,6,44);c.fillStyle='#11253d';c.font=`700 22px ${F}`;c.textAlign='left';c.fillText(s.cab,M+16,y+22);y+=50;
     if(cols.some(x=>x[0])){c.font=`700 14px ${F}`;c.fillStyle='#5d6b7a';cols.forEach(([t,w,a],k)=>{c.textAlign=al(a);c.fillText(String(t).toUpperCase(),px(k,a),y+20)});y+=40;c.fillStyle='#dde3ea';c.fillRect(M,y-2,W-2*M,2)}else y+=6;
-    s.linhas.forEach((l,i)=>{if(i%2){c.fillStyle='#f7f9fb';c.fillRect(M,y,W-2*M,RH)}
+    s.linhas.forEach((l,i)=>{const rh=s._h[i];if(i%2){c.fillStyle='#f7f9fb';c.fillRect(M,y,W-2*M,rh)}
       l.forEach((v,k)=>{if(!cols[k])return;const a=cols[k][2];c.textAlign=al(a);let f=19;c.font=(k===0?'700 ':'500 ')+f+'px '+F;c.fillStyle=(s.cores&&s.cores[i]&&s.cores[i][k])||'#11253d';
-        const t=String(v??'');while(c.measureText(t).width>cols[k][1]-12&&f>11){f--;c.font=(k===0?'700 ':'500 ')+f+'px '+F}c.fillText(t,px(k,a),y+RH/2)});
-      y+=RH;c.fillStyle='#dde3ea';c.fillRect(M,y-1,W-2*M,1)});
+        const q=s._q[i][k];if(q){c.font='500 '+FQ+'px '+F;const y0=y+rh/2-(q.length-1)*LH/2;q.forEach((ln,j)=>c.fillText(ln,px(k,a),y0+j*LH));return}
+        const t=String(v??'');while(c.measureText(t).width>cols[k][1]-12&&f>11){f--;c.font=(k===0?'700 ':'500 ')+f+'px '+F}c.fillText(t,px(k,a),y+rh/2)});
+      y+=rh;c.fillStyle='#dde3ea';c.fillRect(M,y-1,W-2*M,1)});
     if(s.total){c.fillStyle='#11253d';c.fillRect(M,y+6,W-2*M,44);s.total.forEach((v,k)=>{if(v==null||v===''||!cols[k])return;c.textAlign=k===0?'left':al(cols[k][2]);c.fillStyle=k===0?'#ffffff':'#c8dd1e';let f=19;c.font=`700 ${f}px ${F}`;while(k>0&&c.measureText(String(v)).width>cols[k][1]-10&&f>10){f--;c.font=`700 ${f}px ${F}`}c.fillText(String(v),k===0?M+12:px(k,cols[k][2]),y+28)});y+=52}
     y+=24});
   return cv;
