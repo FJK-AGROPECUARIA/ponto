@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='212';
+const VERSAO='213';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -852,7 +852,6 @@ RENDER.gfolha=()=>{
   if(FO.fid===TODOS_F){const L=folhaTodos(),filtT=`${fazendas().length>1?filtroHtml('fazenda','Local',txtMulti(FO.fazendas,ops(locaisEm(FO.setores)),'Local')):''}${filtroHtml('setor','Setor',txtMulti(FO.setores,ops(setoresEm(FO.fazendas)),'Setor'))}`;
     FO._rec=true;const partes=L.map(f=>{FO.fid=f.id;const h=RENDER.gfolha(),i=h.indexOf('<div><div class="relCab">'),j=h.lastIndexOf('<p class="note">');return i<0?'':h.slice(i,j>i?j:h.lastIndexOf('</section>'))});FO._rec=false;FO.fid=TODOS_F;
     return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtT}${filtroHtml('func','Funcionário',txtMulti(foSel(),opsFuncsBase(),'Funcionário'))}</div>${botoesExp()}
-      <p class="note">${L.length} funcionário(s). PDF, Foto e Excel trazem a folha de todos de uma vez (no PDF, um por página). Para editar, escolha o funcionário.</p>
       ${partes.map(h=>`<div class="folhaTodos">${h.replace(/data-a="fDia"/g,'')}</div>`).join('')}</section>`}
   const f=FO.fid?db.funcs[FO.fid]:null;const filtF=`${fazendas().length>1?filtroHtml('fazenda','Local',txtMulti(FO.fazendas,ops(locaisEm(FO.setores)),'Local')):''}${filtroHtml('setor','Setor',txtMulti(FO.setores,ops(setoresEm(FO.fazendas)),'Setor'))}`;
   if(!f)return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${fo.length?filtroHtml('func','Funcionário',txtMulti(foSel(),opsFuncsBase(),'Funcionário')):''}</div><div class="vazioMsg">${fo.length?'Selecione o funcionário para ver os pontos do mês.':'Nenhum funcionário neste filtro.'}</div></section>`;
