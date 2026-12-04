@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='210';
+const VERSAO='211';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -138,7 +138,8 @@ const fazendas=()=>[...new Set(cadNomes('fazenda').concat(funcs().map(fz)))].fil
 const setores=()=>[...new Set(cadNomes('setor').concat(funcs().map(st)))].sort(ordPt);
 /* v203: filtros encadeados Local ⇄ Setor: cada um mostra só o que existe nos funcionários do outro */
 /* v210: cabeçalho das tabelas: o local em destaque em cima (todos, até 3 nomes ou a quantidade) */
-const locTit=S=>{const T=fazendas();if(!S||S.size>=T.length)return 'Todos os locais';const L=T.filter(x=>S.has(x));return L.length<=3?L.map(x=>esc(String(x).replace(/^Fazenda\s+/i,''))).join(' · '):L.length+' locais'};
+const locTxt=S=>{const T=fazendas();if(!S||S.size>=T.length)return 'Todos os locais';const L=T.filter(x=>S.has(x));return L.length<=3?L.map(x=>String(x).replace(/^Fazenda\s+/i,'')).join(' · '):L.length+' locais'};
+const locTit=S=>esc(locTxt(S));
 const setoresEm=FZ=>{const S=new Set(funcs().filter(f=>!FZ||FZ.has(fz(f))).map(st));const L=setores().filter(x=>S.has(x));return L.length?L:setores()};
 const locaisEm=SE=>{const S=new Set(funcs().filter(f=>!SE||SE.has(st(f))).map(fz));const L=fazendas().filter(x=>S.has(x));return L.length?L:fazendas()};
 const ops=l=>l.map(x=>[x,x]);
@@ -841,7 +842,7 @@ RENDER.gfolha=()=>{
     const edF=FO.edFx===f.id+'|'+FO.mes;
     return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',txtMulti(foSel(),opsFuncsBase(),'Funcionário'))}</div>${botoesExp()}
     ${edF?`<button class="verde" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="amarelo" data-a="fxEd">✏️ Editar os dias</button>`}
-    <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · ${diarista(f)?'Diarista':'Salário fixo'} · dias trabalhados</small></div>
+    <div><div class="relCab">${esc(nomeComp(f))}<small>${f.cpf?'CPF '+esc(f.cpf)+' · ':''}Folha de ponto · ${mesPer(FO.mes)} · ${esc(fz(f))} · ${esc(st(f))} · ${diarista(f)?'Diarista':'Salário fixo'}</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Situação</th><th>Obs.</th></tr></thead><tbody>
     ${F.linhas.map(x=>`<tr style="${especial(x.dia)?'background:#f6f3fb':''}"><td class="c"><b>${x.dia.slice(8)}</b> <small>${SEM[dow(x.dia)]}</small>${edF?`<button class="fEdQ" data-a="fDiaQ" data-d="${x.dia}" aria-label="Editar o dia">✏️</button>`:''}</td><td class="c">${(()=>{const et=x.s?`<span class="sitFx sf-${x.s}${x.au?' sfAuto':''}">${x.s==='trab'?'✓ ':x.s==='meio'?'½ ':'✕ '}${SITN[x.s]}</span>`:'';
       /* em edição: só o quadro da situação troca o dia (toque no resto da linha não altera nada) */
@@ -852,7 +853,7 @@ RENDER.gfolha=()=>{
   const t=resumoMes(f.id,FO.mes),edH=FO.edFx===f.id+'|'+FO.mes;
   return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',txtMulti(foSel(),opsFuncsBase(),'Funcionário'))}</div>${botoesExp()}
     ${edH?`<button class="verde" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="amarelo" data-a="fxEd">✏️ Editar os dias</button>`}
-    <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · Folha de ponto</small></div>
+    <div><div class="relCab">${esc(nomeComp(f))}<small>${f.cpf?'CPF '+esc(f.cpf)+' · ':''}Folha de ponto · ${mesPer(FO.mes)} · ${esc(fz(f))} · ${esc(st(f))}</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Entrada</th><th class="c">Alm.<br>início</th><th class="c">Alm.<br>fim</th><th class="c">Saída</th><th class="c">Trab.</th><th class="c">Extra</th><th>Obs.</th></tr></thead><tbody>
     ${t.linhas.map(({dia,p,r})=>{const c=cfgF(f.id),sit=p&&p.sit,fut=dia>hoje();const al=(k,d)=>p&&p[k]?p[k]:(almPad(p)?`<span style="color:#9aa4ab;font-style:italic">${d}</span>`:'');
       const obs=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',sit?SITN[sit]:'',p&&p.obs?obsIc(p.obs):'',!fut&&!r.antes&&r.vazio&&r.jor>0?(r.autoF?'<span class="neg"><b>Falta</b> (dia em branco)</span>':'<span class="neg">sem lançamento</span>'):'',r.inc?'<span style="color:var(--warn)">falta horário</span>':'',r.conf?'<span style="color:var(--warn)">⚠ conferir almoço/saída</span>':''].filter(Boolean).join(' · ');
@@ -978,7 +979,7 @@ function exportarEd(tipo){const L=linhasEd();if(!L.length){toast('Nada neste fil
   const lin=e=>[quandoTxt(e.quando),(e.disp||'—')+(e.dtipo?' ('+e.dtipo+')':''),db.funcs[e.func].nome,`${dB(e.data)} · ${prazoTxt(prazoEd(e))}`,`${CAMPN[e.campo]||e.campo} · ${TIPON[e.tipo]||''}`,vEd(e.campo,e.antes),vEd(e.campo,e.depois)];
   if(tipo==='xls')return gExcel(nome,[['Edições',['Editado em','Aparelho','Tipo do aparelho','Perfil','Funcionário','Dia','Quando','Campo','Tipo','Antes','Depois'],
     L.map(e=>[{v:quandoTxt(e.quando),s:5},{v:e.disp||''},{v:e.dtipo||''},{v:e.perfil||''},{v:db.funcs[e.func].nome},{v:dB(e.data),s:5},{v:prazoTxt(prazoEd(e))},{v:CAMPN[e.campo]||e.campo},{v:TIPON[e.tipo]||''},{v:vEd(e.campo,e.antes),s:5},{v:vEd(e.campo,e.depois),s:5}]),[16,20,12,10,28,12,16,15,14,12,12]]]);
-  enviarImg(`Edições · ${mesPer(ED.mes)}`,[{cab:`${L.length} alteração(ões)`,cols:[['Editado em',190,'c'],['Aparelho',230,'l'],['Funcionário',260,'l'],['Dia',300,'l'],['Campo',250,'l'],['Antes',130,'c'],['Depois',130,'c']],linhas:L.map(lin),cores:L.map(e=>[null,null,null,prazoEd(e)>0?'#c62828':null,null,'#8a949b',null])}],nome,tipo==='pdf')}
+  enviarImg(`${locTxt(ED.fazendas)}\nEdições · ${mesPer(ED.mes)}`,[{cab:`${L.length} alteração(ões)`,cols:[['Editado em',190,'c'],['Aparelho',230,'l'],['Funcionário',260,'l'],['Dia',300,'l'],['Campo',250,'l'],['Antes',130,'c'],['Depois',130,'c']],linhas:L.map(lin),cores:L.map(e=>[null,null,null,prazoEd(e)>0?'#c62828':null,null,'#8a949b',null])}],nome,tipo==='pdf')}
 
 /* ---------- Log de usuários (inclui as antigas Edições) ---------- */
 const LOGINI='2026-12-01T03:00:00.000Z'; // antes disso só existiam as Edições (campo a campo)
@@ -1030,7 +1031,7 @@ const mudTxt=e=>(e.mud||[]).map(m=>`${CAMPN[m.campo]||m.campo}: ${m.antes?vEd(m.
 function exportarLog(tipo){const L=linhasLog();if(!L.length){toast('Nada neste filtro');return}const nome=`Log de usuarios ${LG.dia?dB(LG.dia).replace(/\//g,'-'):mesTxt(LG.mes).replace('/','-')}`;
   if(tipo==='xls')return gExcel(nome,[['Log',['Quando','Aparelho','Tipo do aparelho','Tela','O quê','Ação','Funcionário','Dia do ponto','Prazo','Detalhe','Alterações (antes → depois)'],
     L.map(e=>[{v:quandoTxt(e.quando),s:5},{v:e.disp||''},{v:e.dtipo||''},{v:e.perfil||''},{v:LOGCATN[e.cat]||e.cat},{v:LOGACN[e.acao]||e.acao},{v:e.nome||''},{v:e.data?dB(e.data):'',s:5},{v:e.cat==='ponto'&&e.data?prazoTxt(lgPrazo(e)):''},{v:e.desc||''},{v:mudTxt(e)}]),[16,20,12,10,14,10,26,12,16,50,50]]]);
-  enviarImg(`Log de usuários · ${LG.dia?dB(LG.dia):mesPer(LG.mes)}`,[{cab:`${L.length} registro(s)`,cols:[['Quando',190,'c'],['Aparelho',210,'l'],['O quê',160,'l'],['Ação',110,'l'],['Funcionário · dia',260,'l'],['Detalhe',600,'l']],
+  enviarImg(`${locTxt(LG.fazendas)}\nLog de usuários · ${LG.dia?dB(LG.dia):mesPer(LG.mes)}`,[{cab:`${L.length} registro(s)`,cols:[['Quando',190,'c'],['Aparelho',210,'l'],['O quê',160,'l'],['Ação',110,'l'],['Funcionário · dia',260,'l'],['Detalhe',600,'l']],
     linhas:L.map(e=>[quandoTxt(e.quando),(e.disp||'—')+(e.dtipo?' ('+e.dtipo+')':''),LOGCATN[e.cat]||e.cat,LOGACN[e.acao]||e.acao,(e.nome||'')+(e.data?' · '+dCurta(e.data)+(e.cat==='ponto'?' · '+prazoTxt(lgPrazo(e)):''):''),[e.desc,mudTxt(e)].filter(Boolean).join(' | ')]),cores:L.map(e=>[null,null,null,LGCOR[e.acao]||null,lgPrazo(e)>0?'#c62828':null,null])}],nome,tipo==='pdf')}
 
 /* ---------- Faltas e dias em branco (com OK de conferido) ---------- */
@@ -1103,7 +1104,7 @@ function exportarFa(tipo){const R=linhasFa(),S=resumoFa(R);if(!R.length){toast('
   const res={cab:'Resumo por funcionário',cols:[['Nome',300,'l'],['Setor',190,'l'],...vis.map(x=>[x[1],120,'c']),['Total',100,'c']],linhas:S.map(t=>[t.f.nome,st(t.f),...vis.map(([k])=>t[k]?String(t[k]):''),String(t.tot)]),
     cores:S.map(t=>[null,null,...vis.map(([k])=>t[k]&&(k==='falta'||k==='branco')?'#c62828':null),null]),total:['TOTAL','',...vis.map(([k])=>String(T[k])),String(T.tot)]};
   const det={cab:'Dia a dia',cols:[['Dia',150,'c'],['Funcionário',280,'l'],['Situação',160,'c'],['Obs.',240,'l'],['Conferido',260,'l']],linhas:R.map(x=>[`${dB(x.dia).slice(0,5)} ${SEM[dow(x.dia)]}`,x.f.nome,SITFN[x.k],faltaObs(x),x.c?'✓ '+confTxt(x.c):'']),cores:R.map(x=>[null,null,x.k==='falta'||x.k==='branco'?'#c62828':null,null,'#2e7d32'])};
-  enviarImg(`Faltas e dias em branco · ${FA.dia?dB(FA.dia):mesPer(FA.mes)}`,tipo==='img'&&!FA.dia?[res]:[res,det],nome,tipo==='pdf')}
+  enviarImg(`${locTxt(FA.fazendas)}\nFaltas e dias em branco · ${FA.dia?dB(FA.dia):mesPer(FA.mes)}`,tipo==='img'&&!FA.dia?[res]:[res,det],nome,tipo==='pdf')}
 
 /* =====================================================================
    VALES (adiantamentos) e ACERTO MENSAL
@@ -1166,7 +1167,7 @@ async function acaoVa(a,b){
 }
 function exportarVa(tipo){const L=linhasVa();if(!L.length){toast('Nada neste filtro');return}const nome=`Vales ${mesTxt(VA.mes).replace('/','-')}`,tot=L.reduce((s,v)=>s+(v.valor||0),0);
   if(tipo==='xls')return gExcel(nome,[['Vales',['Data','Funcionário','Local','Setor','Valor','Pagamento','Observação','Lançado por'],[...L.map(v=>{const f=db.funcs[v.func];return [{v:dB(v.data),s:5},{v:f.nome},{v:fzC(f)},{v:st(f)},{v:v.valor,s:20},{v:FORMAN[v.forma||'pix'],s:5},{v:v.obs||''},{v:v.por||''}]}),[{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:tot,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9}]],[12,30,18,18,14,12,30,18]]]);
-  enviarImg(`Vales · ${mesPer(VA.mes)}`,[{cab:`${L.length} vale(s)`,cols:[['Data',150,'c'],['Funcionário',300,'l'],['Valor',170,'c'],['Pagamento',150,'c'],['Observação',300,'l']],linhas:L.map(v=>[dB(v.data),db.funcs[v.func].nome,rs(v.valor),FORMAN[v.forma||'pix'],v.obs||'']),total:['TOTAL','',rs(tot),'','']}],nome,tipo==='pdf')}
+  enviarImg(`${locTxt(VA.fazendas)}\nVales · ${mesPer(VA.mes)}`,[{cab:`${L.length} vale(s)`,cols:[['Data',150,'c'],['Funcionário',300,'l'],['Valor',170,'c'],['Pagamento',150,'c'],['Observação',300,'l']],linhas:L.map(v=>[dB(v.data),db.funcs[v.func].nome,rs(v.valor),FORMAN[v.forma||'pix'],v.obs||'']),total:['TOTAL','',rs(tot),'','']}],nome,tipo==='pdf')}
 
 /* ---------- Folha mensal ----------
    valor da hora = salário líquido ÷ 220 h (jornada legal de 44 h por semana)
@@ -1237,7 +1238,7 @@ RENDER.gacerto=()=>{
     ${botoesExp()}
     ${semSal?`<div class="alertaBr">⚠ ${semSal} funcionário(s) sem salário cadastrado (Gestão › Funcionários).</div>`:''}
     ${br?`<div class="alertaBr">⚠ ${br} dia(s) útil(eis) em branco no mês: não são descontados. Confira em Conferência.</div>`:''}
-    ${L.length&&AC.modo==='indiv'?(setTimeout(acPintaFolhas,0),`<div class="acIndiv">${L.map(x=>`<div class="acFolhaImg" data-a="acVer" data-f="${x.f.id}" data-ff="${x.f.id}"><span class="note">Gerando a folha de ${esc(x.f.nome)}…</span></div>`).join('')}</div>`):L.length?`<div><div class="relCab">${locTit(AC.fazendas)}<small>Folha mensal · ${mesNome(AC.mes)}${AC.mes===mesDe(hoje())?' · mês em andamento (horas até hoje)':''}</small></div><div class="tablebox"><table class="tFa tFolhaM"><thead><tr>${th('Nome','nome',AC.ord)}${th('Salário','salMes',AC.ord,'c')}${th('H. Extras','valHE',AC.ord,'c')}${th('Adic.','grat',AC.ord,'c')}${th('Desc.','outDesc',AC.ord,'c')}${th('INSS','inssT',AC.ord,'c')}${th('Total','totalB',AC.ord,'c')}${th('Vales','vales',AC.ord,'c')}${th('À pagar','aPagar',AC.ord,'c')}${th('Pago','pagoV',AC.ord,'c')}${th('Pendente','pend',AC.ord,'c')}</tr></thead><tbody>
+    ${L.length&&AC.modo==='indiv'?(setTimeout(acPintaFolhas,0),`<div class="acIndiv">${L.map(x=>`<div class="acFolhaImg" data-a="acVer" data-f="${x.f.id}" data-ff="${x.f.id}"><span class="note">Gerando a folha de ${esc(x.f.nome)}…</span></div>`).join('')}</div>`):L.length?`<div><div class="relCab">${locTit(AC.fazendas)}<small>Folha mensal · ${mesPer(AC.mes)}${AC.mes===mesDe(hoje())?' · mês em andamento (horas até hoje)':''}</small></div><div class="tablebox"><table class="tFa tFolhaM"><thead><tr>${th('Nome','nome',AC.ord)}${th('Salário','salMes',AC.ord,'c')}${th('H. Extras','valHE',AC.ord,'c')}${th('Adic.','grat',AC.ord,'c')}${th('Desc.','outDesc',AC.ord,'c')}${th('INSS','inssT',AC.ord,'c')}${th('Total','totalB',AC.ord,'c')}${th('Vales','vales',AC.ord,'c')}${th('À pagar','aPagar',AC.ord,'c')}${th('Pago','pagoV',AC.ord,'c')}${th('Pendente','pend',AC.ord,'c')}</tr></thead><tbody>
       ${L.map(x=>`<tr data-a="acVer" data-f="${x.f.id}" style="cursor:pointer"><td title="${esc(x.f.nome)}"><b>${esc(String(curto[x.f.id]||'').slice(0,15))}</b><small>${esc(String(st(x.f)||'').slice(0,15))}</small></td><td class="c">${x.sal?brl(x.salMes):'<span class="neg">sem salário</span>'}<small>${nDia(x.dias)} dia(s)</small></td><td class="c ${x.valHE<0?'neg':'pos'}">${brl(x.valHE)}<small>${hmS(x.he)} h</small></td><td class="c pos">${x.grat?brl(x.grat):''}</td><td class="c neg">${x.outDesc?brl(x.outDesc):''}</td><td class="c neg">${x.inss?brl(x.inss)+`<small>${inssPct(x)}%</small>`:''}${x.irrf?`<small>IRRF ${brl(x.irrf)}</small>`:''}</td><td class="c"><b>${brl(x.totalB)}</b>${x.saldoAnt?`<small class="${x.saldoAnt<0?'neg':''}">${x.saldoAnt>0?'+':'−'} ant. ${brl(Math.abs(x.saldoAnt))}</small>`:''}${Math.abs(x.salPag-x.salMes)>0.005?`<small>salário pago ${brl(x.salPag)}</small>`:''}</td><td class="c ${x.vales?'neg':''}">${x.vales?brl(x.vales):''}</td><td class="c">${!x.pago?`<b class="${x.receber<0?'neg':''}">${brl(x.receber)}</b>`:''}${x.destino==='banco'&&x.he?`<small>🏦 ${hmS(x.he)} h</small>`:''}${x.rec.obs?'<small>📝</small>':''}</td><td class="c">${x.pago?`<b style="color:#2e7d32">${brl(x.pagoV)}</b>`:''}</td><td class="c">${x.pend?`<b class="neg">${brl(x.pend)}</b>`:''}</td></tr>`).join('')}
       <tr class="tot"><td>TOTAL</td><td class="c">${brl(T.salMes)}</td><td class="c">${brl(T.valHE)}</td><td class="c">${brl(L.reduce((s,x)=>s+x.grat,0))}</td><td class="c">${brl(L.reduce((s,x)=>s+x.outDesc,0))}</td><td class="c">${brl(L.reduce((s,x)=>s+x.inssT,0))}</td><td class="c">${brl(L.reduce((s,x)=>s+x.totalB,0))}</td><td class="c">${brl(T.vales)}</td><td class="c">${brl(L.reduce((s,x)=>s+x.aPagar,0))}</td><td class="c">${brl(L.reduce((s,x)=>s+x.pagoV,0))}</td><td class="c">${brl(L.reduce((s,x)=>s+x.pend,0))}</td></tr></tbody></table></div></div>
       `:'<div class="vazioMsg">Nenhum funcionário neste filtro.</div>'}</section>`;
@@ -1362,12 +1363,12 @@ function acaoAc(a,b){
 function exportarAc(tipo){const L=linhasAc();if(!L.length){toast('Nada neste filtro');return}const nome=`Folha mensal ${mesTxt(AC.mes).replace('/','-')}`;
   if(AC.modo==='indiv'&&tipo!=='xls'){const nI=`Folhas individuais ${mesTxt(AC.mes).replace('/','-')}`;
     if(tipo==='pdf')return pdfVarias(L.map(x=>({tit:titFolhaPag(x.f,AC.mes),sec:secoesAcerto(x)})),nI);
-    return enviarImg(`Folhas individuais · ${mesPer(AC.mes)}`,[].concat(...L.map(x=>secoesAcerto(x,true))),nI,false)}
+    return enviarImg(`${locTxt(AC.fazendas)}\nFolhas individuais · ${mesPer(AC.mes)}`,[].concat(...L.map(x=>secoesAcerto(x,true))),nI,false)}
   const T={salMes:0,valHE:0,vales:0,receber:0};L.forEach(x=>Object.keys(T).forEach(k=>T[k]+=x[k]));
   if(tipo==='xls')return gExcel(nome,[['Folha',['Nome','Local','Setor','Salário líquido','Valor da hora','Faltas','DSR/feriado perdido','Dias pagos','Salário do mês','Extras úteis (h)','Extras dom./fer. (h)','Horas a menos (h)','H. Extras (R$)','Adic.','Desc.','INSS','Total','Vales','À pagar','Horas','Pagamento','Observação'],
     [...L.map(x=>[{v:x.f.nome},{v:fzC(x.f)},{v:st(x.f)},{v:x.sal,s:20},{v:x.vh,s:20},{v:x.t.faltas,s:4},{v:x.dsr+x.ferPerd,s:4},{v:x.dias,s:4},{v:x.salMes,s:20},{v:x.t.heU/1440,s:16},{v:x.t.heE/1440,s:16},{v:x.t.menos/1440,s:16},{v:x.valHE,s:20},{v:x.grat,s:20},{v:x.outDesc,s:20},{v:x.inss,s:20},{v:x.totalB,s:20},{v:x.vales,s:20},{v:x.receber,s:20},{v:x.destino==='banco'?'Banco de horas ('+hmS(x.he)+')':x.destino==='parcial'?'Parcial · banco '+hmS(x.bancoNovo):'Em dinheiro'},{v:x.pago?`Pago ${dB(x.rec.dataPag||'')} ${FORMAN[x.rec.forma||'pix']} ${brl(x.valorPagoEf)}${x.difPag?(x.difPag>0?' · crédito ':' · adiantamento ')+brl(Math.abs(x.difPag)):''}`:'Pendente'},{v:x.rec.obs||''}]),
      [{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.salMes,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9},{v:T.valHE,s:20},{v:L.reduce((s,x)=>s+x.grat,0),s:20},{v:L.reduce((s,x)=>s+x.outDesc,0),s:20},{v:L.reduce((s,x)=>s+x.inss,0),s:20},{v:L.reduce((s,x)=>s+x.totalB,0),s:20},{v:T.vales,s:20},{v:T.receber,s:20},{v:'',s:9},{v:'',s:9},{v:'',s:9}]],[28,16,16,14,12,8,10,10,14,12,14,14,14,12,14,12,14,12,14,22,30,30]]]);
-  enviarImg(`Folha mensal · ${mesPer(AC.mes)}`,[{cab:`Valores em R$ · hora = salário ÷ ${HORAS_MES} h · falta = ${cfg().descDSR===true?'1 dia + DSR da semana':'1 dia'} · horas sem acréscimo`,cols:[['Nome',280,'l'],['Salário líq.',150,'c'],['Faltas',90,'c'],['DSR',80,'c'],['Dias pagos',110,'c'],['Salário mês',150,'c'],['Saldo (h)',120,'c'],['H. Extras',150,'c'],['Adic.',130,'c'],['Desc.',130,'c'],['INSS',130,'c'],['Total',150,'c'],['Vales',130,'c'],['À pagar',160,'c']],
+  enviarImg(`${locTxt(AC.fazendas)}\nFolha mensal · ${mesPer(AC.mes)}`,[{cab:`Valores em R$ · hora = salário ÷ ${HORAS_MES} h · falta = ${cfg().descDSR===true?'1 dia + DSR da semana':'1 dia'} · horas sem acréscimo`,cols:[['Nome',280,'l'],['Salário líq.',150,'c'],['Faltas',90,'c'],['DSR',80,'c'],['Dias pagos',110,'c'],['Salário mês',150,'c'],['Saldo (h)',120,'c'],['H. Extras',150,'c'],['Adic.',130,'c'],['Desc.',130,'c'],['INSS',130,'c'],['Total',150,'c'],['Vales',130,'c'],['À pagar',160,'c']],
     linhas:L.map(x=>[x.f.nome,brl(x.sal),String(x.t.faltas),String(x.dsr+x.ferPerd),String(x.dias),brl(x.salMes),hmS(x.he),brl(x.valHE),x.grat?brl(x.grat):'',x.outDesc?brl(x.outDesc):'',x.inssT?brl(x.inssT):'',brl(x.totalB),x.vales?brl(x.vales):'',brl(x.receber)]),
     cores:L.map(x=>[null,x.sal?null:'#c62828',x.t.faltas?'#c62828':null,x.dsr+x.ferPerd?'#c62828':null,null,null,null,x.valHE<0?'#c62828':'#2e7d32','#2e7d32','#c62828','#c62828',null,x.vales?'#c62828':null,null]),total:['TOTAL','','','','',brl(T.salMes),'',brl(T.valHE),brl(L.reduce((s,x)=>s+x.grat,0)),brl(L.reduce((s,x)=>s+x.outDesc,0)),brl(L.reduce((s,x)=>s+x.inssT,0)),brl(L.reduce((s,x)=>s+x.totalB,0)),brl(T.vales),brl(T.receber)]}],nome,tipo==='pdf')}
 /* redesenha sem fechar a lista aberta (filtros que aplicam sozinhos) */
@@ -1796,7 +1797,7 @@ const assinSec=f=>({cab:'',cols:[],linhas:[],assin:f.nome});
 function exportarFolha(tipo){if(FO.fid===TODOS_F){const L=folhaTodos();if(!L.length){toast('Nada neste filtro');return}const nome=`Folhas de ponto ${mesTxt(FO.mes).replace('/','-')}`;
     if(tipo==='xls'){const usados={};return gExcel(nome,L.map(f=>{const a=abaFolha(f,FO.mes);let n=String(a[0]).replace(/[\\/?*\[\]:]/g,' ').slice(0,28);while(usados[n])n=n.slice(0,26)+'_'+(usados[n]++);usados[n]=1;a[0]=n;return a}))}
     if(tipo==='pdf')return pdfVarias(L.map(f=>({tit:titDoc(f,'Folha de ponto',FO.mes),sec:secoesFolha(f,FO.mes)})),nome);
-    return enviarImg(`Folhas de ponto · ${mesPer(FO.mes)}`,[].concat(...L.map(f=>secoesFolha(f,FO.mes))),nome,false)}
+    return enviarImg(`${locTxt(FO.fazendas)}\nFolhas de ponto · ${mesPer(FO.mes)}`,[].concat(...L.map(f=>secoesFolha(f,FO.mes))),nome,false)}
   const f=db.funcs[FO.fid];if(!f)return;const nome=`Folha de ponto ${f.nome} ${mesTxt(FO.mes).replace('/','-')}`;
   if(tipo==='xls')return gExcel(nome,[abaFolha(f,FO.mes)]);
   enviarImg(titDoc(f,'Folha de ponto',FO.mes),secoesFolha(f,FO.mes),nome,tipo==='pdf')}
@@ -1822,9 +1823,9 @@ function exportarRel(tipo){const L=linhasRel(),LF=linhasRelF();if(!L.length&&!LF
     return gExcel(nome,[...(L.length?[['Horas',['Nome','Local','Setor','Dias trabalhados','Faltas','Sem lançamento','Horas trabalhadas','Extras dias úteis','Extras dom./feriados','Horas a menos','Saldo do mês'],R,[30,18,18,10,8,10,12,12,14,12,12]]]:[]),
       ...(RF.length?[['Dias (fixo e diária)',['Nome','Local','Setor','Tipo','Previstos','Trabalhados','Faltas','A mais','A menos','Saldo (dias)'],RF,[30,18,18,14,10,11,8,9,9,11]]]:[]),...L.map(({f})=>abaFolha(f,RE.mes)),...LF.map(({f})=>abaFolha(f,RE.mes))])}
   const secs=[...(L.length?[res]:[]),...(LF.length?[resF]:[])];
-  if(tipo==='img')return enviarImg(`Horas/dias extras · ${mesPer(RE.mes)}`,secs,nome,false);
+  if(tipo==='img')return enviarImg(`${locTxt(RE.fazendas)}\nHoras/dias extras · ${mesPer(RE.mes)}`,secs,nome,false);
   // PDF: resumo + a folha de cada funcionário (uma por página)
-  const pags=[{tit:`Horas/dias extras · ${mesPer(RE.mes)}`,sec:secs},...L.concat(LF).map(({f})=>({tit:titDoc(f,'Folha de ponto',RE.mes),sec:secoesFolha(f,RE.mes)}))];
+  const pags=[{tit:`${locTxt(RE.fazendas)}\nHoras/dias extras · ${mesPer(RE.mes)}`,sec:secs},...L.concat(LF).map(({f})=>({tit:titDoc(f,'Folha de ponto',RE.mes),sec:secoesFolha(f,RE.mes)}))];
   pdfVarias(pags,nome);
 }
 /* hora "07:00" → fração do dia (Excel); "+1:30" → saldo; vazio → '' */
