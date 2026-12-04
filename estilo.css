@@ -597,3 +597,4 @@ td.jorC b,td.jorC small{white-space:nowrap}td.jorC{min-width:max-content}
 
 /* v252: lista de Funcionários com a coluna Jornada: largura das colunas pelo conteúdo */
 html body table.tFunc{table-layout:auto;min-width:1150px}
+.tFunc .jorNm{font-weight:400;font-size:inherit}

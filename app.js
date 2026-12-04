@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='252';
+const VERSAO='253';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1543,7 +1543,7 @@ function telaCadT(tipo){const o=CA[tipo].ord,campo=tipo==='fazenda'?fz:st;
 /* v252: jornada do funcionário na lista de Funcionários */
 const jorFuncNome=f=>{if(f.ponto===false)return '~';const ej=escJor(f.jorId);if(ej)return db.cad[f.jorId].nome;if(f.escala&&f.escala.ent)return 'ESCALA '+f.escala.ent+'–'+f.escala.sai;if(jorDe(f.jorId))return db.cad[f.jorId].nome;
   const c=vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(fz(f))&&c.jorId&&jorDe(c.jorId));return c?db.cad[c.jorId].nome:''};
-const jorFuncTxt=f=>{if(f.ponto===false)return '<span style="color:#8a949c">—</span>';const n=jorFuncNome(f),j=escDe(f.id)?null:cfgF(f.id);return `<b>${esc(n||'—')}</b>${j?`<small>${j.ent}–${j.almI} · ${j.almF}–${j.sai}</small>`:escDe(f.id)?`<small>🌙 ${escDe(f.id).ent} às ${escDe(f.id).sai}</small>`:''}`};
+const jorFuncTxt=f=>f.ponto===false?'<span style="color:#8a949c">—</span>':`<span class="jorNm">${esc(jorFuncNome(f)||'—')}</span>`;
 /* v250: tocar no número de funcionários abre a lista com nome, local e setor */
 function verListaFuncs(tit,L){L=L.slice().sort((a,b)=>ordPt(a.nome,b.nome));
   janela(`<h3>${esc(tit)}</h3><p class="note">${L.length} funcionário(s) ativo(s).</p>${L.length?`<div class="tablebox"><table class="tFa"><thead><tr><th>Nome</th><th>Local</th><th>Setor</th></tr></thead><tbody>${L.map(f=>`<tr><td><b>${esc(f.nome)}</b></td><td>${esc(fz(f))}</td><td>${esc(st(f))}</td></tr>`).join('')}</tbody></table></div>`:''}<div class="jBtns"><button class="btCancV" data-x="c">Fechar</button></div>`,(j,fq)=>{j.querySelector('[data-x=c]').onclick=fq})}
