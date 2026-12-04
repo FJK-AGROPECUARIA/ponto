@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='190';
+const VERSAO='191';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -672,8 +672,7 @@ function telaDia(){
     ${edit&&L.length?`<div class="quadro"><span class="rot">Preencher os campos que estão em branco</span>
       <div class="preencher"><div><span class="rot">Entrada</span><button class="campo" data-tec="1" data-a="pre" data-k="ent" style="justify-content:center">${D.ent||'<span class="vazio">--:--</span>'}</button></div>
       <div><span class="rot">Saída</span><button class="campo" data-tec="1" data-a="pre" data-k="sai" style="justify-content:center">${D.sai||'<span class="vazio">--:--</span>'}</button></div>
-      <div class="btsDia"><button class="verde" data-a="aplicar">✓ Aplicar em branco</button><button class="vermelho" data-a="limparTodos">🗑 Limpar o dia</button></div></div>
-      <p class="note">Depois é só tocar no horário de quem foi diferente. Almoço em branco = almoço normal (${cfg().almI} às ${cfg().almF}); preencha só quando a pessoa trabalhou no horário do almoço.</p></div>`:''}
+      <div class="btsDia"><button class="verde" data-a="aplicar">✓ Aplicar em branco</button><button class="vermelho" data-a="limparTodos">🗑 Limpar o dia</button></div></div></div>`:''}
     ${dia<hoje()&&!edit&&!podeLiberar(dia)?`<p class="note" style="color:var(--warn)">🔒 Somente consulta. Este dia só pode ser alterado pela Gestão.</p>`:''}
     ${L.length?`${linhas.length?`${linhasF.length?'<div class="tabTit">Registro de ponto (por hora)</div>':''}<div class="tablebox ${edit?"":"travadoDia"}"><table class="tDia"><colgroup><col class="cN"><col class="cH"><col class="cH"><col class="cH"><col class="cH"><col class="cE"></colgroup>
       <thead><tr>${th('Nome',D.ord.k==='setor'?'setor':'nome',D.ord)}<th class="c">Entrada</th><th class="c">Alm. início</th><th class="c">Alm. fim</th><th class="c">Saída</th><th class="c">Extra</th></tr></thead>
