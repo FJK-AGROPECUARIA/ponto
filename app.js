@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='240';
+const VERSAO='241';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -70,8 +70,9 @@ const jornadasN=()=>jornadas().filter(x=>x.jor),jornadasE=()=>jornadas().filter(
 const escJor=id=>{const c=id&&db.cad&&db.cad[id];return c&&!c.del&&c.tipo==='jornada'&&c.esc?c.esc:null};
 const jorDe=id=>{const c=id&&db.cad&&db.cad[id];return c&&!c.del&&c.tipo==='jornada'&&c.jor?c.jor:null};
 /* v239: ponto padrão do local (registrar pontos ou salário fixo/diária): vem marcado no funcionário novo daquele local */
-const pontoLocal=nome=>{const k=chaveFz(nome||'');const c=Object.values(db.cad||{}).find(x=>x&&!x.del&&x.tipo==='fazenda'&&chaveFz(x.nome)===k&&x.ponto);return !(c&&c.ponto==='fixo')};
-const ptChips=pt=>`<div class="quadro"><span class="rot">Ponto padrão dos funcionários deste local</span><div class="chips"><button data-x="pt" data-m="reg" class="${pt!=='fixo'?'sel':''}">🕐 Registrar pontos</button><button data-x="pt" data-m="fixo" class="${pt==='fixo'?'sel':''}">💼 Salário fixo/diária</button></div><p class="note" style="margin:4px 0 0">Funcionário novo cadastrado neste local já vem assim (pode trocar no cadastro dele).</p></div>`;
+const pontoLocal=nome=>{const k=chaveFz(nome||'');const c=Object.values(db.cad||{}).find(x=>x&&!x.del&&x.tipo==='fazenda'&&chaveFz(x.nome)===k&&x.ponto);return c?c.ponto:'reg'};
+const aplicaPontoLocal=(f,nome)=>{const t=pontoLocal(nome);f.ponto=t==='reg';if(t==='diaria')f.tipoPag='diaria';else if(t==='fixo')f.tipoPag='mensal'};
+const ptChips=pt=>`<div class="quadro"><span class="rot">Ponto/Fixo/Diária padrão deste local</span><div class="ptTres"><button data-x="pt" data-m="reg" class="${pt!=='fixo'&&pt!=='diaria'?'sel':''}">🕐 Registro de ponto</button><button data-x="pt" data-m="fixo" class="${pt==='fixo'?'sel':''}">💼 Salário fixo</button><button data-x="pt" data-m="diaria" class="${pt==='diaria'?'sel':''}">📅 Diária</button></div><p class="note" style="margin:4px 0 0">Funcionário novo cadastrado neste local já vem assim (pode trocar no cadastro dele).</p></div>`;
 const jorTxt=j=>j?`${j.ent}–${j.almI} · ${j.almF}–${j.sai} · sáb. até ${j.saiSab}`:'';
 const jorLocal=nome=>{const k=chaveFz(nome||'');const c=Object.values(db.cad||{}).find(x=>x&&!x.del&&x.tipo==='fazenda'&&chaveFz(x.nome)===k&&(x.jor||x.jorId));return c?(jorDe(c.jorId)||c.jor||null):null};
 const cfgF=fid=>{const c=cfg(),f=fid&&db.funcs[fid];if(!f)return c;const j=jorDe(f.jorId)||jorLocal(fz(f));if(!j)return c;JOR_K.forEach(k=>{if(j[k])c[k]=j[k]});return c};
@@ -1587,7 +1588,7 @@ async function acaoCad(a,b){const tipo=tipoCad();
 }
 function editarCad(tipo,nome){const campo=tipo==='fazenda'?'fazenda':'setor',usados=funcs().filter(f=>f[campo]===nome),T=tipo==='fazenda'?'local':'setor';let novo=nome;
   const cL=tipo==='fazenda'?vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(nome)&&(c.jor||c.jorId)):null,id0=cL&&jorDe(cL.jorId)?cL.jorId:'',j0=cL&&!id0?cL.jor||null:null;
-  const cR=tipo==='fazenda'?vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(nome)&&c.ponto):null,pt0=cR&&cR.ponto==='fixo'?'fixo':'reg';let pt=pt0;
+  const cR=tipo==='fazenda'?vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(nome)&&c.ponto):null,pt0=cR&&cR.ponto?cR.ponto:'reg';let pt=pt0;
   let modo=id0||(j0?'own':''),J=Object.assign({},(({ent,almI,almF,sai,saiSab})=>({ent,almI,almF,sai,saiSab}))(cfg()),j0||{});
   const JN={ent:'Entrada',almI:'Saída pro almoço',almF:'Volta do almoço',sai:'Saída',saiSab:'Saída no sábado'};
   const html=()=>`<h3>Editar ${T}</h3><div><span class="rot">Nome</span><button class="campo" data-tec="1" data-x="nome">${esc(novo)}</button></div>
@@ -1672,7 +1673,7 @@ function verExtrato(fid){const f=db.funcs[fid];if(!f)return;const iniF=mesDe(ini
     })})}
 function formFunc(id){
   const ult=ler('rp_ultSetor',''),ultF0=ler('rp_ultFaz',''),ultF=fazendas().find(z=>z===ultF0)||fazendas().find(z=>chaveFz(z)===chaveFz(ultF0))||'';
-  const f=Object.assign({id:uid(),nome:'',fazenda:ultF,setor:ult,ativo:true,criado:hoje()},id?db.funcs[id]:{});let ptMan=!!id;if(!id)f.ponto=pontoLocal(f.fazenda);
+  const f=Object.assign({id:uid(),nome:'',fazenda:ultF,setor:ult,ativo:true,criado:hoje()},id?db.funcs[id]:{});let ptMan=!!id;if(!id)aplicaPontoLocal(f,f.fazenda);
   const html=()=>`<h3>${id?'Editar funcionário':'Novo funcionário'}</h3>
     <div><span class="rot">Nome</span><button class="campo" data-tec="1" data-j="nome">${f.nome?esc(f.nome):'<span class="vazio">Toque para digitar</span>'}</button></div>
     <div><span class="rot">Nome completo (opcional · sai na folha de pagamento)</span><button class="campo" data-tec="1" data-j="nomeC">${f.nomeCompleto?esc(f.nomeCompleto):'<span class="vazio">Toque para digitar</span>'}</button></div>
@@ -1700,7 +1701,7 @@ function formFunc(id){
       if(k==='nomeC')abrirTec({tipo:'abc',tit:'Nome completo do funcionário',valor:f.nomeCompleto||'',alvo:b,ao:v=>{f.nomeCompleto=v;b.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'},ok:v=>{f.nomeCompleto=(v||'').trim().toUpperCase();redes()}});
       if(k==='nome')abrirTec({tipo:'abc',tit:'Nome do funcionário',valor:f.nome,alvo:b,ao:v=>{f.nome=v;b.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'},ok:v=>{f.nome=v;redes()}});
       if(k==='fazenda'){const O=[['','(em branco)'],...ops(fazendas().filter(s=>s!=='Sem fazenda'))];O.push(['__novo','＋ Novo local…']);
-        abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:f.fazenda,muda:v=>{if(v==='__novo'){novoCad('fazenda',n=>{f.fazenda=n;if(!ptMan)f.ponto=pontoLocal(n);redes()});return}f.fazenda=v;if(!ptMan)f.ponto=pontoLocal(v);redes()}})}
+        abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:f.fazenda,muda:v=>{if(v==='__novo'){novoCad('fazenda',n=>{f.fazenda=n;if(!ptMan)aplicaPontoLocal(f,n);redes()});return}f.fazenda=v;if(!ptMan)aplicaPontoLocal(f,v);redes()}})}
       if(k==='setor'){const ops=[['','(em branco)'],...setores().filter(s=>s!=='Sem setor').map(s=>[s,s])];ops.push(['__novo','＋ Novo setor…']);
         abrirLista({alvo:b.closest('.fCaixa'),ops,sel:f.setor,muda:v=>{if(v==='__novo'){novoCad('setor',n=>{f.setor=n;redes()});return}f.setor=v;redes()}})}
       if(k==='tp0'){f.tipoPag='mensal';redes();return}if(k==='tp1'){f.tipoPag='diaria';redes();return}
