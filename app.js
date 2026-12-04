@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='223';
+const VERSAO='224';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -148,13 +148,13 @@ function filtroSet(obj,k,lista){if(!obj[k])obj[k]=new Set(lista);const v=obj[k+'
 const ponto=(dia,fid)=>{const p=db.pontos[dia+'|'+fid];return p&&!p.del?p:null};
 const feriado=dia=>{const f=db.feriados[dia];return f&&!f.del?f:null};
 /* v201: horário apagado no Registro de pontos apaga também a batida pessoal daquele horário (foto, localização e observação); dia apagado apaga todas */
-function limpaBat(r){if(!r)return r;if(r.del){if(r.bat)r.bat=null;return r}if(!r.bat)return r;const b=Object.assign({},r.bat);let obs=r.obs||'',mud=false;
+function limpaBat(r){if(!r)return r;if(r.del){if(r.bat)r.bat={};return r}if(r.bat===null||(r.bat&&typeof r.bat!=='object'))delete r.bat;if(!r.bat)return r;const b=Object.assign({},r.bat);let obs=r.obs||'',mud=false;
   ['ent','almI','almF','sai'].forEach(k=>{if(b[k]&&(!r[k]||r[k]==='-')){if(b[k].obs)obs=obs.split(' · ').filter(x=>x!==PP_ETN[k]+': '+b[k].obs).join(' · ');delete b[k];mud=true}});
   if(mud){r.bat=b;r.obs=obs}return r}
 /* v212: cada campo guarda a hora em que foi alterado (altK). Quando dois aparelhos mexem no mesmo registro quase juntos,
    junta os dois campo a campo (vale o mais novo de cada campo), em vez de um apagar o que o outro fez */
 const NAO_K=new Set(['id','alt','por','altK']);
-function chavesRec(r){const o={};if(!r)return o;Object.keys(r).forEach(k=>{if(NAO_K.has(k))return;if(k==='bat'&&r.bat&&typeof r.bat==='object'){Object.keys(r.bat).forEach(b=>o['bat.'+b]=JSON.stringify(r.bat[b]))}else o[k]=JSON.stringify(r[k])});return o}
+function chavesRec(r){const o={};if(!r)return o;Object.keys(r).forEach(k=>{if(NAO_K.has(k))return;if(k==='bat'&&(!r.bat||typeof r.bat!=='object'))return; /* v224: bat vazio (null) não conta como campo: evitava juntar errado e sumir a batida */if(k==='bat'&&r.bat&&typeof r.bat==='object'){Object.keys(r.bat).forEach(b=>o['bat.'+b]=JSON.stringify(r.bat[b]))}else o[k]=JSON.stringify(r[k])});return o}
 const stK=(r,k)=>r?(r.altK?(r.altK[k]||''):String(r.alt||'')):'';
 function carimbar(tab,r){const old=db[tab][r.id],t=r.alt,A=chavesRec(old),N=chavesRec(r);
   const K=Object.assign({},old&&old.altK?old.altK:{});if(old&&!old.altK)Object.keys(A).forEach(k=>K[k]=String(old.alt||''));
