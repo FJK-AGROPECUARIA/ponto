@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='249';
+const VERSAO='250';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1538,8 +1538,11 @@ function telaCadT(tipo){const o=CA[tipo].ord,campo=tipo==='fazenda'?fz:st;
   L.sort((x,y)=>(o.k==='q'?x.q-y.q||ordPt(x.n,y.n):ordPt(x.n,y.n))*o.d);
   return `<section class="panel"><div class="btsFunc"><button class="verde" data-a="cadNovo">＋ Novo</button></div>
     ${L.length?`<div class="tablebox"><table class="tFa"><thead><tr>${th(tipo==='fazenda'?'Local':'Setor','nome',o)}${th('Func.<br>ativos','q',o,'c')}${tipo==='fazenda'?'<th class="c">Jornada</th>':''}</tr></thead><tbody>
-    ${L.map(x=>`<tr data-a="cadEd" data-n="${esc(x.n)}" style="cursor:pointer"><td><b>${esc(x.n)}</b></td><td class="c">${x.q}${x.i?` <small>+ ${x.i} inativo(s)</small>`:''}</td>${tipo==='fazenda'?`<td class="c jorC">${pontoCadLocal(x.n).pt==='fixo'?`<b>💼 Salário fixo</b><small>sem jornada · ${pontoCadLocal(x.n).pg==='diaria'?'diária':'mensal'}</small>`:(j=>j?`${(c=>c&&jorDe(c.jorId)?`<small>🕐 ${esc(db.cad[c.jorId].nome)}</small>`:'')(vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(x.n)&&c.jorId))}<b>${j.ent}–${j.almI} · ${j.almF}–${j.sai}</b><small>sábado ${j.ent}–${j.saiSab}</small>`:'<span class="note">padrão</span>')(jorLocal(x.n))}</td>`:''}</tr>`).join('')}</tbody></table></div>
+    ${L.map(x=>`<tr data-a="cadEd" data-n="${esc(x.n)}" style="cursor:pointer"><td><b>${esc(x.n)}</b></td><td class="c"><button type="button" class="numLk" data-a="verFuncs" data-n="${esc(x.n)}">${x.q}</button>${x.i?` <small>+ ${x.i} inativo(s)</small>`:''}</td>${tipo==='fazenda'?`<td class="c jorC">${pontoCadLocal(x.n).pt==='fixo'?`<b>💼 Salário fixo</b><small>sem jornada · ${pontoCadLocal(x.n).pg==='diaria'?'diária':'mensal'}</small>`:(j=>j?`${(c=>c&&jorDe(c.jorId)?`<small>🕐 ${esc(db.cad[c.jorId].nome)}</small>`:'')(vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(x.n)&&c.jorId))}<b>${j.ent}–${j.almI} · ${j.almF}–${j.sai}</b><small>sábado ${j.ent}–${j.saiSab}</small>`:'<span class="note">padrão</span>')(jorLocal(x.n))}</td>`:''}</tr>`).join('')}</tbody></table></div>
     <p class="note">${L.length} ${tipo==='fazenda'?'local(is)':'setor(es)'}. Toque para editar ou excluir (pede a senha de edição).</p>`:'<div class="vazioMsg">Nenhum cadastro.</div>'}</section>`}
+/* v250: tocar no número de funcionários abre a lista com nome, local e setor */
+function verListaFuncs(tit,L){L=L.slice().sort((a,b)=>ordPt(a.nome,b.nome));
+  janela(`<h3>${esc(tit)}</h3><p class="note">${L.length} funcionário(s) ativo(s).</p>${L.length?`<div class="tablebox"><table class="tFa"><thead><tr><th>Nome</th><th>Local</th><th>Setor</th></tr></thead><tbody>${L.map(f=>`<tr><td><b>${esc(f.nome)}</b></td><td>${esc(fz(f))}</td><td>${esc(st(f))}</td></tr>`).join('')}</tbody></table></div>`:''}<div class="jBtns"><button class="btCancV" data-x="c">Fechar</button></div>`,(j,fq)=>{j.querySelector('[data-x=c]').onclick=fq})}
 /* ---------- v236: Jornadas ---------- */
 const JA={ord:{k:'nome',d:1}};
 const jorUso=id=>{const loc=vivos('cad').filter(c=>c.tipo==='fazenda'&&c.jorId===id&&pontoCadLocal(c.nome).pt!=='fixo').map(c=>c.nome),lk=new Set(loc.map(chaveFz));return {loc,fun:funcs().filter(f=>f.ativo!==false&&(f.jorId===id||(!f.jorId&&!f.escala&&lk.has(chaveFz(fz(f))))))}};
@@ -1556,10 +1559,11 @@ RENDER.gjor=()=>{if(!RENDER.gjor._mig){RENDER.gjor._mig=true;try{const a=jorMigr
   return `<section class="panel"><div class="btsFunc"><button class="verde" data-a="jorNovo">＋ Nova jornada</button></div>
     <div class="tablebox"><table class="tFa"><thead><tr>${th('Jornada','nome',o)}<th class="c">Horário</th>${th('Locais','nl',o,'c')}${th('Func.<br>ativos','nf',o,'c')}</tr></thead><tbody>
 
-    ${L.map(x=>`<tr data-a="jorEd" data-id="${x.c.id}" style="cursor:pointer"><td><b>${esc(x.c.nome)}</b></td><td class="c jorC">${jorHor(x.c)}</td><td class="c">${x.c.esc?'—':x.nl+(x.nl?`<small>${esc(x.loc.join(', '))}</small>`:'')}</td><td class="c">${x.nf}</td></tr>`).join('')}</tbody></table></div>
+    ${L.map(x=>`<tr data-a="jorEd" data-id="${x.c.id}" style="cursor:pointer"><td><b>${esc(x.c.nome)}</b></td><td class="c jorC">${jorHor(x.c)}</td><td class="c">${x.c.esc?'—':x.nl+(x.nl?`<small>${esc(x.loc.join(', '))}</small>`:'')}</td><td class="c"><button type="button" class="numLk" data-a="verFuncsJ" data-id="${x.c.id}">${x.nf}</button></td></tr>`).join('')}</tbody></table></div>
     <p class="note">Toque para editar. Cada local tem a sua jornada (cadastro do local); o funcionário novo já vem com a do local e pode trocar para outra (inclusive escala de vigia). Alterando aqui, muda em todos que usam.</p></section>`};
 async function acaoJor(a,b){if(a==='ord'){ordenar(JA.ord,b.dataset.k);render();return}
   if(a==='jorNovo'){formJor(null,()=>render());return}
+  if(a==='verFuncsJ'){const c=db.cad[b.dataset.id];verListaFuncs('Jornada '+(c?c.nome:''),jorUso(b.dataset.id).fun);return}
   if(a==='jorPad'){if(!await liberarEdicao())return;formJorPad();return}
   if(a==='jorEd'){if(!await liberarEdicao())return;formJor(b.dataset.id,()=>render())}}
 /* v244: jornada padrão editada numa janela com Cancelar e Salvar (só grava ao salvar) */
@@ -1610,6 +1614,7 @@ RENDER.gfaz=()=>{if(!RENDER.gfaz._mig){RENDER.gfaz._mig=true;try{if(jorMigrarPad
 async function acaoCad(a,b){const tipo=tipoCad();
   if(a==='ord'){ordenar(CA[tipo].ord,b.dataset.k);render();return}
   if(a==='cadNovo'){novoCad(tipo,()=>render());return}
+  if(a==='verFuncs'){const n=b.dataset.n,campo=tipo==='fazenda'?fz:st;verListaFuncs(`${tipo==='fazenda'?'Local':'Setor'} ${n}`,funcs().filter(f=>f.ativo!==false&&campo(f)===n));return}
   if(a==='cadEd'){if(!await liberarEdicao())return;editarCad(tipo,b.dataset.n)}
 }
 function editarCad(tipo,nome){const campo=tipo==='fazenda'?'fazenda':'setor',usados=funcs().filter(f=>f[campo]===nome),T=tipo==='fazenda'?'local':'setor';let novo=nome;

@@ -591,3 +591,6 @@ html body .ptTres button.sel{background:var(--accent);border-color:var(--accent)
 
 /* v248: coluna da jornada mais larga, horários numa linha só */
 td.jorC b,td.jorC small{white-space:nowrap}td.jorC{min-width:max-content}
+
+/* v250: número de funcionários clicável */
+.numLk{border:0;background:none;color:#1565c0;font-weight:800;text-decoration:underline;font-size:inherit;padding:4px 8px;min-height:0;cursor:pointer}
