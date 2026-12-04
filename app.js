@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='185';
+const VERSAO='187';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2023,7 +2023,18 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!
 });
 /* ---------- Gestão › Pontos pessoais: confere foto e local de cada batida ---------- */
 const ppTem=p=>p&&!p.del&&p.bat&&(PP_ETAPAS.some(e=>p.bat[e[0]])||(p.bat.sol||[]).length);
-const ppPend=p=>PP_ETAPAS.some(e=>p.bat[e[0]]&&!p.bat[e[0]].conf)||(p.bat.sol||[]).some(s=>!s.ok);
+/* v187: horas extras do dia e batidas que fugiram do padrão (mais de 1 h extra no dia) */
+const ppHE=p=>{const r=calc(p,p.data);return (r.heU||0)+(r.heE||0)};
+function ppFora(p){const o={};if(ppHE(p)<=60)return o;const c=cfg(),T=10,d=p.data,esp=especial(d)||p.sit==='feriado',sab=dow(d)===6,v=k=>p[k]&&p[k]!=='-'?min(p[k]):null;
+  if(esp){['ent','almI','almF','sai'].forEach(k=>{if(v(k)!=null)o[k]=1});return o}
+  if(v('ent')!=null&&v('ent')<min(c.ent)-T)o.ent=1;
+  const sp=min(sab?c.saiSab:c.sai);if(v('sai')!=null){let x=v('sai');if(v('ent')!=null&&x<=v('ent'))x+=1440;if(x>sp+T)o.sai=1}
+  if(v('almI')!=null&&v('almF')!=null&&(v('almF')-v('almI'))<(min(c.almF)-min(c.almI))-T){o.almI=1;o.almF=1} // almoço mais curto que o padrão
+  if(!Object.keys(o).length&&v('sai')!=null)o.sai=1;return o}
+/* a conferir: batida com observação ainda não conferida, sem foto/localização, ou que gerou mais de 1 h extra no dia (fora do padrão), ou aviso de erro aberto */
+const ppAlvo=(p,k)=>{const b=p.bat[k];if(!b||b.conf)return false;return !!b.obs||(PP_FOTO(k)&&!b.foto)||!b.loc||!!ppFora(p)[k]};
+const ppPend=p=>PP_ETAPAS.some(e=>ppAlvo(p,e[0]))||(p.bat.sol||[]).some(s=>!s.ok);
+const ppAviso=p=>(p.bat.sol||[]).some(s=>!s.ok)||PP_ETAPAS.some(e=>p.bat[e[0]]&&p.bat[e[0]].obs);
 RENDER.gpess=()=>{if(!PP.mes)PP.mes=mesDe(hoje());
   const base=vivos('pontos').filter(p=>ppTem(p)&&p.data.startsWith(PP.mes)&&db.funcs[p.func]&&liberada(fz(db.funcs[p.func])));
   /* v159: filtros Mês, Fazenda, Setor e Funcionário (encadeados) */
@@ -2032,19 +2043,19 @@ RENDER.gpess=()=>{if(!PP.mes)PP.mes=mesDe(hoje());
   const fOps=[...new Set(b2.map(p=>p.func))].map(id=>db.funcs[id]).sort((a,b)=>a.nome.localeCompare(b.nome)),FN=filtroSet(PP,'fn',fOps.map(f=>f.id));
   PP._O={fazenda:ops(fzs),setor:ops(sts),func:fOps.map(f=>[f.id,f.nome])};
   const todos=b2.filter(p=>FN.has(p.func));
-  let L=todos.slice();if(PP.st==='pend')L=L.filter(ppPend);if(PP.st==='sol')L=L.filter(p=>(p.bat.sol||[]).some(s=>!s.ok));
+  let L=todos.slice();if(PP.st==='pend')L=L.filter(ppPend);if(PP.st==='sol')L=L.filter(ppAviso);
   L.sort((a,b)=>b.data.localeCompare(a.data)||db.funcs[a.func].nome.localeCompare(db.funcs[b.func].nome));
-  const nc=nomesCurtos(fOps),nPend=todos.filter(ppPend).length,nSol=todos.filter(p=>(p.bat.sol||[]).some(s=>!s.ok)).length;
+  const nc=nomesCurtos(fOps),nPend=todos.filter(ppPend).length,nSol=todos.filter(ppAviso).length;
   const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return `<td class="c"><span style="color:#8a949c">${v||((k==='almI'||k==='almF')&&p.ent&&!p.almI?'<small>padrão</small>':'—')}</span></td>`;
-    const ed=v&&b.t&&v!==new Date(b.t).toTimeString().slice(0,5);
-    return `<td class="c"><button class="ppCel ${b.conf?'conf':''} ${b.obs&&!b.conf?'temObs':''}" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b class="${ed&&!b.conf?'ppAlt':''}" title="${ed?'Horário alterado':''}">${v||'—'}</b><small>${b.conf?`${PP_FOTO(k)&&b.foto?'📷':''}${b.loc?'📍':''} ✓`:`${PP_FOTO(k)?(b.foto?'📷':'⚠📷'):''}${b.loc?'📍':'⚠📍'}${b.obs?'⚠️':''}`}</small></button></td>`};
+    const ed=v&&b.t&&v!==new Date(b.t).toTimeString().slice(0,5),fo=!b.conf&&!!ppFora(p)[k];
+    return `<td class="c"><button class="ppCel ${b.conf?'conf':''} ${(b.obs||fo)&&!b.conf?'temObs':''}" title="${fo?'Fora do horário padrão: gerou hora extra':''}" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b class="${ed&&!b.conf?'ppAlt':''}" title="${ed?'Horário alterado':''}">${v||'—'}</b><small>${b.conf?`${PP_FOTO(k)&&b.foto?'📷':''}${b.loc?'📍':''}${b.obs?'⚠️':''} ✓`:`${PP_FOTO(k)?(b.foto?'📷':'⚠📷'):''}${b.loc?'📍':'⚠📍'}${b.obs||fo?'⚠️':''}`}</small></button></td>`};
   return `<section class="panel"><div class="filtros">${navMes(PP.mes)}${filtroHtml('fazenda','Local',txtMulti(FZ,PP._O.fazenda,'Local'))}${filtroHtml('setor','Setor',txtMulti(SE,PP._O.setor,'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FN,PP._O.func,'Funcionário'))}</div>
-    <div class="chips"><button data-pg="st" data-v="todos" class="${PP.st==='todos'?'sel':''}">Todos</button><button data-pg="st" data-v="pend" class="${PP.st==='pend'?'sel':''}">Só a conferir</button><button data-pg="st" data-v="sol" class="${PP.st==='sol'?'sel':''}">📝 Avisos</button></div>
-    <div class="resumo"><div><small>Dias</small><b>${todos.length}</b></div><div><small>A conferir</small><b style="color:var(--warn)">${nPend}</b></div><div><small>Avisos de erro</small><b class="${nSol?'neg':''}">${nSol}</b></div></div>
-    ${L.length?`<div class="tablebox"><table class="tPess"><thead><tr><th class="c">Dia</th><th>Funcionário</th>${PP_ETAPAS.map(e=>`<th class="c">${e[0]==='ent'?'Entrada':e[0]==='almI'?'Alm.<br>início':e[0]==='almF'?'Alm.<br>fim':'Saída'}</th>`).join('')}<th>Situação</th></tr></thead><tbody>
-    ${L.map(p=>{const sol=(p.bat.sol||[]).filter(s=>!s.ok),pend=ppPend(p);return `<tr class="${sol.length?'lnConf':''}"><td class="c"><b>${p.data.slice(8)}/${p.data.slice(5,7)}</b> <small>${SEM[dow(p.data)]}</small></td><td>${esc(nc[p.func]||db.funcs[p.func].nome)}</td>${PP_ETAPAS.map(e=>cel(p,e[0])).join('')}
-      <td>${sol.map(s=>`<div>📝 ${s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':''}${esc(s.txt)} <button class="ppResolv" data-pg="sol" data-id="${esc(p.id)}" data-t="${esc(s.t)}">Ajustar</button></div>`).join('')}${!sol.length?(pend?'<span style="color:var(--warn)">⚠ a conferir</span>':'<span class="pos">✓ conferido</span>'):''}</td></tr>`}).join('')}
-    </tbody></table></div>`:`<p class="note">Nenhum ponto pessoal ${PP.st==='pend'?'a conferir ':''}em ${mesNome(PP.mes)}.</p>`}</section>`};
+    <div class="chips"><button data-pg="st" data-v="todos" class="${PP.st==='todos'?'sel':''}">Todos</button><button data-pg="st" data-v="pend" class="${PP.st==='pend'?'sel':''}">Conferir</button><button data-pg="st" data-v="sol" class="${PP.st==='sol'?'sel':''}">📝 Avisos</button></div>
+    <div class="resumo"><div><small>Dias</small><b>${todos.length}</b></div><div><small>A conferir</small><b style="color:var(--warn)">${nPend}</b></div><div><small>Avisos</small><b class="${nSol?'neg':''}">${nSol}</b></div></div>
+    ${L.length?`<div class="tablebox"><table class="tPess"><thead><tr><th class="c">Dia</th><th>Funcionário</th><th class="c">H.<br>extras</th>${PP_ETAPAS.map(e=>`<th class="c">${e[0]==='ent'?'Entrada':e[0]==='almI'?'Alm.<br>início':e[0]==='almF'?'Alm.<br>fim':'Saída'}</th>`).join('')}<th>Situação</th></tr></thead><tbody>
+    ${L.map(p=>{const sol=(p.bat.sol||[]).filter(s=>!s.ok),pend=ppPend(p);return `<tr class="${sol.length?'lnConf':''}"><td class="c"><b>${p.data.slice(8)}/${p.data.slice(5,7)}</b> <small>${SEM[dow(p.data)]}</small></td><td>${esc(nc[p.func]||db.funcs[p.func].nome)}</td><td class="c">${(h=>h?`<b class="${h>60?'neg':'pos'}">${hm(h)}</b>`:'<span style="color:#8a949c">—</span>')(ppHE(p))}</td>${PP_ETAPAS.map(e=>cel(p,e[0])).join('')}
+      <td>${sol.map(s=>`<div>📝 ${s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':''}${esc(s.txt)} <button class="ppResolv" data-pg="sol" data-id="${esc(p.id)}" data-t="${esc(s.t)}">Ajustar</button></div>`).join('')}${!sol.length?(pend?'<span style="color:var(--warn)">⚠ a conferir</span>':PP_ETAPAS.every(e=>!p.bat[e[0]]||p.bat[e[0]].conf)?'<span class="pos">✓ conferido</span>':'<span class="note">ok</span>'):''}</td></tr>`}).join('')}
+    </tbody></table></div>`:`<p class="note">Nenhum ponto pessoal ${PP.st==='pend'?'a conferir ':PP.st==='sol'?'com aviso ou observação ':''}em ${mesNome(PP.mes)}.</p>`}</section>`};
 function ppSalvarBat(id,mud){const p=Object.assign({},db.pontos[id]);p.bat=JSON.parse(JSON.stringify(p.bat||{}));mud(p);salvarReg('pontos',p);render()}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],[data-a="mPasso"],[data-a="mHoje"]');if(!b||tela!=='gpess')return;
   if(b.dataset.a==='mPasso'){PP.mes=somaMes(PP.mes,Number(b.dataset.n));render();return}
@@ -2058,10 +2069,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],
   if(k==='ver'){const id=b.dataset.id,et=b.dataset.k,p=db.pontos[id],bt=p&&p.bat&&p.bat[et];if(!bt)return;const f=db.funcs[p.func],q=new Date(bt.t),l=bt.loc;
     const gmU=t=>`https://maps.google.com/maps?q=${l.lat},${l.lng}&t=${t}&z=17&hl=pt-BR&output=embed`,mapa=l?`<div class="chips ppMapaTp"><button data-mt="k" class="sel">🛰️ Satélite</button><button data-mt="m">🗺️ Mapa</button></div><iframe class="ppMapa" loading="lazy" src="${gmU('k')}" allowfullscreen></iframe><a class="ppMapaLk" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener" onclick="event.preventDefault();window.open(this.href,'_blank','noopener')">📍 Abrir no Google Maps</a><small>Precisão aproximada: ${l.prec||'?'} m</small>`:'<p class="neg">📍 Sem localização nesta batida.</p>';
     janela(`<h3>${esc(PP_ETN[et])} · ${esc(f.nome)}</h3><p class="note">Batido em ${SEM[dow(p.data)]} ${dB(chave(q))} às <b>${pad(q.getHours())}:${pad(q.getMinutes())}:${pad(q.getSeconds())}</b>${p[et]&&p[et]!==pad(q.getHours())+':'+pad(q.getMinutes())?`<br><span class="neg">Horário no ponto foi ajustado para ${esc(p[et])}.</span>`:''}</p>
-      ${bt.obs?`<p class="note">📝 ${esc(bt.obs)}</p>`:''}<div class="ppFoto" id="ppFoto">${bt.foto?'Carregando a foto…':PP_FOTO(et)?'<span class="neg">📷 Sem foto nesta batida.</span>':'<span class="note">Almoço é registrado sem foto.</span>'}</div>${mapa}
+      ${bt.obs?`<p class="ppObsTxt"><b>OBS:</b> ${esc(bt.obs)}</p>`:''}<div class="jBtns ppBts"><button data-j="c">Fechar</button><button data-j="ed" class="amarelo">✏️ Editar ponto</button>${bt.conf?'<button data-j="d" class="btCancelar">Desmarcar conferido</button>':'<button class="primary" data-j="ok">✓ Conferido</button>'}</div><div class="ppFoto" id="ppFoto">${bt.foto?'Carregando a foto…':PP_FOTO(et)?'<span class="neg">📷 Sem foto nesta batida.</span>':'<span class="note">Almoço é registrado sem foto.</span>'}</div>${mapa}
       <div class="ppDev">📱 <b>${esc((bt.dev&&bt.dev.nome)||bt.ap||'—')}</b>${bt.dev&&bt.dev.id?' · cód. <b>'+codAp(bt.dev.id)+'</b>':''}${bt.dev?`${bt.dev.tipo?' · '+esc(bt.dev.tipo):''}${bt.dev.so?' · '+esc(bt.dev.so):''}${bt.dev.nav?' · '+esc(bt.dev.nav):''}${bt.dev.app?' · app '+esc(bt.dev.app):''}<br><small>Tela ${esc(bt.dev.tela||'')} · batido ${esc(bt.dev.net||'')} · v${esc(bt.dev.v||'')}</small>`:''}${(()=>{const pp=bt.dev&&bt.dev.id&&acessoDe(bt.dev.id).pess;return bt.dev&&bt.dev.id&&pp&&!pp.includes(p.func)?'<br><span class="neg">⚠ Aparelho não está mais liberado para este funcionário</span>':''})()}</div>
       ${bt.conf?`<p class="note pos">✓ Conferido por ${esc(bt.confPor||'')}${bt.confEm?' em '+dB(bt.confEm.slice(0,10)):''}</p>`:''}
-      <div class="jBtns"><button data-j="c">Fechar</button><button data-j="ed" class="amarelo">✏️ Editar ponto</button>${bt.conf?'<button data-j="d" class="btCancelar">Desmarcar conferido</button>':'<button class="primary" data-j="ok">✓ Conferido</button>'}</div>`,(j,fq)=>{
+      `,(j,fq)=>{
       if(bt.foto)pegaFoto(bt.foto).then(img=>{const el=j.querySelector('#ppFoto');if(el)el.innerHTML=img?`<img src="${img}" alt="Foto da batida">`:'<span class="neg">Não foi possível carregar a foto (ainda não chegou na nuvem ou sem internet).</span>'});
       j.addEventListener('click',ev=>{const x=ev.target.closest('[data-j]');if(!x)return;if(x.dataset.j==='c')fq();
         /* v185: editar o horário desta batida direto daqui (grava no ponto do dia, o mesmo do Registro de ponto) */
