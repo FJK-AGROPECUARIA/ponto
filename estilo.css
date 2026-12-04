@@ -573,3 +573,7 @@ html body .ppMapa{height:340px;min-height:340px;flex:0 0 auto}html body .ppMapaL
 .sitGrade{display:flex;flex-direction:column;gap:6px}.sitL1,.sitL2{display:grid;gap:5px}.sitL1{grid-template-columns:repeat(5,minmax(0,1fr))}.sitL2{grid-template-columns:repeat(2,minmax(0,1fr))}
 html body .sitGrade button{width:100%;min-width:0;margin:0;padding:9px 1px;border-radius:999px;border:2px solid #dfe5ea;background:#fff;font-weight:700;letter-spacing:0;font-size:clamp(.5rem,2.3vw,.85rem);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0}
 html body .sitGrade button.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* v231: botões do mapa embaixo do mapa, pequenos e na mesma linha (Satélite · Mapa · Google Maps); aproxima/afasta só com os dedos */
+.ppMapaBts{display:flex;gap:6px;margin-top:6px}.ppMapaBts>*{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:7px 4px!important;min-height:0!important;margin:0!important;border-radius:999px;border:2px solid #dfe5ea;background:#fff;color:var(--ink,#1d2b22);font-weight:700;font-size:.74rem!important;line-height:1.1;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ppMapaBts>.sel{background:var(--accent);border-color:var(--accent);color:#fff}.ppMapaBts>a{color:#1565c0;border-color:#bcd3ee}
