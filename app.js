@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='191';
+const VERSAO='192';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -62,6 +62,10 @@ let fila=ler(K.fila,[]);
 let disp=ler(K.disp,null);
 const vivos=t=>Object.values(db[t]).filter(r=>!r.del);
 const cfg=()=>Object.assign({},CFG_PADRAO,db.cfg.cfg||{});
+/* v192: jornada própria do local (Cadastros › Locais); sem jornada própria vale a das Configurações */
+const JOR_K=['ent','almI','almF','sai','saiSab'];
+const jorLocal=nome=>{const k=chaveFz(nome||'');const c=Object.values(db.cad||{}).find(x=>x&&!x.del&&x.tipo==='fazenda'&&chaveFz(x.nome)===k&&x.jor);return c?c.jor:null};
+const cfgF=fid=>{const c=cfg(),f=fid&&db.funcs[fid];if(!f)return c;const j=jorLocal(fz(f));if(!j)return c;JOR_K.forEach(k=>{if(j[k])c[k]=j[k]});return c};
 /* fazendas liberadas para este aparelho (Gestão › Configurações › Aparelhos); sem registro = todas */
 const permDe=id=>{const p=db.cad['perm-'+id];return p&&!p.del&&Array.isArray(p.fazendas)?p.fazendas:null};
 const permitidas=()=>disp?permDe(disp.id):null;
@@ -194,28 +198,28 @@ function feriadosIniciais(){
 }
 
 /* ---------- cálculo das horas ---------- */
-function jornada(dia){
-  const c=cfg(),d=dow(dia);
+function jornada(dia,c){
+  c=c||cfg();const d=dow(dia);
   if(d===0||feriado(dia))return 0;
   if(d===6){const s=min(c.saiSab);return s<=min(c.almF)?Math.max(0,s-min(c.ent)):(min(c.almI)-min(c.ent))+(s-min(c.almF))}
   return (min(c.almI)-min(c.ent))+(min(c.sai)-min(c.almF));
 }
 const especial=dia=>dow(dia)===0||!!feriado(dia);
-function tipoDia(dia){const f=feriado(dia),d=dow(dia);
+function tipoDia(dia,cc){const f=feriado(dia),d=dow(dia);
   if(f)return {esp:true,txt:`🎉 Feriado · ${f.nome} — sem jornada: todas as horas trabalhadas são extras`};
   if(d===0)return {esp:true,txt:'Domingo — sem jornada: todas as horas trabalhadas são extras'};
-  const c=cfg();if(d===6)return {esp:false,txt:`Sábado · jornada ${hm(jornada(dia))} (${c.ent} às ${c.saiSab})`};
-  return {esp:false,txt:`${SEMX[d]} · jornada ${hm(jornada(dia))} (${c.ent}–${c.almI} e ${c.almF}–${c.sai})`};}
+  const c=cc||cfg();if(d===6)return {esp:false,txt:`Sábado · jornada ${hm(jornada(dia,c))} (${c.ent} às ${c.saiSab})`};
+  return {esp:false,txt:`${SEMX[d]} · jornada ${hm(jornada(dia,c))} (${c.ent}–${c.almI} e ${c.almF}–${c.sai})`};}
 /* almoço normal só aparece quando o horário trabalhado passa pelo almoço (saída até 11:00 ou entrada depois das 13:00 = sem almoço) */
-function almPad(p){if(!p||!p.ent||!p.sai||p.sit||p.almI||p.almF)return false;const c=cfg(),e=min(p.ent);let s=min(p.sai);if(s<=e)s+=1440;return s>min(c.almI)&&e<min(c.almF)}
+function almPad(p){if(!p||!p.ent||!p.sai||p.sit||p.almI||p.almF)return false;const c=cfgF(p.func),e=min(p.ent);let s=min(p.sai);if(s<=e)s+=1440;return s>min(c.almI)&&e<min(c.almF)}
 /* grava um horário: limpar um campo apaga só ele; limpar o almoço (mesmo o automático) marca "sem almoço" */
 function poeHora(p,k,v){const alm=k==='almI'||k==='almF',o=k==='almI'?'almF':'almI';
   if(alm&&v==='-'){p.almI='-';p.almF='-';return}                 // botão "Sem almoço"
   if(alm&&!v){p[k]='';if(p[o]==='-')p[o]='';return}               // Limpar: volta ao automático (almoço padrão)
   if(alm&&p[o]==='-')p[o]='';p[k]=v}
 /* resultado de um funcionário num dia */
-function calc(p,dia){
-  const c=cfg();let jor=jornada(dia),esp=especial(dia);
+function calc(p,dia,fid){
+  const c=cfgF(fid||(p&&p.func));let jor=jornada(dia,c),esp=especial(dia);
   const r={jor,esp,trab:0,alm:0,saldo:null,heU:0,heE:0,menos:0,vazio:false,inc:false,falta:false,abono:false};
   if(!p||(!p.ent&&!p.sai&&!p.sit)){r.vazio=true;return r}
   if(p.sit==='feriado'){jor=0;esp=true;r.jor=0;r.esp=true}
@@ -244,7 +248,7 @@ const HORA_FALTA=18; // às 18h do próprio dia
 const faltaAuto=dia=>cfg().brancoFalta!==false&&(dia<hoje()||(dia===hoje()&&new Date().getHours()>=HORA_FALTA));
 function resumoMes(fid,mes){
   const t={dias:0,faltas:0,dsr:0,abono:0,semReg:0,inc:0,jor:0,trab:0,heU:0,heE:0,menos:0,saldo:0,linhas:[]};const hj=hoje(),ini=inicioFunc(fid),sem=new Set(),fB=!!(db.funcs[fid]&&db.funcs[fid].faltaBanco);t.ini=ini; // v149: fB = falta vira folga do banco de horas
-  diasDoMes(mes).forEach(dia=>{const p=ponto(dia,fid),r=calc(p,dia);t.linhas.push({dia,p,r});
+  diasDoMes(mes).forEach(dia=>{const p=ponto(dia,fid),r=calc(p,dia,fid);t.linhas.push({dia,p,r});
     r.antes=dia<ini&&r.vazio;if(dia>hj||r.antes)return;
     t.jor+=r.vazio?0:r.jor;
     if(r.vazio){if(r.jor>0){if(faltaAuto(dia)){if(fB){t.abono++;t.menos+=r.jor;t.saldo-=r.jor;r.autoF=true;r.faltaB=true}else{t.faltas++;r.autoF=true;sem.add(somaDias(dia,-dow(dia)))}}else t.semReg++}return}
@@ -638,7 +642,7 @@ function listaDia(){
   let L=ativos().filter(ok);
   // quem saiu da lista (inativo) mas tem registro no dia continua aparecendo
   funcs().filter(f=>f.ativo===false&&ponto(D.dia,f.id)&&ok(f)).forEach(f=>L.push(f));
-  const o=D.ord;const v=f=>{const p=ponto(D.dia,f.id)||{};if(o.k==='nome')return f.nome;if(o.k==='setor')return fz(f)+'\u0000'+st(f)+'\u0000'+f.nome;if(o.k==='extra'){const r=calc(p.id?p:null,D.dia);return r.saldo==null?-1e9:r.saldo}return p[o.k]||'99:99'};
+  const o=D.ord;const v=f=>{const p=ponto(D.dia,f.id)||{};if(o.k==='nome')return f.nome;if(o.k==='setor')return fz(f)+'\u0000'+st(f)+'\u0000'+f.nome;if(o.k==='extra'){const r=calc(p.id?p:null,D.dia,f.id);return r.saldo==null?-1e9:r.saldo}return p[o.k]||'99:99'};
   return L.sort((a,b)=>{const x=v(a),y=v(b);return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'pt-BR'))*o.d});
 }
 function telaDia(){
@@ -650,11 +654,11 @@ function telaDia(){
       const gk=fz(f)+' › '+st(f);if(D.ord.k==='setor'&&gk!==grpF){grpF=gk;linhasF.push(`<tr class="grp"><td colspan="2">${esc(gk)} · ${L.filter(x=>!marcaPonto(x)&&fz(x)+' › '+st(x)===gk).length}</td></tr>`)}
       linhasF.push(`<tr class="${s?'lnOk':'semReg lnPend'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}${au?'<small>automático</small>':''}${p&&p.obs?`<small>📝 ${esc(p.obs)}</small>`:''}</td>
         <td class="tdDia"><div class="diaria${au?' auto':''}"><button class="dTrab ${s==='trab'?'sel':''}" data-a="diaria" data-v="trab" data-f="${f.id}">✓ Dia completo</button><button class="dMeio ${s==='meio'?'sel':''}" data-a="diaria" data-v="meio" data-f="${f.id}">½ Meio dia</button><button class="dFalta ${s==='falta'?'sel':''}" data-a="diaria" data-v="falta" data-f="${f.id}">✕ Faltou</button></div></td></tr>`);return}
-    const r=calc(p,dia);
+    const r=calc(p,dia,f.id);
     const autoF=r.vazio&&r.jor>0&&faltaAuto(D.dia)&&D.dia>=inicioFunc(f.id);
     if(r.vazio)tot.sem++;else tot.lanc++;if(r.conf)tot.conf++;if(r.falta||autoF)tot.falta++;tot.he+=r.heU+r.heE;tot.menos+=r.menos;
     const gk=fz(f)+' › '+st(f);if(D.ord.k==='setor'&&gk!==grp){grp=gk;linhas.push(`<tr class="grp"><td colspan="6">${esc(gk)} · ${L.filter(x=>marcaPonto(x)&&fz(x)+' › '+st(x)===gk).length}</td></tr>`)}
-    const c=cfg(),cel=(k)=>{const v=p&&p[k];let cls='hc',txt=v==='-'?'sem':v||'—';if(v==='-')cls='hc pad';
+    const c=cfgF(f.id),cel=(k)=>{const v=p&&p[k];let cls='hc',txt=v==='-'?'sem':v||'—';if(v==='-')cls='hc pad';
       if(!v){cls+=' vz';if((k==='almI'||k==='almF')&&almPad(p)){cls='hc pad';txt=k==='almI'?c.almI:c.almF}}
       return `<td><button class="${cls}" data-tec="1" data-a="hora" data-f="${f.id}" data-k="${k}" data-i="${i}">${txt}</button></td>`};
     const sit=p&&p.sit&&!(p.ent&&p.sai);
@@ -735,7 +739,7 @@ function editarHora(b){
 }
 /* Voltar: campo anterior (na mesma linha; no começo da linha, última coluna da linha de cima) */
 function anteriorCampo(b){const bs=[...document.querySelectorAll('button.hc[data-a=hora]')];const i=bs.findIndex(x=>x.dataset.f===b.dataset.f&&x.dataset.k===b.dataset.k);return i>0?bs[i-1]:null}
-function verFuncDia(fid,dia){const f=db.funcs[fid],p=ponto(dia,fid)||{},r=calc(ponto(dia,fid),dia);
+function verFuncDia(fid,dia){const f=db.funcs[fid],p=ponto(dia,fid)||{},r=calc(ponto(dia,fid),dia,fid);
   janela(`<h3>${esc(f.nome)}</h3><p class="note">${esc(fz(f))} · ${esc(st(f))} · ${SEMX[dow(dia)]} ${dB(dia)}</p>
     ${p.sit?`<div class="diaTipo">${SITN[p.sit]}</div>`:''}<div class="g4">${COLK.map(k=>`<div><span class="rot" style="font-size:.66rem">${COLN[k]}</span><div class="campo" style="justify-content:center;padding:6px;cursor:default">${p[k]||'—'}</div></div>`).join('')}</div>
     ${p.obs?`<p class="note">📝 ${esc(p.obs)}</p>`:''}
@@ -743,10 +747,10 @@ function verFuncDia(fid,dia){const f=db.funcs[fid],p=ponto(dia,fid)||{},r=calc(p
     <p class="note">🔒 Somente consulta.</p>`)}
 function editarFuncDia(fid,dia){
   const f=db.funcs[fid],p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
-  const html=()=>{const r=calc(p,dia);return `<h3>${esc(f.nome)}</h3><p class="note">${esc(fz(f))} · ${esc(st(f))} · ${SEMX[dow(dia)]} ${dB(dia)}</p>
+  const html=()=>{const r=calc(p,dia,fid);return `<h3>${esc(f.nome)}</h3><p class="note">${esc(fz(f))} · ${esc(st(f))} · ${SEMX[dow(dia)]} ${dB(dia)}</p>
     <div class="quadro"><span class="rot">Situação do dia</span><div class="chips" id="jSit">${SITS.map(([k,t])=>`<button data-s="${k}" class="${(p.sit||'')===k?'sel':''}">${t}</button>`).join('')}</div></div>
     <div class="quadro"><span class="rot">Horários</span><div class="g4 gHor">${COLK.map(k=>{const v=p[k],pad=(k==='almI'||k==='almF')&&!v&&almPad(p);return `<div><span class="rot">${{ent:'Entrada',almI:'Alm. início',almF:'Alm. fim',sai:'Saída'}[k]}</span><button class="campo ${pad?'hPad':''}" style="justify-content:center;padding:6px" data-tec="1" data-jk="${k}">${v==='-'?'sem':v?v:pad?(k==='almI'?cfg().almI:cfg().almF):'<span class="vazio">--:--</span>'}</button></div>`}).join('')}</div>
-      <p class="note">Almoço em branco = almoço normal (${cfg().almI} às ${cfg().almF}).</p></div>
+      <p class="note">Almoço em branco = almoço normal (${cfgF(fid).almI} às ${cfgF(fid).almF}).</p></div>
     <div><span class="rot">Observação</span><button class="campo" data-tec="1" id="jObs">${p.obs?esc(p.obs):'<span class="vazio">Toque para digitar</span>'}</button></div>
     <div class="calcBox"><div><small>Jornada</small><b>${hm(r.jor)}</b></div><div><small>Trabalhadas</small><b>${r.vazio||r.inc?'—':hm(r.trab)}</b></div><div><small>${r.saldo<0?'A menos':'Extra'}</small><b class="${clsS(r.saldo)}">${r.saldo==null?'—':hmS(r.saldo)}</b></div></div>
     ${r.conf?`<p class="note" style="color:var(--warn);font-weight:700">⚠ O almoço está fora do horário trabalhado (entrada ${p.ent} · saída ${p.sai}). Confira a saída ou o almoço.</p>`:''}
@@ -824,7 +828,7 @@ RENDER.gfolha=()=>{
     ${edH?`<button class="verde" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="amarelo" data-a="fxEd">✏️ Editar os dias</button>`}
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · Folha de ponto</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Entrada</th><th class="c">Alm.<br>início</th><th class="c">Alm.<br>fim</th><th class="c">Saída</th><th class="c">Trab.</th><th class="c">Extra</th><th>Obs.</th></tr></thead><tbody>
-    ${t.linhas.map(({dia,p,r})=>{const c=cfg(),sit=p&&p.sit,fut=dia>hoje();const al=(k,d)=>p&&p[k]?p[k]:(almPad(p)?`<span style="color:#9aa4ab;font-style:italic">${d}</span>`:'');
+    ${t.linhas.map(({dia,p,r})=>{const c=cfgF(f.id),sit=p&&p.sit,fut=dia>hoje();const al=(k,d)=>p&&p[k]?p[k]:(almPad(p)?`<span style="color:#9aa4ab;font-style:italic">${d}</span>`:'');
       const obs=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',sit?SITN[sit]:'',p&&p.obs||'',!fut&&!r.antes&&r.vazio&&r.jor>0?(r.autoF?'<span class="neg"><b>Falta</b> (dia em branco)</span>':'<span class="neg">sem lançamento</span>'):'',r.inc?'<span style="color:var(--warn)">falta horário</span>':'',r.conf?'<span style="color:var(--warn)">⚠ conferir almoço/saída</span>':''].filter(Boolean).join(' · ');
       const hb=(k,txt)=>edH&&!fut?`<button class="hc fHc${p&&p[k]?'':' vz'}" data-tec="1" data-a="fHora" data-f="${f.id}" data-k="${k}" data-d="${dia}">${txt||'—'}</button>`:txt;
       const cf=!fut&&(r.conf||r.inc);return `<tr class="${cf?'lnConf':''}" ${edH?'':`data-a="fDia" data-d="${dia}"`} style="${edH?'':'cursor:pointer;'}${especial(dia)&&!cf?'background:#f6f3fb':''}"><td class="c"><b>${dia.slice(8)}</b> <small>${SEM[dow(dia)]}</small>${edH&&!fut?`<button class="fEdQ" data-a="fDiaQ" data-d="${dia}" aria-label="Editar o dia">✏️</button>`:''}</td><td class="c">${hb('ent',p&&p.ent||'')}</td><td class="c">${hb('almI',al('almI',c.almI))}</td><td class="c">${hb('almF',al('almF',c.almF))}</td><td class="c">${hb('sai',p&&p.sai||'')}</td><td class="c">${r.vazio||r.inc||r.abono?'':hm(r.trab)}</td><td class="c ${clsS(r.saldo)}">${r.falta||r.autoF?'<span class="neg">−1 dia</span>':r.saldo==null||r.abono?'':hmS(r.saldo)}</td><td class="obs">${obs}</td></tr>`}).join('')}
@@ -1398,8 +1402,8 @@ function telaCadT(tipo){const o=CA[tipo].ord,campo=tipo==='fazenda'?fz:st;
   const L=(tipo==='fazenda'?fazendas():setores()).filter(x=>!/^Sem /.test(x)).map(n=>{const fs=funcs().filter(f=>campo(f)===n);return {n,q:fs.filter(f=>f.ativo!==false).length,i:fs.filter(f=>f.ativo===false).length}});
   L.sort((x,y)=>(o.k==='q'?x.q-y.q||ordPt(x.n,y.n):ordPt(x.n,y.n))*o.d);
   return `<section class="panel"><div class="btsFunc"><button class="verde" data-a="cadNovo">＋ Novo</button></div>
-    ${L.length?`<div class="tablebox"><table class="tFa"><thead><tr>${th(tipo==='fazenda'?'Local':'Setor','nome',o)}${th('Funcionários ativos','q',o,'c')}</tr></thead><tbody>
-    ${L.map(x=>`<tr data-a="cadEd" data-n="${esc(x.n)}" style="cursor:pointer"><td><b>${esc(x.n)}</b></td><td class="c">${x.q}${x.i?` <small>+ ${x.i} inativo(s)</small>`:''}</td></tr>`).join('')}</tbody></table></div>
+    ${L.length?`<div class="tablebox"><table class="tFa"><thead><tr>${th(tipo==='fazenda'?'Local':'Setor','nome',o)}${th('Funcionários ativos','q',o,'c')}${tipo==='fazenda'?'<th class="c">Jornada</th>':''}</tr></thead><tbody>
+    ${L.map(x=>`<tr data-a="cadEd" data-n="${esc(x.n)}" style="cursor:pointer"><td><b>${esc(x.n)}</b></td><td class="c">${x.q}${x.i?` <small>+ ${x.i} inativo(s)</small>`:''}</td>${tipo==='fazenda'?`<td class="c">${(j=>j?`<b>${j.ent}–${j.almI} · ${j.almF}–${j.sai}</b><small>sábado ${j.ent}–${j.saiSab}</small>`:'<span class="note">padrão</span>')(jorLocal(x.n))}</td>`:''}</tr>`).join('')}</tbody></table></div>
     <p class="note">${L.length} ${tipo==='fazenda'?'local(is)':'setor(es)'}. Toque para editar ou excluir (pede a senha de edição).</p>`:'<div class="vazioMsg">Nenhum cadastro.</div>'}</section>`}
 RENDER.gfaz=()=>telaCadT('fazenda');RENDER.gset=()=>telaCadT('setor');
 async function acaoCad(a,b){const tipo=tipoCad();
@@ -1407,15 +1411,25 @@ async function acaoCad(a,b){const tipo=tipoCad();
   if(a==='cadNovo'){novoCad(tipo,()=>render());return}
   if(a==='cadEd'){if(!await liberarEdicao())return;editarCad(tipo,b.dataset.n)}
 }
-function editarCad(tipo,nome){const campo=tipo==='fazenda'?'fazenda':'setor',usados=funcs().filter(f=>f[campo]===nome),T=tipo==='fazenda'?'fazenda':'setor';let novo=nome;
+function editarCad(tipo,nome){const campo=tipo==='fazenda'?'fazenda':'setor',usados=funcs().filter(f=>f[campo]===nome),T=tipo==='fazenda'?'local':'setor';let novo=nome;
+  const j0=tipo==='fazenda'?jorLocal(nome):null;let jp=!!j0,J=Object.assign({},(({ent,almI,almF,sai,saiSab})=>({ent,almI,almF,sai,saiSab}))(cfg()),j0||{});
+  const JN={ent:'Entrada',almI:'Saída pro almoço',almF:'Volta do almoço',sai:'Saída',saiSab:'Saída no sábado'};
   const html=()=>`<h3>Editar ${T}</h3><div><span class="rot">Nome</span><button class="campo" data-tec="1" data-x="nome">${esc(novo)}</button></div>
     <p class="note">${usados.length} funcionário(s) neste${tipo==='fazenda'?' local':' setor'}.</p>
+    ${tipo==='fazenda'?`<div class="quadro"><span class="rot">Jornada deste local</span><div class="chips"><button data-x="jp0" class="${jp?'':'sel'}">Padrão do sistema</button><button data-x="jp1" class="${jp?'sel':''}">Jornada própria</button></div>
+      ${jp?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:`<p class="note">Usa a jornada das Configurações: ${cfg().ent}–${cfg().almI} e ${cfg().almF}–${cfg().sai} · sábado até ${cfg().saiSab}.</p>`}</div>`:''}
     <div class="jBtns"><button data-x="c">Cancelar</button><button class="primary" data-x="s">Salvar</button><button class="vermelho" data-x="e">Excluir</button></div>`;
   janela(html(),(j,fechar)=>{const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
     j.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(!x)return;const k=x.dataset.x;
       if(k==='nome'){abrirTec({tipo:'abc',tit:'Nome',valor:novo,alvo:x,ao:v=>{novo=v},ok:v=>{novo=(v||'').trim()||nome;redes()}});return}
+      if(k==='jp0'||k==='jp1'){jp=k==='jp1';redes();return}
+      if(k==='jh'){const hk=x.dataset.k;abrirTec({tipo:'hora',tit:JN[hk],valor:J[hk],alvo:x,ok:v=>{if(v&&v!=='-'){J[hk]=v;redes()}}});return}
       if(k==='c'){fechar();return}
-      if(k==='s'){const n=(novo||'').trim();if(!n||n===nome){fechar();return}
+      if(k==='s'){const n=(novo||'').trim()||nome;
+        if(tipo==='fazenda'){const ok=min(J.ent)<min(J.almI)&&min(J.almI)<min(J.almF)&&min(J.almF)<min(J.sai)&&min(J.saiSab)>min(J.ent);if(jp&&!ok){toast('Confira os horários da jornada (em ordem)');return}
+          const nj=jp?Object.assign({},J):null;if(JSON.stringify(nj)!==JSON.stringify(j0)){const cs=vivos('cad').filter(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(nome));
+            if(cs.length)cs.forEach(c=>{const q=Object.assign({},c);if(nj)q.jor=nj;else delete q.jor;salvarReg('cad',q)});else if(nj)salvarReg('cad',{id:uid(),tipo:'fazenda',nome,jor:nj})}}
+        if(n===nome){fechar();render();return}
         if(vivos('cad').some(c=>c.tipo===tipo&&c.nome.toLowerCase()===n.toLowerCase()&&c.nome!==nome)){toast(`Já existe ${tipo==='fazenda'?'um local':'um setor'} com esse nome`);return}
         vivos('cad').filter(c=>c.tipo===tipo&&c.nome===nome).forEach(c=>salvarReg('cad',Object.assign({},c,{nome:n})));
         if(!vivos('cad').some(c=>c.tipo===tipo&&c.nome===n))salvarReg('cad',{id:uid(),tipo,nome:n});
@@ -1722,15 +1736,15 @@ document.addEventListener('change',e=>{const i=e.target.closest('input[data-a=dE
    EXPORTAR (PDF, Foto e Excel — mesmo padrão do Tratos)
    ===================================================================== */
 function secoesDia(){const dia=D.dia,L=listaDia(),c=cfg();const por={};
-  L.forEach(f=>{const p=ponto(dia,f.id),r=calc(p,dia);const s=fz(f)+' › '+st(f);(por[s]=por[s]||[]).push({f,p,r})});
+  L.forEach(f=>{const p=ponto(dia,f.id),r=calc(p,dia,f.id);const s=fz(f)+' › '+st(f);(por[s]=por[s]||[]).push({f,p,r})});
   return Object.entries(por).map(([s,ls])=>({cab:s,cols:[['Nome',300,'l'],['Entrada',110,'c'],['Alm. início',120,'c'],['Alm. fim',110,'c'],['Saída',110,'c'],['Trab.',100,'c'],['Extra',100,'c'],['Obs.',220,'l']],
-    linhas:ls.map(({f,p,r})=>[f.nome,p&&p.ent||'',p&&p.almI||(almPad(p)?'('+c.almI+')':''),p&&p.almF||(almPad(p)?'('+c.almF+')':''),p&&p.sai||'',r.vazio||r.inc||r.abono?'':hm(r.trab),r.saldo==null||r.abono?'':hmS(r.saldo),[p&&p.sit?SITN[p.sit]:'',p&&p.obs||'',r.vazio?'sem lançamento':''].filter(Boolean).join(' · ')]),
+    linhas:ls.map(({f,p,r})=>[f.nome,p&&p.ent||'',p&&p.almI||(almPad(p)?'('+cfgF(f.id).almI+')':''),p&&p.almF||(almPad(p)?'('+cfgF(f.id).almF+')':''),p&&p.sai||'',r.vazio||r.inc||r.abono?'':hm(r.trab),r.saldo==null||r.abono?'':hmS(r.saldo),[p&&p.sit?SITN[p.sit]:'',p&&p.obs||'',r.vazio?'sem lançamento':''].filter(Boolean).join(' · ')]),
     cores:ls.map(({r})=>[null,null,null,null,null,null,r.saldo>0?'#2e7d32':r.saldo<0?'#c62828':null,r.vazio?'#c62828':null])}))}
 function exportarDia(tipo){const dia=D.dia,S=secoesDia();const tit=`Pontos do dia · ${dB(dia)} (${SEM[dow(dia)]})`,nome=`Ponto ${dB(dia).replace(/\//g,'-')}`;
   if(tipo==='xls'){const L=[];S.forEach(s=>s.linhas.forEach(l=>L.push([{v:s.cab},...l.map((v,i)=>i===0?{v}:hx(v))])));
     return gExcel(nome,[['Dia '+dB(dia).replace(/\//g,'-'),['Local › Setor','Nome','Entrada','Alm. início','Alm. fim','Saída','Trabalhadas','Extra','Obs.'],L,[16,30,10,11,10,10,12,10,30]]])}
   enviarImg(tit,S,nome,tipo==='pdf')}
-function linhasFolha(fid,mes){const t=resumoMes(fid,mes),c=cfg();return {t,linhas:t.linhas.map(({dia,p,r})=>{const fut=dia>hoje();
+function linhasFolha(fid,mes){const t=resumoMes(fid,mes),c=cfgF(fid);return {t,linhas:t.linhas.map(({dia,p,r})=>{const fut=dia>hoje();
   return [`${dia.slice(8)} ${SEM[dow(dia)]}`,p&&p.ent||'',p&&p.almI||(almPad(p)?'('+c.almI+')':''),p&&p.almF||(almPad(p)?'('+c.almF+')':''),p&&p.sai||'',r.vazio||r.inc||r.abono?'':hm(r.trab),r.saldo==null||r.abono?'':hmS(r.saldo),
     [feriado(dia)?'Feriado: '+feriado(dia).nome:'',p&&p.sit?SITN[p.sit]:'',p&&p.obs||'',!fut&&!r.antes&&r.vazio&&r.jor>0?'sem lançamento':''].filter(Boolean).join(' · ')]}),
   cores:t.linhas.map(({r})=>[null,null,null,null,null,null,r.saldo>0?'#2e7d32':r.saldo<0?'#c62828':null,null])}}
@@ -2028,7 +2042,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!
 const ppTem=p=>p&&!p.del&&p.bat&&(PP_ETAPAS.some(e=>p.bat[e[0]])||(p.bat.sol||[]).length);
 /* v187: horas extras do dia e batidas que fugiram do padrão (mais de 1 h extra no dia) */
 const ppHE=p=>{const r=calc(p,p.data);return (r.heU||0)+(r.heE||0)};
-function ppFora(p){const o={};if(ppHE(p)<=60)return o;const c=cfg(),T=10,d=p.data,esp=especial(d)||p.sit==='feriado',sab=dow(d)===6,v=k=>p[k]&&p[k]!=='-'?min(p[k]):null;
+function ppFora(p){const o={};if(ppHE(p)<=60)return o;const c=cfgF(p.func),T=10,d=p.data,esp=especial(d)||p.sit==='feriado',sab=dow(d)===6,v=k=>p[k]&&p[k]!=='-'?min(p[k]):null;
   if(esp){['ent','almI','almF','sai'].forEach(k=>{if(v(k)!=null)o[k]=1});return o}
   if(v('ent')!=null&&v('ent')<min(c.ent)-T)o.ent=1;
   const sp=min(sab?c.saiSab:c.sai);if(v('sai')!=null){let x=v('sai');if(v('ent')!=null&&x<=v('ent'))x+=1440;if(x>sp+T)o.sai=1}
