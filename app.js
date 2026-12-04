@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='195';
+const VERSAO='196';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1757,7 +1757,9 @@ function linhasFolha(fid,mes){const t=resumoMes(fid,mes),c=cfgF(fid);return {t,l
     [feriado(dia)?'Feriado: '+feriado(dia).nome:'',p&&p.sit?SITN[p.sit]:'',p&&p.obs||'',!fut&&!r.antes&&r.vazio&&r.jor>0?'sem lançamento':''].filter(Boolean).join(' · ')]}),
   cores:t.linhas.map(({r})=>[null,null,null,null,null,null,r.saldo>0?'#2e7d32':r.saldo<0?'#c62828':null,null])}}
 const COLS_FOLHA=[['Dia',95,'c'],['Entrada',88,'c'],['Alm. início',98,'c'],['Alm. fim',88,'c'],['Saída',85,'c'],['Trab.',78,'c'],['Extra',82,'c'],['Obs.',620,'l']];
-const kvTot=t=>({cab:'Totais do mês',cols:[['',420,'l'],['',220,'c']],linhas:[['Dias trabalhados',String(t.dias)],['Faltas',String(t.faltas)],['Dias sem lançamento',String(t.semReg)],['Horas trabalhadas',hm(t.trab)],['Horas extras',hm(t.heU+t.heE)],['Horas a menos',hm(t.menos)],['Saldo do mês',hmS(t.saldo)]]});
+/* v196: totais em duas colunas (4 à esquerda, o resto à direita) para o relatório não ficar comprido */
+const kvTot=t=>{const K=[['Dias trabalhados',String(t.dias)],['Faltas',String(t.faltas)],['Dias sem lançamento',String(t.semReg)],['Horas trabalhadas',hm(t.trab)],['Horas extras',hm(t.heU+t.heE)],['Horas a menos',hm(t.menos)],['Saldo do mês',hmS(t.saldo)]];
+  return {cab:'Totais do mês',kv:true,cols:[['',300,'l'],['',150,'c'],['',300,'l'],['',150,'c']],linhas:K.slice(0,4).map((x,i)=>[...x,...(K[4+i]||['',''])])}};
 function secoesFolha(f,mes){if(!marcaPonto(f)){const F=resumoFixo(f,mes),C={trab:'#2e7d32',meio:'#ef6c00',falta:'#c62828'};
     return [{cab:`${f.nome} · ${fz(f)} · ${st(f)} · ${diarista(f)?'diarista':'salário fixo'}`,cols:[['Dia',140,'c'],['Situação',260,'c'],['Obs.',420,'l']],linhas:F.linhas.map(x=>[`${x.dia.slice(8)} ${SEM[dow(x.dia)]}`,x.s?SITN[x.s]:'',x.obsTxt]),cores:F.linhas.map(x=>[null,C[x.s]||null,x.obsTxt.includes('sem lançamento')?'#c62828':null])},
       {cab:'Totais do mês',cols:[['',420,'l'],['',220,'c']],linhas:[['Dias completos',String(F.t.comp)],['Meios dias',String(F.t.meio)],['Faltas',String(F.t.falta)],['Dias sem lançamento',String(F.t.sem)],['Total de dias trabalhados',nDia(F.t.dias)]]},assinSec(f)]}
@@ -1827,9 +1829,9 @@ function gImagem(titulo,secoes){const doc=String(titulo).startsWith('§'),pt=Str
     c.fillStyle='#f3f7dc';c.fillRect(M,y,W-2*M,44);c.fillStyle='#a7bc09';c.fillRect(M,y,6,44);c.fillStyle='#11253d';c.font=`700 22px ${F}`;c.textAlign='left';c.fillText(s.cab,M+16,y+22);y+=50;
     if(cols.some(x=>x[0])){c.font=`700 14px ${F}`;c.fillStyle='#5d6b7a';cols.forEach(([t,w,a],k)=>{c.textAlign=al(a);c.fillText(String(t).toUpperCase(),px(k,a),y+20)});y+=40;c.fillStyle='#dde3ea';c.fillRect(M,y-2,W-2*M,2)}else y+=6;
     s.linhas.forEach((l,i)=>{const rh=s._h[i];if(i%2){c.fillStyle='#f7f9fb';c.fillRect(M,y,W-2*M,rh)}
-      l.forEach((v,k)=>{if(!cols[k])return;const a=cols[k][2];c.textAlign=al(a);let f=19;c.font=(k===0?'700 ':'500 ')+f+'px '+F;c.fillStyle=(s.cores&&s.cores[i]&&s.cores[i][k])||'#11253d';
+      l.forEach((v,k)=>{if(!cols[k])return;const a=cols[k][2],ng=k===0||(s.kv&&k===2);c.textAlign=al(a);let f=19;c.font=(ng?'700 ':'500 ')+f+'px '+F;c.fillStyle=(s.cores&&s.cores[i]&&s.cores[i][k])||'#11253d';
         const q=s._q[i][k];if(q){c.font='500 '+FQ+'px '+F;const y0=y+rh/2-(q.length-1)*LH/2;q.forEach((ln,j)=>c.fillText(ln,px(k,a),y0+j*LH));return}
-        const t=String(v??'');while(c.measureText(t).width>cols[k][1]-12&&f>11){f--;c.font=(k===0?'700 ':'500 ')+f+'px '+F}c.fillText(t,px(k,a),y+rh/2)});
+        const t=String(v??'');while(c.measureText(t).width>cols[k][1]-12&&f>11){f--;c.font=(ng?'700 ':'500 ')+f+'px '+F}c.fillText(t,px(k,a),y+rh/2)});
       y+=rh;c.fillStyle='#dde3ea';c.fillRect(M,y-1,W-2*M,1)});
     if(s.total){c.fillStyle='#11253d';c.fillRect(M,y+6,W-2*M,44);s.total.forEach((v,k)=>{if(v==null||v===''||!cols[k])return;c.textAlign=k===0?'left':al(cols[k][2]);c.fillStyle=k===0?'#ffffff':'#c8dd1e';let f=19;c.font=`700 ${f}px ${F}`;while(k>0&&c.measureText(String(v)).width>cols[k][1]-10&&f>10){f--;c.font=`700 ${f}px ${F}`}c.fillText(String(v),k===0?M+12:px(k,cols[k][2]),y+28)});y+=52}
     y+=24});
