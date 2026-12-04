@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='216';
+const VERSAO='217';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -383,7 +383,13 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,nomeFz(f)]);
-function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos';['fazendas','setores','fn'].forEach(k=>{PP[k]=null;PP[k+'_v']=null})}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs','sits'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.ed=false;FU.funcs=null;FU.funcs_v=null;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gpess'){PP.mes=mesDe(hoje());PP.dia=hoje()}if(t==='gedit'){ED.mes=mesDe(hoje());ED.dia=hoje()}if(t==='glog'){LG.mes=mesDe(hoje());LG.dia=hoje()}if(t==='gfaltas'){FA.mes=mesDe(hoje());FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
+/* v217: ao entrar numa tela pelo menu, todos os filtros dela voltam ao estado original (a ordem das colunas fica guardada) */
+const ESTADO_INI={reg:[()=>D,()=>({dia:hoje(),ent:'',sai:''})],gdia:[()=>D,()=>({dia:hoje(),ent:'',sai:''})],gfolha:[()=>FO,()=>({mes:mesDe(hoje()),fid:null})],grel:[()=>RE,()=>({mes:mesDe(hoje())})],
+  gedit:[()=>ED,()=>({mes:mesDe(hoje()),dia:hoje()})],glog:[()=>LG,()=>({mes:mesDe(hoje()),dia:hoje()})],gfaltas:[()=>FA,()=>({mes:mesDe(hoje()),dia:''})],gvales:[()=>VA,()=>({mes:mesDe(hoje())})],
+  gacerto:[()=>AC,()=>({mes:mesDe(hoje()),modo:'lista'})],gfunc:[()=>FU,()=>({status:new Set(['ativo']),ed:false})],gfer:[()=>FE,()=>({ano:hoje().slice(0,4)})],gusu:[()=>UF,()=>({})],
+  gpess:[()=>PP,()=>({mes:mesDe(hoje()),dia:hoje(),st:'todos',obs:''})]};
+const FICA={ord:1,fid:1};
+function zerarFiltros(t){try{const E=ESTADO_INI[t];if(E){const X=E[0](),guarda={};Object.keys(X).forEach(k=>{if(FICA[k]&&!(t==='gfolha'&&k==='fid'))guarda[k]=X[k];delete X[k]});Object.assign(X,guarda,E[1]())}}catch(e){console.error(e)}if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos';['fazendas','setores','fn'].forEach(k=>{PP[k]=null;PP[k+'_v']=null})}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs','sits'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.ed=false;FU.funcs=null;FU.funcs_v=null;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gpess'){PP.mes=mesDe(hoje());PP.dia=hoje()}if(t==='gedit'){ED.mes=mesDe(hoje());ED.dia=hoje()}if(t==='glog'){LG.mes=mesDe(hoje());LG.dia=hoje()}if(t==='gfaltas'){FA.mes=mesDe(hoje());FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 /* títulos das tabelas presos logo abaixo da barra do menu ao rolar (só nas tabelas que cabem na largura da tela) */
 function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloat(getComputedStyle(b).top)||6;document.documentElement.style.setProperty('--barH',(t+b.offsetHeight+5)+'px')}
