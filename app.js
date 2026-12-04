@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='231';
+const VERSAO='232';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2070,8 +2070,19 @@ const K_FOTOS='rp_fotosFila';
 async function enviarFotos(){const q=ler(K_FOTOS,{});const ids=Object.keys(q);if(!ids.length||!apiUrl())return;
   for(const id of ids){try{const r=await fetch(apiUrl(),{method:'POST',body:JSON.stringify({acao:'foto',id,img:q[id]})});const j=await r.json();if(!j.ok)break;const q2=ler(K_FOTOS,{});delete q2[id];gravar(K_FOTOS,q2)}catch(e){break}}}
 const FOTO_CACHE={};
+/* v232: foto abre na hora: fica guardada no aparelho (IndexedDB) depois da 1ª vez, e as fotos da lista de Pontos pessoais
+   já vão sendo baixadas por trás (2 de cada vez), antes de tocar na batida */
+const FOTO_IDB=(()=>{let pr=null;const abrir=()=>pr||(pr=new Promise((ok,no)=>{try{const r=indexedDB.open('fjk_ponto_fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
+  const tx=(m,f)=>abrir().then(d=>new Promise((ok,no)=>{const t=d.transaction('f',m),q=f(t.objectStore('f'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)}));
+  return {get:k=>tx('readonly',st=>st.get(k)).catch(()=>null),put:(k,v)=>tx('readwrite',st=>st.put(v,k)).catch(()=>{})}})();
+const FOTO_PEND={};
 async function pegaFoto(id){if(!id)return null;const q=ler(K_FOTOS,{});if(q[id])return q[id];if(FOTO_CACHE[id])return FOTO_CACHE[id];
-  try{const j=await (await fetch(apiUrl()+'?acao=foto&id='+encodeURIComponent(id),{cache:'no-store'})).json();if(j.ok&&j.img){FOTO_CACHE[id]=j.img;return j.img}}catch(e){}return null}
+  if(FOTO_PEND[id])return FOTO_PEND[id];
+  return FOTO_PEND[id]=(async()=>{try{const g=await FOTO_IDB.get(id);if(g){FOTO_CACHE[id]=g;return g}}catch(e){}
+    try{const j=await (await fetch(apiUrl()+'?acao=foto&id='+encodeURIComponent(id),{cache:'no-store'})).json();if(j.ok&&j.img){FOTO_CACHE[id]=j.img;FOTO_IDB.put(id,j.img);return j.img}}catch(e){}return null})().finally(()=>{delete FOTO_PEND[id]})}
+let FOTO_FILA=[],fotoAtivas=0;
+function fotoPrefetch(ids){const novos=ids.filter(id=>id&&!FOTO_CACHE[id]&&!FOTO_FILA.includes(id));FOTO_FILA=novos.concat(FOTO_FILA.filter(id=>!novos.includes(id))).slice(0,80);fotoProx()}
+function fotoProx(){while(fotoAtivas<2&&FOTO_FILA.length&&navigator.onLine!==false){const id=FOTO_FILA.shift();if(FOTO_CACHE[id])continue;fotoAtivas++;pegaFoto(id).finally(()=>{fotoAtivas--;fotoProx()})}}
 /* reduz a foto (cabe na nuvem e sobe rápido mesmo com internet fraca) */
 function reduzFoto(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const M=640,s=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.62))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('foto'))};im.src=u})}
 function pegaLocal(){return new Promise(ok=>{if(!navigator.geolocation){ok(null);return}let feito=false;const fim=v=>{if(!feito){feito=true;ok(v)}};
@@ -2227,6 +2238,7 @@ RENDER.gpess=()=>{if(PP.mes==null)PP.mes=mesDe(hoje());if(!PP.mes)PP.dia='';if(P
   const todos=b2.filter(p=>FN.has(p.func));
   let L=todos.slice();if(PP.st==='pend')L=L.filter(ppPend);if(PP.st==='sol')L=L.filter(ppAviso);
   L.sort((a,b)=>b.data.localeCompare(a.data)||db.funcs[a.func].nome.localeCompare(db.funcs[b.func].nome));
+  {const ids=[];L.slice(0,40).forEach(p=>PP_ETAPAS.forEach(e=>{const b=p.bat&&p.bat[e[0]];if(b&&b.foto)ids.push(b.foto)}));setTimeout(()=>fotoPrefetch(ids),200)}
   const nc=nomesCurtos(fOps),nPend=todos.filter(ppPend).length,nSol=todos.filter(ppAviso).length;
   const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return v?`<td class="c"><button class="ppCel ppMan" title="Lançado à mão (sem batida)" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b>${v}</b><small>✋</small></button></td>`:`<td class="c"><span style="color:#8a949c">${(k==='almI'||k==='almF')&&almPad(p)?'<small>padrão</small>':'—'}</span></td>`;
     const ed=v&&b.t&&v!==new Date(b.t).toTimeString().slice(0,5),fo=!b.conf&&!!ppFora(p)[k];
