@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='237';
+const VERSAO='238';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -855,8 +855,8 @@ RENDER.gcad=()=>`<div class="gTiles">
   <button data-ir="gfaz" style="--c:#2e7d32"><span class="gIc">🏡</span><span>Locais</span></button>
   <button data-ir="gset" style="--c:#c25e00"><span class="gIc">🏷</span><span>Setores</span></button>
   <button data-ir="gfunc" style="--c:#7b5e3b"><span class="gIc">👥</span><span>Funcionários</span></button>
-  <button data-ir="gfer" style="--c:#6a4fa3"><span class="gIc">🎉</span><span>Feriados</span></button>
-  <button data-ir="gjor" style="--c:#1565c0"><span class="gIc">🕐</span><span>Jornadas</span></button></div>`;
+  <button data-ir="gjor" style="--c:#1565c0"><span class="gIc">🕐</span><span>Jornadas</span></button>
+  <button data-ir="gfer" style="--c:#6a4fa3"><span class="gIc">🎉</span><span>Feriados</span></button></div>`;
 RENDER.gconf=()=>`<div class="gTiles">
   <button data-ir="glog" style="--c:#1565c0"><span class="gIc">📜</span><span>Log de usuários</span></button>
   <button data-ir="gfaltas" style="--c:#b3261e"><span class="gIc">🚫</span><span>Faltas e dias em branco</span></button></div>`;
