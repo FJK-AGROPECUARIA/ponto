@@ -560,3 +560,5 @@ table.tPess tr.lnConf td:nth-child(1),table.tPess tr.lnConf td:nth-child(2){back
 table.tPess thead th:nth-child(1),table.tPess thead th:nth-child(2){z-index:22}
 table.tRes th:nth-child(1),table.tRes td:nth-child(1){position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 0 var(--line)}
 table.tRes thead th:nth-child(1){z-index:22}
+/* v226: Ponto pessoal · Quem vai bater o ponto: no celular um nome por linha; no tablet e no computador, duas colunas */
+@media (max-width:600px){html body .ppLista{grid-template-columns:1fr;gap:10px}html body .ppLista .ppNome{font-size:1.3rem;padding:22px 14px;text-align:left}}
