@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='187';
+const VERSAO='188';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -152,14 +152,17 @@ function registrarEd(L,quando){L.forEach(e=>{const f=db.funcs[e.func]||{};
 const LOGCAT=[['ponto','Ponto'],['vale','Vale'],['folha','Folha mensal'],['func','Funcionário'],['cad','Cadastros'],['conf','Conferência'],['acesso','Usuários'],['cfg','Configurações']],LOGCATN=Object.fromEntries(LOGCAT);
 const LOGAC=[['lancou','Lançou'],['alterou','Alterou'],['excluiu','Excluiu']],LOGACN=Object.fromEntries(LOGAC);
 const dCurta=d=>d?`${SEM[dow(d)]} ${dB(d).slice(0,5)}`:'';
-function descLog(tab,r,ant){const novo=!ant||ant.del,ac=r.del?'excluiu':novo?'lancou':'alterou',x=r.del?ant||r:r;
-  if(tab==='pontos'){const p=r.del?{}:r,h=k=>p[k]&&p[k]!=='-'?p[k]:'',ps=[];
-    if(p.sit)ps.push(SITN[p.sit]||p.sit);
-    if(h('ent')||h('sai'))ps.push(`${h('ent')||'--:--'} às ${h('sai')||'--:--'}`);
-    if(h('almI')||h('almF'))ps.push(`almoço ${h('almI')||'--:--'}–${h('almF')||'--:--'}`);if(p.almI==='-')ps.push('sem almoço');
-    if(p.obs)ps.push('obs.: '+p.obs);
-    const ed=edicoesDe(r),mud=ed.map(e=>({campo:e.campo,antes:e.antes,depois:e.depois,tipo:e.tipo}));
-    return {cat:'ponto',acao:ac,func:x.func,data:x.data,mud,desc:r.del?'Apagou o ponto do dia':ps.join(' · ')||'Ponto em branco'}}
+function descLog(tab,r,ant){const novo=!ant||ant.del;let ac=r.del?'excluiu':novo?'lancou':'alterou';const x=r.del?ant||r:r;
+  if(tab==='pontos'){const p=r.del?{}:r,a0=novo?{}:ant,hv=v=>v==='-'?'sem almoço':v;
+    /* v188: o log mostra só o que foi feito naquela operação: horário lançado, alterado (antes → depois) ou apagado; a observação só junto do horário que a tem.
+       Só preencher horário que estava vazio = Lançou (não Alterou) */
+    const HK=['ent','almI','almF','sai'],mudK=r.del?[]:HK.filter(k=>(a0[k]||'')!==(r[k]||''));
+    if(!r.del&&!novo&&mudK.length&&mudK.every(k=>!a0[k])&&(a0.sit||'')===(r.sit||''))ac='lancou';
+    const ps=[];if(!r.del&&(a0.sit||'')!==(r.sit||''))ps.push(r.sit?'situação: '+(SITN[r.sit]||r.sit):'tirou a situação '+(SITN[a0.sit]||a0.sit));
+    mudK.forEach(k=>{const n=COLN[k]||k,o=a0[k]||'',v=r[k]||'',ob=p.bat&&p.bat[k]&&p.bat[k].obs;
+      ps.push((!o?`${n} ${hv(v)}`:!v?`${n} apagado (era ${hv(o)})`:`${n} ${hv(o)} → ${hv(v)}`)+(ob?` · obs.: ${ob}`:''))});
+    if(!r.del&&!ps.length&&(r.obs||'')!==(a0.obs||'')&&r.obs)ps.push('obs.: '+r.obs);
+    return {cat:'ponto',acao:ac,func:x.func,data:x.data,mud:[],desc:r.del?'Apagou o ponto do dia':ps.join(' · ')||'Atualizou foto/localização/conferência do ponto'}}
   if(tab==='vales')return {cat:'vale',acao:ac,func:x.func,data:x.data,desc:`Vale ${rs(x.valor||0)} · ${FORMAN[x.forma||'pix']}${x.obs?' · '+x.obs:''}`};
   if(tab==='funcs'){const m=[];if(!r.del&&ant&&!ant.del){if(ant.nome!==r.nome)m.push(`nome ${ant.nome} → ${r.nome}`);if(fz(ant)!==fz(r))m.push(`local → ${fz(r)}`);if(st(ant)!==st(r))m.push(`setor → ${st(r)}`);if((ant.sal||0)!==(r.sal||0))m.push(`salário ${rs(ant.sal||0)} → ${rs(r.sal||0)}`);if((ant.diaria||0)!==(r.diaria||0))m.push(`diária → ${rs(r.diaria||0)}`);if((ant.ativo!==false)!==(r.ativo!==false))m.push(r.ativo===false?'inativado':'reativado');if((ant.ponto!==false)!==(r.ponto!==false))m.push(r.ponto===false?'passou para salário fixo/diária':'passou a registrar pontos');if(autoLig(ant)!==autoLig(r))m.push(autoLig(r)?'marcar trabalhado automaticamente':'lançar dias manualmente')}
     return {cat:'func',acao:ac,func:x.id,desc:r.del?'Excluiu o funcionário e seus dados':novo?`Cadastro: ${fz(r)} · ${st(r)}`:(m.join(' · ')||'Cadastro alterado')}}
