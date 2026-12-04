@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='219';
+const VERSAO='220';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -74,21 +74,21 @@ const chaveFz=n=>String(n||'').replace(/^Fazenda\s+/i,'').normalize('NFD').repla
 const liberada=nome=>{const p=permitidas();return !p||p.some(x=>chaveFz(x)===chaveFz(nome))};
 /* acesso por usuário (Gestão › Configurações › Usuários): aparelho novo entra sem acesso a nada até ser liberado */
 const ANTES_LIBERACAO='2026-11-29T18:40:00Z'; // aparelhos que já usavam o app antes da liberação por usuário continuam com o acesso que tinham
-const acessoDe=id=>{const p=db.cad['perm-'+id],ap=db.aparelhos[id];if(p&&!p.del&&p.inativo)return {reg:false,gest:false,pess:[],inativo:true};
-  if(!p||p.del||(ap&&ap.del))return {reg:false,gest:false,pess:[]}; // v204: só tem acesso o aparelho cadastrado e liberado em Usuários
-  return {reg:p.reg!==undefined?!!p.reg:true,gest:p.gest!==undefined?!!p.gest:!p.soReg,pess:Array.isArray(p.pess)?p.pess:[]}};
-const acesso=()=>disp?acessoDe(disp.id):{reg:false,gest:false,pess:[]};
+const acessoDe=id=>{const p=db.cad['perm-'+id],ap=db.aparelhos[id];if(p&&!p.del&&p.inativo)return {reg:false,gest:false,ver:false,pess:[],inativo:true};
+  if(!p||p.del||(ap&&ap.del))return {reg:false,gest:false,ver:false,pess:[]}; // v204: só tem acesso o aparelho cadastrado e liberado em Usuários
+  return {reg:p.reg!==undefined?!!p.reg:true,gest:p.gest!==undefined?!!p.gest:!p.soReg,ver:!!p.ver,pess:Array.isArray(p.pess)?p.pess:[]}};
+const acesso=()=>disp?acessoDe(disp.id):{reg:false,gest:false,ver:false,pess:[]};
 const soRegistro=()=>!acesso().gest;
-const pendentes=()=>vivos('aparelhos').filter(x=>{const c=acessoDe(x.id);return !c.inativo&&!c.reg&&!c.gest&&!c.pess.length});
+const pendentes=()=>vivos('aparelhos').filter(x=>{const c=acessoDe(x.id);return !c.inativo&&!c.reg&&!c.gest&&!c.ver&&!c.pess.length});
 /* v127: aparelho liberado só para o ponto pessoal: abre direto na tela de bater o ponto, sem menu */
 const codAp=id=>String(id||'').replace(/[^a-z0-9]/gi,'').slice(-6).toUpperCase(); // código do aparelho (gerado no 1º acesso; muda se o app for reinstalado ou os dados apagados)
-const soPessoal=()=>{if(!disp)return false;const c=acesso();return !c.reg&&!c.gest&&c.pess.length>0};
+const soPessoal=()=>{if(!disp)return false;const c=acesso();return !c.reg&&!c.gest&&!c.ver&&c.pess.length>0};
 function aplicaSoPessoal(){const s=soPessoal();document.body.classList.toggle('soPess',s);try{if(s)localStorage.setItem('fjkSoPess','1');else if(disp)localStorage.removeItem('fjkSoPess')}catch(e){}if(!s&&disp)document.documentElement.classList.remove('iniPess');if(!s||tela==='pess')document.documentElement.classList.remove('carregando');else setTimeout(()=>document.documentElement.classList.remove('carregando'),300);if(s&&tela!=='pess'&&!document.querySelector('.fundo,.senhaFundo')){perfil='pess';setTimeout(()=>{if(soPessoal()&&tela!=='pess'){perfil='pess';ir('pess')}},0)}}
-function aplicaSoRegistro(){setTimeout(aplicaSoPessoal,0);const c=acesso(),r=document.querySelector('[data-entrar="reg"]'),g=document.querySelector('[data-entrar="gest"]'),pe=document.querySelector('[data-entrar="pess"]'),d=$('iniDisp');if(pe)pe.hidden=!(disp&&c.pess.length);if(!disp)return;
+function aplicaSoRegistro(){setTimeout(aplicaSoPessoal,0);const c=acesso(),r=document.querySelector('[data-entrar="reg"]'),g=document.querySelector('[data-entrar="gest"]'),pe=document.querySelector('[data-entrar="pess"]'),vb=document.querySelector('[data-entrar="ver"]'),d=$('iniDisp');if(vb)vb.hidden=!(disp&&acesso().ver);if(pe)pe.hidden=!(disp&&c.pess.length);if(!disp)return;
   /* v204: perdeu o acesso (aparelho excluído, recusado ou sem liberação): sai da tela na hora e volta ao início */
-  if(tela!=='inicio'&&perfil&&((perfil==='reg'&&!c.reg)||(perfil==='gest'&&!c.gest)||(perfil==='pess'&&!c.pess.length&&!c.gest))){perfil=null;setTimeout(()=>ir('inicio'),0)}
+  if(tela!=='inicio'&&perfil&&((perfil==='reg'&&!c.reg)||(perfil==='gest'&&!c.gest)||(perfil==='ver'&&!c.ver)||(perfil==='pess'&&!c.pess.length&&!c.gest))){perfil=null;setTimeout(()=>ir('inicio'),0)}
   if(r)r.hidden=!c.reg;if(g)g.hidden=!c.gest;let s=$('semAcesso');
-  if(!c.reg&&!c.gest&&!c.pess.length){if(!s&&d){s=document.createElement('div');s.id='semAcesso';s.className='semAcesso';d.before(s)}const apx=db.aparelhos[disp.id],apag=!apx||apx.del,bSol=`<button class="btSolNovo" data-a2="solNovo">📨 Solicitar acesso de novo</button>`;
+  if(!c.reg&&!c.gest&&!c.ver&&!c.pess.length){if(!s&&d){s=document.createElement('div');s.id='semAcesso';s.className='semAcesso';d.before(s)}const apx=db.aparelhos[disp.id],apag=!apx||apx.del,bSol=`<button class="btSolNovo" data-a2="solNovo">📨 Solicitar acesso de novo</button>`;
     if(s)s.innerHTML=c.inativo?`<b>🚫 Acesso recusado</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')} · cód. ${codAp(disp.id)}) está inativo e não tem acesso a nada. Se precisar, envie a solicitação de novo.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>${bSol}`:apag?`<b>🔒 Solicitação apagada</b><span>A solicitação de acesso deste aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')}) foi apagada antes de ser aceita. Envie de novo para o responsável liberar em Gestão › Configurações › Usuários.</span>${bSol}<button data-a2="verAcesso">⟳ Verificar de novo</button>`:`<b>🔒 Aguardando liberação do acesso</b><span>Este aparelho (${esc(disp.nome)} · ${esc(disp.tipo||'')}) ainda não foi liberado. Peça ao responsável para liberar em Gestão › Configurações › Usuários.</span><button data-a2="verAcesso">⟳ Verificar de novo</button>${bSol}`}
   else if(s)s.remove()}
 /* v173: aparelho com solicitação apagada ou recusada (ou ainda não aceita) pode enviar o pedido de acesso de novo */
@@ -166,8 +166,10 @@ function juntarRec(a,b){const A=chavesRec(a),B=chavesRec(b),m=JSON.parse(JSON.st
   m.altK=K;if(String(a.alt||'')>String(m.alt||''))m.alt=a.alt;
   if(m.del&&Object.keys(K).some(k=>k!=='del'&&k!=='bat'&&K[k]>(K.del||'')))m.del=false; // lançou algo depois de apagarem o dia: volta a valer
   return {m,usouA}}
-function salvarReg(tab,r){if(tab==='pontos')try{limpaBat(r)}catch(e){}r.alt=agora();if(disp)r.por=disp.nome;try{carimbar(tab,r)}catch(e){}registrarLog(tab,[r],r.alt);db[tab][r.id]=r;gravar(K.db,db);fila.push({tab,dados:r});gravar(K.fila,fila);enviarFila()}
-function salvarVarios(tab,rs){if(tab==='pontos')try{rs.forEach(limpaBat)}catch(e){}const a=agora();registrarLog(tab,rs,a);rs.forEach(r=>{r.alt=a;if(disp)r.por=disp.nome;try{carimbar(tab,r)}catch(e){}db[tab][r.id]=r;fila.push({tab,dados:r})});gravar(K.db,db);gravar(K.fila,fila);enviarFila()}
+/* v220: no Visualizar nada é gravado (só o registro do próprio aparelho) */
+let _avVer=0;const bloqVer=tab=>{if(perfil!=='ver'||tab==='aparelhos')return false;if(Date.now()-_avVer>3000){_avVer=Date.now();toast('Somente visualização: não é possível alterar')}return true};
+function salvarReg(tab,r){if(bloqVer(tab))return r;if(tab==='pontos')try{limpaBat(r)}catch(e){}r.alt=agora();if(disp)r.por=disp.nome;try{carimbar(tab,r)}catch(e){}registrarLog(tab,[r],r.alt);db[tab][r.id]=r;gravar(K.db,db);fila.push({tab,dados:r});gravar(K.fila,fila);enviarFila()}
+function salvarVarios(tab,rs){if(bloqVer(tab))return rs;if(tab==='pontos')try{rs.forEach(limpaBat)}catch(e){}const a=agora();registrarLog(tab,rs,a);rs.forEach(r=>{r.alt=a;if(disp)r.por=disp.nome;try{carimbar(tab,r)}catch(e){}db[tab][r.id]=r;fila.push({tab,dados:r})});gravar(K.db,db);gravar(K.fila,fila);enviarFila()}
 /* ---------- registro de edições (Gestão › Conferência › Edições) ----------
    grava cada campo que já estava lançado e foi alterado ou apagado, e todo lançamento feito num dia que já passou */
 const CAMPOS_ED=[['ent','Entrada'],['almI','Almoço início'],['almF','Almoço fim'],['sai','Saída'],['sit','Situação'],['obs','Observação']];
@@ -345,6 +347,7 @@ function mostraHoje(){const u=ler(K.ult,''),d=u?new Date(u):null;
 const TELAS={
   reg:{tit:'Registro de Ponto',ic:'🗓️',pai:'inicio'},
   gest:{tit:'Gestão',ic:'📊',pai:'inicio'},
+  ver:{tit:'Visualizar',ic:'👁️',pai:'inicio'},
   gdia:{tit:'Pontos do dia',ic:'📅',pai:'gest'},
   gfolha:{tit:'Pontos do mês',ic:'🗓',pai:'gest'},
   grel:{tit:'Horas/dias extras do mês',ic:'📈',pai:'gest'},
@@ -366,19 +369,22 @@ const TELAS={
   gfaltas:{tit:'Faltas e dias em branco',ic:'🚫',pai:'gconf'},
 };
 let tela='inicio',perfil=null,edLib=false;
-function caminho(t){const c=[];let x=t;while(x&&x!=='inicio'){c.unshift(x);x=TELAS[x].pai}return c}
+/* v220: no Visualizar, Pontos do mês e Pontos pessoais ficam dentro do Visualizar (só ver, sem alterar nada) */
+const VER_TELAS=['gfolha','gpess'];
+function paiDe(x){if(perfil==='ver'&&VER_TELAS.includes(x))return 'ver';return TELAS[x]?TELAS[x].pai:'inicio'}
+function caminho(t){const c=[];let x=t;while(x&&x!=='inicio'){c.unshift(x);x=paiDe(x)}return c}
 /* voltar para a tela de onde se veio (ex.: Acerto › Pontos do mês › voltar = Acerto da pessoa) */
 let VOLTA=null;
 function irVoltando(para,reabrir){VOLTA={para,t:tela,reabrir};ir(para)}
 function ir(t){
-  if(VOLTA&&VOLTA.para!==t)VOLTA=null;fecharTudo();const ant=tela;tela=t;if(TELAS[t]&&ant===TELAS[t].pai)zerarFiltros(t);document.body.classList.toggle('naInicio',t==='inicio');
+  if(VOLTA&&VOLTA.para!==t)VOLTA=null;fecharTudo();const ant=tela;tela=t;if(TELAS[t]&&ant===paiDe(t))zerarFiltros(t);document.body.classList.toggle('naInicio',t==='inicio');if(t==='inicio')document.body.classList.remove('soVer');else document.body.classList.toggle('soVer',perfil==='ver');
   const bar=$('barra');bar.hidden=t==='inicio';
   if(t!=='inicio')$('barraTxt').textContent='☰ '+caminho(t).map(x=>`${TELAS[x].ic} ${TELAS[x].tit}`).join(' › ');
   if(t==='inicio'){perfil=null;mostraDisp()}
   if(ENTRAR[t])ENTRAR[t]();
   render();window.scrollTo(0,0);
 }
-function voltar(){if(tela==='inicio')return;if(VOLTA&&VOLTA.para===tela){const v=VOLTA;VOLTA=null;ir(v.t);if(v.reabrir)v.reabrir();return}ir(TELAS[tela].pai)}
+function voltar(){if(tela==='inicio')return;if(VOLTA&&VOLTA.para===tela){const v=VOLTA;VOLTA=null;ir(v.t);if(v.reabrir)v.reabrir();return}ir(paiDe(tela))}
 $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
@@ -400,7 +406,7 @@ window.addEventListener('resize',()=>fixaTitulos());
 new MutationObserver(()=>{document.querySelectorAll('button:not(.btCancV)').forEach(b=>{if(/^\s*(✕\s*)?(cancelar|fechar)\s*$/i.test(b.textContent))b.classList.add('btCancV')})}).observe(document.body,{childList:true,subtree:true});
 function ajFiltros(){document.querySelectorAll('.filtros').forEach(f=>{const n=[...f.children].filter(x=>!x.hidden&&getComputedStyle(x).display!=='none').length,c=f.dataset.cols?Number(f.dataset.cols):n>4&&f.clientWidth>=900?3:2;f.style.setProperty('--fc',c);f.style.setProperty('--fr',Math.max(1,Math.ceil(n/c)))})} // v151: com mais de 4 filtros, até 3 colunas
 window.addEventListener('resize',()=>{clearTimeout(ajFiltros.t);ajFiltros.t=setTimeout(ajFiltros,150)});
-function render(){setTimeout(fixaTitulos,0);setTimeout(ajFiltros,0);setTimeout(()=>confereTrava(false),0);guardaOrdem();aplicaSoRegistro();if(tela!=='inicio'&&disp&&((perfil==='gest'&&!acesso().gest)||(perfil==='reg'&&!acesso().reg)||(perfil==='pess'&&!acesso().pess.length))){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
+function render(){setTimeout(fixaTitulos,0);setTimeout(ajFiltros,0);setTimeout(()=>confereTrava(false),0);guardaOrdem();aplicaSoRegistro();if(tela!=='inicio'&&disp&&((perfil==='gest'&&!acesso().gest)||(perfil==='reg'&&!acesso().reg)||(perfil==='ver'&&!acesso().ver)||(perfil==='pess'&&!acesso().pess.length))){perfil=null;setTimeout(()=>ir('inicio'));return}const el=$('tela');el.innerHTML=tela==='inicio'?'':(RENDER[tela]?RENDER[tela]():'');statusNuvem()}
 const ENTRAR={},RENDER={};
 /* v133: tudo que se digita no app fica em LETRA MAIÚSCULA */
 document.addEventListener('input',e=>{const t=e.target;if(!t||!(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&/^(text|search|)$/i.test(t.type||''))))return;const v=t.value,u=v.toLocaleUpperCase('pt-BR');if(v===u)return;let s=null,f=null;try{s=t.selectionStart;f=t.selectionEnd}catch(x){}t.value=u;try{if(s!=null)t.setSelectionRange(s,f)}catch(x){}},true);
@@ -637,10 +643,11 @@ function pedirSenha(tit,senha){return new Promise(res=>{fecharTec();let v='';
 })}
 /* senha de edição vale por 1 hora neste aparelho (mesmo fechando o app) */
 const ED_VALE=60*60000;
-async function liberarEdicao(){const t=Number(ler('rp_edLib',0))||0;if(Date.now()-t<ED_VALE)return true;if(await pedirSenha('Senha para editar',cfg().sEdit)){gravar('rp_edLib',Date.now());return true}return false}
+async function liberarEdicao(){if(perfil==='ver'){bloqVer('x');return false}const t=Number(ler('rp_edLib',0))||0;if(Date.now()-t<ED_VALE)return true;if(await pedirSenha('Senha para editar',cfg().sEdit)){gravar('rp_edLib',Date.now());return true}return false}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-entrar]');if(!b)return;const m=b.dataset.entrar;
   if(!disp){identificar(()=>{});return}
   if(m==='pess'){if(!acesso().pess.length){aviso('Sem acesso','Este aparelho não tem funcionário liberado para o ponto pessoal.');return}perfil='pess';ir('pess');return}
+  if(m==='ver'){if(!acesso().ver){aviso('Sem acesso','Este aparelho não tem acesso ao Visualizar.');return}perfil='ver';ir('ver');return}
   if(m==='gest'&&!acesso().gest){aviso('Sem acesso','Este aparelho não tem acesso à Gestão.');return}
   if(m==='reg'&&!acesso().reg){aviso('Sem acesso','Este aparelho não tem acesso ao Registro de Ponto.');return}
   if(m==='reg'&&await senhaTurno('reg','Senha do Registro de Ponto',cfg().sReg)){perfil='reg';ir('reg')}
@@ -828,6 +835,10 @@ RENDER.gest=()=>`<div class="gTiles">
   <button data-ir="gpess" style="--c:#6a4fa3"><span class="gIc">⏱️</span><span>Pontos pessoais${(()=>{try{const n=vivos('pontos').filter(p=>ppTem(p)&&(p.bat.sol||[]).some(s=>!s.ok)).length;return n?` <b class="ppBadge">${n}</b>`:''}catch(e){return ''}})()}</span></button>
   <button data-ir="gconf" style="--c:#b3261e"><span class="gIc">🔎</span><span>Conferência</span></button>
   <button data-ir="gcfg" style="--c:#3b444b"><span class="gIc">⚙️</span><span>Configurações</span></button></div>`;
+RENDER.ver=()=>`<div class="gTiles">
+  <button data-ir="gfolha" style="--c:#2c4f7c"><span class="gIc">🗓</span><span>Pontos do mês</span></button>
+  <button data-ir="gpess" style="--c:#6a4fa3"><span class="gIc">⏱️</span><span>Pontos pessoais</span></button></div>
+  <p class="note" style="text-align:center;margin-top:10px">Somente visualização: dá para usar os filtros e exportar, mas nada pode ser alterado.</p>`;
 RENDER.gcad=()=>`<div class="gTiles">
   <button data-ir="gfaz" style="--c:#2e7d32"><span class="gIc">🏡</span><span>Locais</span></button>
   <button data-ir="gset" style="--c:#c25e00"><span class="gIc">🏷</span><span>Setores</span></button>
@@ -1685,24 +1696,24 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-uf]');if(!
   abrirLista({alvo:b.closest('.fCaixa'),multi:true,ops,sel:cur||new Set(ops.map(o=>o[0])),muda:s=>{const v=s.size===ops.length?null:new Set(s);if(k==='tipo')UF.tipos=v;else if(k==='nome')UF.noms=v;else UF.sits=v;renderManter()}})});
 RENDER.gusu=()=>{const ap=vivos('aparelhos').filter(x=>(!UF.noms||UF.noms.has(x.id))&&(!UF.tipos||UF.tipos.has(x.tipo||'Sem tipo'))&&(!UF.sits||UF.sits.has(ufSit(x)))).sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})||String(y.ultimo||'').localeCompare(String(x.ultimo||'')));
   const tOps=ufTipos().map(t=>[t,t]),ed=!!UF.ed,o=UF.ord||{k:'nome',d:1};
-  const val=x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null;return {nome:String(x.nome||'').toLowerCase(),ativo:c.inativo?0:1,reg:(pv?(pv.reg!==undefined?!!pv.reg:true):c.reg)?1:0,gest:(pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest)?1:0,pess:pv&&Array.isArray(pv.pess)?pv.pess.length:0,avis:pv&&pv.avisar?1:0}[o.k]};
+  const val=x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null;return {nome:String(x.nome||'').toLowerCase(),ativo:c.inativo?0:1,reg:(pv?(pv.reg!==undefined?!!pv.reg:true):c.reg)?1:0,gest:(pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest)?1:0,ver:pv&&pv.ver?1:0,pess:pv&&Array.isArray(pv.pess)?pv.pess.length:0,avis:pv&&pv.avisar?1:0}[o.k]};
   if(o.k!=='nome'||o.d<0)ap.sort((x,y)=>{const a1=val(x),b1=val(y);return (a1<b1?-1:a1>b1?1:0)*o.d||String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})});
   const thU=(t,k,c)=>`<th class="${c||''} ${o.k===k?'ord':''}" data-uo="${k}" style="cursor:pointer"><span class="sa">${o.k===k?(o.d>0?'▲':'▼'):'⇅'}</span>${t}</th>`;
   const cel=(id,k,on,txt)=>ed?`<td class="c"><button class="uCk ${on?'on':'off'}" data-ue="${k}" data-d="${id}">${on?(txt||'✓'):'✕'}</button></td>`:`<td class="c">${on?`<span class="uOn">${txt||'✓'}</span>`:'<span class="uOff">✕</span>'}</td>`;
   const nOps=vivos('aparelhos').slice().sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})).map(x=>[x.id,(x.nome||'')+' · '+(x.tipo||'')]);
   return `<section class="panel"><div class="filtros">${filtroHtml('nome','Nome',ufTxt(UF.noms,nOps))}${filtroHtml('tipo','Tipo de aparelho',ufTxt(UF.tipos,tOps))}${filtroHtml('sit','Situação',ufTxt(UF.sits,UF_SITS))}</div>
     ${ed?`<button class="verde uEdBt" data-uf="ed">🔒 Concluir edição</button>`:`<button class="amarelo uEdBt" data-uf="ed">✏️ Editar</button>`}
-    ${ap.length?`<div class="tablebox"><table class="tFa tUsu"><thead><tr>${thU('Usuário','nome')}${thU('Ativo','ativo','c')}${thU('🗓️<br>Registro','reg','c')}${thU('📊<br>Gestão','gest','c')}${thU('⏱️<br>Pessoal','pess','c')}${thU('🔔<br>Aviso','avis','c')}</tr></thead><tbody>
-    ${ap.map(x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null,pend=!c.inativo&&!c.reg&&!c.gest&&!c.pess.length,
+    ${ap.length?`<div class="tablebox"><table class="tFa tUsu"><thead><tr>${thU('Usuário','nome')}${thU('Ativo','ativo','c')}${thU('🗓️<br>Registro','reg','c')}${thU('📊<br>Gestão','gest','c')}${thU('👁️<br>Visualizar','ver','c')}${thU('⏱️<br>Pessoal','pess','c')}${thU('🔔<br>Aviso','avis','c')}</tr></thead><tbody>
+    ${ap.map(x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null,pend=!c.inativo&&!c.reg&&!c.gest&&!c.ver&&!c.pess.length,
       reg=pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest=pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,nP=pv&&Array.isArray(pv.pess)?pv.pess.length:0,nFz=String(pv&&Array.isArray(pv.fazendas)?pv.fazendas.length:todasFazendas().length);
       return `<tr class="${pend?'lnPend uPendL':''}" style="${c.inativo?'opacity:.6':''}"><td class="uNome" data-a="perm" data-d="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')}${disp&&x.id===disp.id?' · este':''}</small>${pend?'<small class="neg">Aguardando liberação</small>':''}</td>
-        ${cel(x.id,'ativo',!c.inativo)}${cel(x.id,'reg',reg,nFz)}${cel(x.id,'gest',gest,nFz)}<td class="c">${ed?`<button class="uCk uPess ${nP?'on':'off'}" data-ue="pess" data-d="${x.id}">${nP||'✕'}</button>`:nP?`<span class="uOn">${nP}</span>`:'<span class="uOff">✕</span>'}</td>${cel(x.id,'avis',!!(pv&&pv.avisar),nFz)}</tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho com esses filtros.</p>'}
+        ${cel(x.id,'ativo',!c.inativo)}${cel(x.id,'reg',reg,nFz)}${cel(x.id,'gest',gest,nFz)}${cel(x.id,'ver',!!(pv&&pv.ver))}<td class="c">${ed?`<button class="uCk uPess ${nP?'on':'off'}" data-ue="pess" data-d="${x.id}">${nP||'✕'}</button>`:nP?`<span class="uOn">${nP}</span>`:'<span class="uOff">✕</span>'}</td>${cel(x.id,'avis',!!(pv&&pv.avisar),nFz)}</tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho com esses filtros.</p>'}
     <p class="note">${ed?'Toque nos quadrados para marcar. O número é a quantidade de locais (Registro, Gestão e Aviso) ou de funcionários (Pessoal); toque nele para ver ou alterar (desmarcando todos e salvando, tira o acesso). Toque no nome para abrir o cadastro completo.':'Toque no nome para abrir o cadastro completo do aparelho.'}</p>
     <button data-a="meuDisp">✏️ Alterar a identificação deste aparelho</button></section>`};
 /* v131: edição rápida em Usuários (quadrados de marcar em cada aparelho) */
 function salvaPermRapida(id,k){const pp=db.cad['perm-'+id],pv=pp&&!pp.del?pp:null,c=acessoDe(id);
   const r=Object.assign({id:'perm-'+id,tipo:'perm',disp:id,fazendas:null},pv||{},{reg:pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest:pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest});delete r.del;delete r.soReg;
-  if(k==='reg')r.reg=!r.reg;if(k==='gest')r.gest=!r.gest;if(k==='avis')r.avisar=!r.avisar;if(k==='ativo')r.inativo=!r.inativo;
+  if(k==='reg')r.reg=!r.reg;if(k==='gest')r.gest=!r.gest;if(k==='avis')r.avisar=!r.avisar;if(k==='ver')r.ver=!r.ver;if(k==='ativo')r.inativo=!r.inativo;
   if(disp&&id===disp.id&&k==='gest'&&!r.gest){aviso('Não permitido','Não dá para tirar a Gestão deste próprio aparelho por aqui (você perderia o acesso).');return}
   if(disp&&id===disp.id&&k==='ativo'&&r.inativo){aviso('Não permitido','Não dá para inativar este próprio aparelho.');return}
   const grava=()=>{salvarReg('cad',r);aplicaSoRegistro();const y=window.scrollY;render();window.scrollTo(0,y)};
@@ -2173,6 +2184,8 @@ function ppFora(p){const o={};if(ppHE(p)<=60)return o;const c=cfgF(p.func),T=10,
 const ppAlvo=(p,k)=>{const b=p.bat[k];if(!b||b.conf)return false;return !!b.obs||(PP_FOTO(k)&&!b.foto)||!b.loc||!!ppFora(p)[k]};
 const ppPend=p=>PP_ETAPAS.some(e=>ppAlvo(p,e[0]))||(p.bat.sol||[]).some(s=>!s.ok);
 const ppAviso=p=>(p.bat.sol||[]).some(s=>!s.ok)||PP_ETAPAS.some(e=>p.bat[e[0]]&&p.bat[e[0]].obs);
+/* v220: Visualizar: os botões de alterar não funcionam (e ficam escondidos) */
+document.addEventListener('click',e=>{if(perfil!=='ver')return;const b=e.target.closest('[data-a="fxEd"],[data-a="fDia"],[data-a="fDiaQ"],[data-a="fHora"],[data-j="ed"],[data-j="apg"],[data-j="ok"],[data-j="d"],[data-pg="sol"]');if(!b)return;e.preventDefault();e.stopPropagation();bloqVer('x')},true);
 /* v215: filtro Dia em Pontos pessoais (Todos ou um dia do mês, com ◀ ▶) */
 const ppDiaOps=()=>[['','Todos'],...diasDoMes(PP.mes).filter(d=>d<=hoje()).reverse().map(d=>[d,`${SEM[dow(d)]} ${dB(d)}`])];
 /* v215: Mês com opção Todos (toque na caixa); abre no mês atual */
@@ -2200,7 +2213,7 @@ RENDER.gpess=()=>{if(PP.mes==null)PP.mes=mesDe(hoje());if(!PP.mes)PP.dia='';if(P
       <td>${sol.map(s=>`<div>📝 ${s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':''}${esc(s.txt)} <button class="ppResolv" data-pg="sol" data-id="${esc(p.id)}" data-t="${esc(s.t)}">Ajustar</button></div>`).join('')}${!sol.length?(pend?'<span style="color:var(--warn)">⚠ a conferir</span>':PP_ETAPAS.every(e=>!p.bat[e[0]]||p.bat[e[0]].conf)?'<span class="pos">✓ conferido</span>':'<span class="note">ok</span>'):''}</td></tr>`}).join('')}
     </tbody></table></div>`:`<p class="note">Nenhum ponto pessoal ${PP.st==='pend'?'a conferir ':PP.st==='sol'?'com aviso ou observação ':''}em ${mesNome(PP.mes)}.</p>`}</section>`};
 /* v219: horário lançado à mão (sem batida do celular): também abre a janela para editar ou apagar */
-function ppManual(id,et){const p=db.pontos[id],f=db.funcs[p.func];
+function ppManual(id,et){if(perfil==='ver'){bloqVer('x');return}const p=db.pontos[id],f=db.funcs[p.func];
   janela(`<h3>${esc(PP_ETN[et])} · ${esc(f.nome)}</h3><p class="note">${SEM[dow(p.data)]} ${dB(p.data)} · <b>lançado à mão</b> (sem batida no celular: sem foto e sem localização).</p>
     <div class="quadro ppHoraQ"><span class="rot">Horário no ponto · toque para editar</span><button class="campo ppHoraCampo" data-j="ed">${esc(p[et])}</button></div>
     <div class="jBtns ppBts"><button data-j="apg" class="vermelho">🗑 Apagar ponto</button><button data-j="ed" class="amarelo">✏️ Editar ponto</button></div>`,(j,fq)=>{
