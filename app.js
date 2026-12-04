@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='189';
+const VERSAO='190';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -961,7 +961,7 @@ const lgDiaQ=e=>chave(new Date(e.quando));
 const lgPrazo=e=>e.cat==='ponto'&&e.data?Math.max(0,Math.round((dt(lgDiaQ(e))-dt(e.data))/864e5)):0;
 const lgMes=()=>lgTodos().filter(e=>mesDe(lgDiaQ(e))===LG.mes&&(!e.func||!db.funcs[e.func]||liberada(fz(db.funcs[e.func]))));
 const lgAps=()=>[...new Set(lgMes().map(e=>e.disp||'(sem nome)'))].sort(ordPt);
-const lgDiaOps=()=>[['','Mês todo'],...[...new Set(lgMes().map(lgDiaQ))].sort().reverse().map(d=>[d,`${SEM[dow(d)]} ${d.slice(8)}/${d.slice(5,7)}`])];
+const lgDiaOps=()=>[['','Todos'],...[...new Set(lgMes().map(lgDiaQ))].sort().reverse().map(d=>[d,`${SEM[dow(d)]} ${d.slice(8)}/${d.slice(5,7)}`])];
 const lgFOps=()=>funcs().filter(f=>LG.fazendas.has(fz(f))&&LG.setores.has(st(f))).map(f=>[f.id,nomeFz(f)]);
 const LGPERF=[['Registro','Registro'],['Gestão','Gestão']];
 ENTRAR.glog=()=>{filtroSet(LG,'fazendas',fazendas());filtroSet(LG,'setores',setores());filtroSet(LG,'funcs',funcs().map(f=>f.id));filtroSet(LG,'aps',lgAps());filtroSet(LG,'cats',LOGCAT.map(x=>x[0]));filtroSet(LG,'acs',LOGAC.map(x=>x[0]));filtroSet(LG,'perfs',LGPERF.map(x=>x[0]));filtroSet(LG,'prazos',PRAZOS.map(x=>x[0]))};
@@ -975,7 +975,7 @@ function linhasLog(){ENTRAR.glog();
 const LGCOR={lancou:'#2e7d32',alterou:'#c25e00',excluiu:'#c62828'};
 const mudHtml=e=>(e.mud||[]).filter(m=>m.antes||e.velho).map(m=>`<small class="lgMud"><b>${esc(CAMPN[m.campo]||m.campo)}</b> ${m.antes?`<s>${esc(vEd(m.campo,m.antes))}</s> → `:''}${esc(vEd(m.campo,m.depois))}</small>`).join('');
 RENDER.glog=()=>{ENTRAR.glog();const L=linhasLog(),ap=lgAps().map(x=>[x,x]),nAp=new Set(L.map(e=>e.disp)).size,nAt=L.filter(e=>lgPrazo(e)>0).length,curto=nomesCurtos(L.map(e=>db.funcs[e.func]).filter((f,i,a)=>f&&a.indexOf(f)===i));
-  const diaTxt=LG.dia?lgDiaOps().find(o=>o[0]===LG.dia)?.[1]||dB(LG.dia):'Mês todo',per=LG.dia?`${SEMX[dow(LG.dia)]} ${dB(LG.dia)}`:mesNome(LG.mes);
+  const diaTxt=LG.dia?lgDiaOps().find(o=>o[0]===LG.dia)?.[1]||dB(LG.dia):'Todos',per=LG.dia?`${SEMX[dow(LG.dia)]} ${dB(LG.dia)}`:mesNome(LG.mes);
   return `<section class="panel"><div class="filtros">${navMes(LG.mes)}${filtroHtml('dia','Dia',diaTxt)}${fazendas().length>1?filtroHtml('fazenda','Local',txtMulti(LG.fazendas,ops(fazendas()),'Local')):''}${filtroHtml('setor','Setor',txtMulti(LG.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(LG.funcs,lgFOps(),'Funcionário'))}${filtroHtml('aps','Aparelho',ap.length?txtMulti(LG.aps,ap,'Aparelho'):'Todos')}${filtroHtml('perfs','Tela',txtMulti(LG.perfs,LGPERF,'Tela'))}${filtroHtml('cats','O quê',txtMulti(LG.cats,LOGCAT,'O quê'))}${filtroHtml('acs','Ação',txtMulti(LG.acs,LOGAC,'Ação'))}${filtroHtml('prazos','Quando',txtMulti(LG.prazos,PRAZOS,'Quando'))}</div>
     ${botoesExp()}
     ${L.length?`<div><div class="relCab">Log de usuários · ${per}<small>Funcionários · FJK · ${L.length} registro(s) · ${nAp} aparelho(s)${nAt?` · ${nAt} ponto(s) lançado(s) em dia posterior`:''}</small></div><div class="tablebox"><table class="tEd tLog"><thead><tr>${th('Quando · quem','quando',LG.ord)}${th('O quê','cat',LG.ord)}<th>Detalhe</th></tr></thead><tbody>
@@ -1011,7 +1011,7 @@ const FA={mes:mesDe(hoje()),dia:'',ord:{k:'nome',d:1}};
 const CONFS=[['pend','Pendentes'],['ok','Conferidos']];
 const confDia=(dia,fid)=>{const c=db.cad['conf-'+dia+'|'+fid];return c&&!c.del?c:null};
 const confTxt=c=>{const d=new Date(c.alt);return `${c.por||''} · ${pad(d.getDate())}/${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
-const faDiaOps=()=>[['','Mês todo'],...diasDoMes(FA.mes).filter(d=>d<hoje()).map(d=>[d,`${SEM[dow(d)]} ${d.slice(8)}/${d.slice(5,7)}`])];
+const faDiaOps=()=>[['','Todos'],...diasDoMes(FA.mes).filter(d=>d<hoje()).map(d=>[d,`${SEM[dow(d)]} ${d.slice(8)}/${d.slice(5,7)}`])];
 const faFOps=()=>funcs().filter(f=>FA.fazendas.has(fz(f))&&FA.setores.has(st(f))).map(f=>[f.id,nomeFz(f)]);
 ENTRAR.gfaltas=()=>{filtroSet(FA,'fazendas',fazendas());filtroSet(FA,'setores',setores());filtroSet(FA,'funcs',funcs().map(f=>f.id));filtroSet(FA,'sits',SITF.map(x=>x[0]));filtroSet(FA,'confs',CONFS.map(x=>x[0]))};
 /* em branco = dia útil (segunda a sábado, fora domingo e feriado), já passado, sem situação e sem entrada ou sem saída; almoço não conta */
@@ -1030,7 +1030,7 @@ const faltaObs=x=>x.k==='falta'&&!(x.p&&x.p.sit)?'automática (dia todo em branc
 RENDER.gfaltas=()=>{
   ENTRAR.gfaltas();const R=linhasFa(),S=resumoFa(R),T={falta:0,atestado:0,ferias:0,folga:0,branco:0,tot:0};S.forEach(t=>Object.keys(T).forEach(k=>T[k]+=t[k]));
   const vis=SITF.filter(([k])=>FA.sits.has(k)),curto=nomesCurtos(S.map(t=>t.f)),pend=R.filter(x=>!x.c).length,pendBr=R.filter(x=>!x.c&&x.k==='branco').length;
-  const per=FA.dia?`${SEMX[dow(FA.dia)]} ${dB(FA.dia)}`:mesNome(FA.mes),diaTxt=FA.dia?faDiaOps().find(o=>o[0]===FA.dia)[1]:'Mês todo';
+  const per=FA.dia?`${SEMX[dow(FA.dia)]} ${dB(FA.dia)}`:mesNome(FA.mes),diaTxt=FA.dia?faDiaOps().find(o=>o[0]===FA.dia)[1]:'Todos';
   return `<section class="panel"><div class="filtros">${navMes(FA.mes)}${filtroHtml('dia','Dia',diaTxt)}${fazendas().length>1?filtroHtml('fazenda','Local',txtMulti(FA.fazendas,ops(fazendas()),'Local')):''}${filtroHtml('setor','Setor',txtMulti(FA.setores,ops(setores()),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FA.funcs,faFOps(),'Funcionário'))}${filtroHtml('sits','Situação',txtMulti(FA.sits,SITF,'Situação'))}${filtroHtml('confs','Conferido',txtMulti(FA.confs,CONFS,'Conferido'))}</div>${botoesExp()}
     ${pendBr?`<div class="alertaBr">⚠ ${pendBr} dia(s) útil(eis) em branco (sem entrada ou sem saída) ainda sem conferir.</div>`:''}
     ${S.length?`<div><div class="relCab">Faltas e dias em branco · ${per}<small>Funcionários · FJK · ${R.length} ocorrência(s) · ${R.length-pend} conferida(s)${!FA.dia&&FA.mes===mesDe(hoje())?' · até ontem':''}</small></div>
