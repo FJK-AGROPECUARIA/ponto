@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='192';
+const VERSAO='193';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -799,21 +799,26 @@ const FO={mes:mesDe(hoje()),fid:null};
 ENTRAR.gfolha=()=>{if(FO.fid&&FO.fid!=='__todos'&&!db.funcs[FO.fid])FO.fid=null}; // abre sem funcionário: escolher em "Selecione"
 /* "Todos": folha de todos os funcionários ativos do filtro, um abaixo do outro; PDF/Foto/Excel trazem todos */
 const TODOS_F='__todos';
-const folhaTodos=()=>{opsFuncs();return funcs().filter(f=>f.ativo!==false&&FO.fazendas.has(fz(f))&&FO.setores.has(st(f)))};
+const folhaTodos=()=>{const S=foSel(),B=opsFuncsBase(),tudo=B.every(o=>S.has(o[0]));return funcs().filter(f=>(f.ativo!==false||!tudo)&&S.has(f.id)&&FO.fazendas.has(fz(f))&&FO.setores.has(st(f)))};
+/* v193: filtro Funcionário com seleção de vários (um só = folha dele com edição; vários = folhas de todos os marcados) */
+const foSel=()=>filtroSet(FO,'fns',opsFuncsBase().map(o=>o[0]));
+function foSync(){const B=opsFuncsBase().map(o=>o[0]),S=foSel(),sel=B.filter(i=>S.has(i));FO.fid=sel.length===1?sel[0]:sel.length?TODOS_F:null}
+function foUm(fid){FO.fid=fid;FO.fns=new Set([fid]);FO.fns_v=new Set(funcs().map(f=>f.id))}
 function opsFuncs(){const L=opsFuncsBase();return L.length>1?[[TODOS_F,'Todos'],...L]:L}
 function opsFuncsBase(){filtroSet(FO,'fazendas',fazendas());filtroSet(FO,'setores',setores());return funcs().filter(f=>FO.fazendas.has(fz(f))&&FO.setores.has(st(f))).map(f=>[f.id,nomeFz(f)+(f.ativo===false?' (inativo)':'')])}
 RENDER.gfolha=()=>{
+  if(!FO._rec)foSync();
   const fo=opsFuncs();if(FO.fid&&!fo.some(x=>x[0]===FO.fid))FO.fid=null;if(!FO.fid&&fo.length>1)FO.fid=TODOS_F; // abre já em Todos
   if(FO.fid===TODOS_F){const L=folhaTodos(),filtT=`${fazendas().length>1?filtroHtml('fazenda','Local',txtMulti(FO.fazendas,ops(fazendas()),'Local')):''}${filtroHtml('setor','Setor',txtMulti(FO.setores,ops(setores()),'Setor'))}`;
-    const partes=L.map(f=>{FO.fid=f.id;const h=RENDER.gfolha(),i=h.indexOf('<div><div class="relCab">'),j=h.lastIndexOf('<p class="note">');return i<0?'':h.slice(i,j>i?j:h.lastIndexOf('</section>'))});FO.fid=TODOS_F;
-    return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtT}${filtroHtml('func','Funcionário','Todos')}</div>${botoesExp()}
+    FO._rec=true;const partes=L.map(f=>{FO.fid=f.id;const h=RENDER.gfolha(),i=h.indexOf('<div><div class="relCab">'),j=h.lastIndexOf('<p class="note">');return i<0?'':h.slice(i,j>i?j:h.lastIndexOf('</section>'))});FO._rec=false;FO.fid=TODOS_F;
+    return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtT}${filtroHtml('func','Funcionário',txtMulti(foSel(),opsFuncsBase(),'Funcionário'))}</div>${botoesExp()}
       <p class="note">${L.length} funcionário(s). PDF, Foto e Excel trazem a folha de todos de uma vez (no PDF, um por página). Para editar, escolha o funcionário.</p>
       ${partes.map(h=>`<div class="folhaTodos">${h.replace(/data-a="fDia"/g,'')}</div>`).join('')}</section>`}
   const f=FO.fid?db.funcs[FO.fid]:null;const filtF=`${fazendas().length>1?filtroHtml('fazenda','Local',txtMulti(FO.fazendas,ops(fazendas()),'Local')):''}${filtroHtml('setor','Setor',txtMulti(FO.setores,ops(setores()),'Setor'))}`;
-  if(!f)return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${fo.length?filtroHtml('func','Funcionário','<span class="vazio">Selecione</span>'):''}</div><div class="vazioMsg">${fo.length?'Selecione o funcionário para ver os pontos do mês.':'Nenhum funcionário neste filtro.'}</div></section>`;
+  if(!f)return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${fo.length?filtroHtml('func','Funcionário',txtMulti(foSel(),opsFuncsBase(),'Funcionário')):''}</div><div class="vazioMsg">${fo.length?'Selecione o funcionário para ver os pontos do mês.':'Nenhum funcionário neste filtro.'}</div></section>`;
   if(!marcaPonto(f)){const F=resumoFixo(f,FO.mes);
     const edF=FO.edFx===f.id+'|'+FO.mes;
-    return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',esc(f.nome))}</div>${botoesExp()}
+    return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',txtMulti(foSel(),opsFuncsBase(),'Funcionário'))}</div>${botoesExp()}
     ${edF?`<button class="verde" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="amarelo" data-a="fxEd">✏️ Editar os dias</button>`}
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · ${diarista(f)?'Diarista':'Salário fixo'} · dias trabalhados</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Situação</th><th>Obs.</th></tr></thead><tbody>
@@ -824,7 +829,7 @@ RENDER.gfolha=()=>{
     <div class="resumo"><div><small>Dias completos</small><b class="pos">${F.t.comp}</b></div><div><small>Meios dias</small><b>${F.t.meio}</b></div><div><small>Faltas</small><b class="${F.t.falta?'neg':''}">${F.t.falta}</b></div><div><small>Sem lançamento</small><b class="${F.t.sem?'neg':''}">${F.t.sem}</b></div><div><small>Total de dias trabalhados</small><b>${nDia(F.t.dias)}</b></div></div>
     <p class="note">Meio dia conta ½ dia.${autoTrab(f)?' Dias em cor clara foram marcados automaticamente.':''} ${edF?'Toque no dia para trocar: Dia completo → Meio dia → Faltou. Em ✏️ abre o quadro do dia.':'Toque em ✏️ Editar os dias para alterar.'}</p></section>`}
   const t=resumoMes(f.id,FO.mes),edH=FO.edFx===f.id+'|'+FO.mes;
-  return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',esc(f.nome))}</div>${botoesExp()}
+  return `<section class="panel"><div class="filtros">${navMes(FO.mes)}${filtF}${filtroHtml('func','Funcionário',txtMulti(foSel(),opsFuncsBase(),'Funcionário'))}</div>${botoesExp()}
     ${edH?`<button class="verde" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="amarelo" data-a="fxEd">✏️ Editar os dias</button>`}
     <div><div class="relCab">${esc(f.nome)} · ${mesNome(FO.mes)}<small>${esc(fz(f))} · ${esc(st(f))} · Folha de ponto</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Entrada</th><th class="c">Alm.<br>início</th><th class="c">Alm.<br>fim</th><th class="c">Saída</th><th class="c">Trab.</th><th class="c">Extra</th><th>Obs.</th></tr></thead><tbody>
@@ -855,8 +860,8 @@ async function acaoFolha(a,b){
   if(a==='mPasso'){FO.mes=somaMes(FO.mes,Number(b.dataset.n));render();return}
   if((a==='fAbrir'||a==='fSeta')&&b.dataset.f!=='func'){const k=b.dataset.f==='fazenda'?'fazendas':'setores',O=ops(k==='fazendas'?fazendas():setores());
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:FO[k],multi:true,muda:s=>{FO[k]=s;renderManter()}});else{setaMulti(FO[k],O,Number(b.dataset.n));render()}return}
-  if(a==='fAbrir'){abrirLista({alvo:b.closest('.fCaixa'),ops:opsFuncs(),sel:FO.fid,muda:v=>{FO.fid=v;render()}});return}
-  if(a==='fSeta'){const o=opsFuncs().map(x=>x[0]);let i=o.indexOf(FO.fid)+Number(b.dataset.n);if(i<0)i=o.length-1;if(i>=o.length)i=0;FO.fid=o[i];render();return}
+  if(a==='fAbrir'){abrirLista({alvo:b.closest('.fCaixa'),ops:opsFuncsBase(),sel:foSel(),multi:true,muda:s=>{FO.fns=s;foSync();renderManter()}});return}
+  if(a==='fSeta'){setaMulti(foSel(),opsFuncsBase(),Number(b.dataset.n));foSync();render();return}
   if(a==='exp'){exportarFolha(b.dataset.v);return}
   if(a==='fxEd'){if(!await liberarEdicao())return;FO.edFx=FO.fid+'|'+FO.mes;render();return}
   if(a==='fxFim'){FO.edFx=null;render();concluirEnvio();return}
@@ -907,7 +912,7 @@ function acaoRel(a,b){
     if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:RE[k],multi:true,muda:s=>{RE[k]=s;renderManter()}});else{setaMulti(RE[k],O,Number(b.dataset.n));render()}return}
   if(a==='ord'){ordenar(RE.ord,b.dataset.k);render();return}
   if(a==='exp'){exportarRel(b.dataset.v);return}
-  if(a==='rFunc'){FO.fid=b.dataset.f;FO.mes=RE.mes;irVoltando('gfolha')}
+  if(a==='rFunc'){foUm(b.dataset.f);FO.mes=RE.mes;irVoltando('gfolha')}
 }
 
 /* =====================================================================
@@ -1057,7 +1062,7 @@ function acaoFa(a,b){
   if(a==='exp'){exportarFa(b.dataset.v);return}
   if(a==='faOk'){const d=b.dataset.d,f=b.dataset.f,id='conf-'+d+'|'+f;if(confDia(d,f))excluirReg('cad',id);else salvarReg('cad',{id,tipo:'conf',data:d,func:f});const y=window.scrollY;render();window.scrollTo(0,y);return}
   if(a==='faDias'){verFaltasDe(b.dataset.f);return}
-  if(a==='faFunc'){FO.fid=b.dataset.f;FO.mes=FA.mes;FO.fazendas=null;FO.setores=null;irVoltando('gfolha')}
+  if(a==='faFunc'){foUm(b.dataset.f);FO.mes=FA.mes;FO.fazendas=null;FO.setores=null;irVoltando('gfolha')}
 }
 /* dias de um funcionário (faltas, atestados, férias, folgas e em branco), com o motivo (observação) e o OK de conferido */
 function verFaltasDe(fid){const f=db.funcs[fid];
@@ -1069,7 +1074,7 @@ function verFaltasDe(fid){const f=db.funcs[fid];
   janela(html(),(j,fechar)=>{const redes=()=>{const sc=j.scrollTop;j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar;j.scrollTop=sc};
     j.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;
       if(b.dataset.v==='ok'){const d=b.dataset.d,id='conf-'+d+'|'+fid;if(confDia(d,fid))excluirReg('cad',id);else salvarReg('cad',{id,tipo:'conf',data:d,func:fid});redes();render();return}
-      if(b.dataset.v==='folha'){fechar();FO.fid=fid;FO.mes=FA.mes;FO.fazendas=null;FO.setores=null;irVoltando('gfolha',()=>verFaltasDe(fid))}})})}
+      if(b.dataset.v==='folha'){fechar();foUm(fid);FO.mes=FA.mes;FO.fazendas=null;FO.setores=null;irVoltando('gfolha',()=>verFaltasDe(fid))}})})}
 function exportarFa(tipo){const R=linhasFa(),S=resumoFa(R);if(!R.length){toast('Nada neste filtro');return}const per=FA.dia?dB(FA.dia):mesTxt(FA.mes);const nome=`Faltas e em branco ${per.replace(/\//g,'-')}`;
   const vis=SITF.filter(([k])=>FA.sits.has(k)),T={tot:0};vis.forEach(([k])=>T[k]=0);S.forEach(t=>{vis.forEach(([k])=>T[k]+=t[k]);T.tot+=t.tot});
   if(tipo==='xls')return gExcel(nome,[['Resumo',['Nome','Local','Setor',...vis.map(x=>x[1]),'Total'],[...S.map(t=>[{v:t.f.nome},{v:fzC(t.f)},{v:st(t.f)},...vis.map(([k])=>({v:t[k],s:4})),{v:t.tot,s:4}]),[{v:'TOTAL',s:9},{v:'',s:9},{v:'',s:9},...vis.map(([k])=>({v:T[k],s:7})),{v:T.tot,s:7}]],[30,18,18,...vis.map(()=>11),10]],
@@ -1279,7 +1284,7 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
         if(op==='V'){abrirTec({tipo:'num',moeda:true,tit:nm+' (R$)',valor:L[i].v||0,alvo:b,ok:v=>{L[i].v=v>0?v:0;redes()}});return}}
       if(k==='gDia'){trocaDiaFixo(f,b.dataset.d);redes();return}
       if(k==='foto'){fotoAcerto(calcR());return}
-      if(k==='folha'){fechar();FO.fid=fid;FO.mes=AC.mes;FO.fazendas=null;FO.setores=null;irVoltando('gfolha',()=>verAcerto(fid));return}
+      if(k==='folha'){fechar();foUm(fid);FO.mes=AC.mes;FO.fazendas=null;FO.setores=null;irVoltando('gfolha',()=>verAcerto(fid));return}
       if(k==='c'){janela(`<h3>Cancelar a folha?</h3><p class="note">Deseja realmente cancelar? O que foi alterado nesta folha <b>não será salvo</b>.</p><div class="jBtns"><button data-q="n">Não, voltar</button><button class="vermelho" data-q="s">Sim, cancelar</button></div>`,(q,fq)=>q.addEventListener('click',ev=>{const t=ev.target.closest('[data-q]');if(!t)return;fq();if(t.dataset.q==='s')fechar()}));return}
       if(k==='s'){if(pagoDe(R)&&!R.difDest&&difR()){perguntaDif(salvar);return}salvar()}
     })})}
