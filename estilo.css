@@ -584,5 +584,5 @@ table.fixNome th:first-child,table.fixNome td:first-child{position:sticky;left:0
 table.fixNome thead th:first-child{z-index:21}
 
 /* v240: Ponto/Fixo/Diária: os 3 tipos na mesma linha */
-.ptTres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}html body .ptTres button{width:100%;min-width:0;margin:0;padding:10px 2px;border-radius:999px;border:2px solid #dfe5ea;background:#fff;font-weight:700;font-size:clamp(.62rem,2.7vw,.9rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0}
+.ptTres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}html body .ptTres button{width:100%;min-width:0;margin:0;padding:10px 2px;border-radius:999px;border:2px solid #dfe5ea;background:#fff;font-weight:700;font-size:clamp(.62rem,2.7vw,.9rem);white-space:normal;line-height:1.15;min-height:0}
 html body .ptTres button.sel{background:var(--accent);border-color:var(--accent);color:#fff}

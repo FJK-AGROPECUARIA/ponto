@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='244';
+const VERSAO='245';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1505,11 +1505,11 @@ function novoCad(tipo,depois){const salvaN=n=>{n=(n||'').trim();if(!n)return;
   const ja=vivos('cad').find(c=>c.tipo===tipo&&c.nome.toLowerCase()===n.toLowerCase());if(ja){depois&&depois(ja.nome);return}
   salvarReg('cad',{id:uid(),tipo,nome:n});depois&&depois(n)};
   /* v235: local novo já abre com as mesmas opções do cadastro de local (jornada padrão ou própria) */
-  if(tipo==='fazenda'){let nome='',modo='',pt='reg';const J=Object.assign({},(({ent,almI,almF,sai,saiSab})=>({ent,almI,almF,sai,saiSab}))(cfg()));
+  if(tipo==='fazenda'){try{jorMigrarPad()}catch(e){}let nome='',modo=(jorBase()||{}).id||'',pt='reg';const J=Object.assign({},(({ent,almI,almF,sai,saiSab})=>({ent,almI,almF,sai,saiSab}))(cfg()));
     const JN={ent:'Entrada',almI:'Saída pro almoço',almF:'Volta do almoço',sai:'Saída',saiSab:'Saída no sábado'};
     const html=()=>`<h3>Novo local</h3><div><span class="rot">Nome</span><input type="text" class="campo ncIn" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" value="${esc(nome)}"></div>
       <div class="quadro"><span class="rot">Jornada deste local</span>${jorChips(modo,'jm')}
-      ${modo==='own'?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:modo?`<p class="note">${jorTxt(jorDe(modo))}</p>`:`<p class="note">Usa a jornada ${esc(jorPadNome())}: ${jorTxt(cfg())}.</p>`}</div>
+      ${modo==='own'?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:modo?`<p class="note">${jorTxt(jorDe(modo))}</p>`:`<p class="note">Escolha a jornada deste local.</p>`}</div>
       ${ptChips(pt)}
       <div class="jBtns"><button data-x="c">Cancelar</button><button class="primary" data-x="s">Salvar</button></div>`;
     janela(html(),(j,fq)=>{const liga=()=>{const i=j.querySelector('.ncIn');i.oninput=()=>{nome=i.value};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}}};
@@ -1520,6 +1520,7 @@ function novoCad(tipo,depois){const salvaN=n=>{n=(n||'').trim();if(!n)return;
         if(k==='jh'){const hk=x.dataset.k;abrirTec({tipo:'hora',tit:JN[hk],valor:J[hk],alvo:x,ok:v=>{if(v&&v!=='-'){J[hk]=v;redes()}}});return}
         if(k==='c'){fq();return}
         if(k==='s'){const n=String(nome||'').trim().toUpperCase();if(!n){toast('Informe o nome do local');return}
+          if(!modo){toast('Escolha a jornada do local');return}
           if(modo==='own'&&!(min(J.ent)<min(J.almI)&&min(J.almI)<min(J.almF)&&min(J.almF)<min(J.sai)&&min(J.saiSab)>min(J.ent))){toast('Confira os horários da jornada (em ordem)');return}
           const ja=vivos('cad').find(c=>c.tipo==='fazenda'&&c.nome.toLowerCase()===n.toLowerCase());if(ja){toast('Já existe um local com esse nome');return}
           const r={id:uid(),tipo:'fazenda',nome:n,ponto:pt};if(modo==='own')r.jor=Object.assign({},J);else if(modo)r.jorId=modo;salvarReg('cad',r);fq();depois&&depois(n)}})});return}
@@ -1545,15 +1546,14 @@ function jorMigrar(){if(jornadas().length)return false;const ops=[],fun=[];
   Object.keys(E).forEach((k,i)=>{const [en,sa]=k.split('|'),j={id:uid(),tipo:'jornada',nome:'VIGIA '+en+'–'+sa,esc:{tipo:'12x36',ent:en,sai:sa}};ops.push(j);E[k].forEach(f=>fun.push(Object.assign({},f,{jorId:j.id})))});
   if(!ops.length&&!fun.length)return false;if(ops.length)salvarVarios('cad',ops);if(fun.length)salvarVarios('funcs',fun);return true}
 const jorHor=c=>c.esc?`<b>🌙 ${c.esc.ent} às ${c.esc.sai}</b><small>escala · só entrada e saída</small>`:`<b>${c.jor.ent}–${c.jor.almI} · ${c.jor.almF}–${c.jor.sai}</b><small>sábado ${c.jor.ent}–${c.jor.saiSab}</small>`;
-RENDER.gjor=()=>{if(!RENDER.gjor._mig){RENDER.gjor._mig=true;try{if(jorMigrar())setTimeout(render,50)}catch(e){}}
+RENDER.gjor=()=>{if(!RENDER.gjor._mig){RENDER.gjor._mig=true;try{const a=jorMigrar(),b=jorMigrarPad();if(a||b)setTimeout(render,50)}catch(e){}}
   const o=JA.ord,L=jornadas().map(c=>{const u=jorUso(c.id);return {c,nl:u.loc.length,nf:u.fun.length,loc:u.loc}});
   L.sort((x,y)=>((x.c.esc?1:0)-(y.c.esc?1:0))||(o.k==='nf'?x.nf-y.nf||ordPt(x.c.nome,y.c.nome):o.k==='nl'?x.nl-y.nl||ordPt(x.c.nome,y.c.nome):ordPt(x.c.nome,y.c.nome))*o.d);
-  const cp=cfg(),nPad=funcs().filter(f=>f.ativo!==false&&!f.jorId&&!f.escala&&!jorLocal(fz(f))).length,lPad=fazendas().filter(n=>!/^Sem /.test(n)&&!jorLocal(n)).length;
   return `<section class="panel"><div class="btsFunc"><button class="verde" data-a="jorNovo">＋ Nova jornada</button></div>
     <div class="tablebox"><table class="tFa"><thead><tr>${th('Jornada','nome',o)}<th class="c">Horário</th>${th('Locais','nl',o,'c')}${th('Funcionários','nf',o,'c')}</tr></thead><tbody>
-    <tr data-a="jorPad" style="cursor:pointer"><td><b>${esc(jorPadNome())}</b><small>padrão do sistema · toque para editar</small></td><td class="c">${jorHor({jor:cp})}</td><td class="c">${lPad}</td><td class="c">${nPad}</td></tr>
+
     ${L.map(x=>`<tr data-a="jorEd" data-id="${x.c.id}" style="cursor:pointer"><td><b>${esc(x.c.nome)}</b></td><td class="c">${jorHor(x.c)}</td><td class="c">${x.c.esc?'—':x.nl+(x.nl?`<small>${esc(x.loc.join(', '))}</small>`:'')}</td><td class="c">${x.nf}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">Toque para editar. No cadastro do local escolha a jornada do local; no funcionário, ele segue a do local ou escolhe outra (inclusive escala de vigia). Alterando aqui, muda em todos que usam.</p></section>`};
+    <p class="note">Toque para editar. Cada local tem a sua jornada (cadastro do local); o funcionário novo já vem com a do local e pode trocar para outra (inclusive escala de vigia). Alterando aqui, muda em todos que usam.</p></section>`};
 async function acaoJor(a,b){if(a==='ord'){ordenar(JA.ord,b.dataset.k);render();return}
   if(a==='jorNovo'){formJor(null,()=>render());return}
   if(a==='jorPad'){if(!await liberarEdicao())return;formJorPad();return}
@@ -1595,8 +1595,14 @@ function formJor(id,depois){const c0=id&&db.cad[id],JN={ent:'Entrada',almI:'Saí
         salvarReg('cad',r);if(c0&&ehEsc){const fs=funcs().filter(f=>f.jorId===id&&f.escala&&(f.escala.ent!==ES.ent||f.escala.sai!==ES.sai));if(fs.length)salvarVarios('funcs',fs.map(f=>Object.assign({},f,{escala:Object.assign({},f.escala,{ent:ES.ent,sai:ES.sai})})))}
         fq();depois&&depois(r.id)}})})}
 /* escolha da jornada no local (padrão / jornada cadastrada / própria) */
-const jorChips=(modo,dataX)=>`<div class="chips"><button data-x="${dataX}" data-m="" class="${modo===''?'sel':''}">${esc(jorPadNome())}</button>${jornadasN().map(c=>`<button data-x="${dataX}" data-m="${c.id}" class="${modo===c.id?'sel':''}">🕐 ${esc(c.nome)}</button>`).join('')}<button data-x="${dataX}" data-m="own" class="${modo==='own'?'sel':''}">Jornada própria</button><button data-x="${dataX}" data-m="nova" class="jorNovaBt">＋ Nova jornada</button></div>`;
-RENDER.gfaz=()=>telaCadT('fazenda');RENDER.gset=()=>telaCadT('setor');
+const jorChips=(modo,dataX)=>`<div class="chips">${jornadasN().map(c=>`<button data-x="${dataX}" data-m="${c.id}" class="${modo===c.id?'sel':''}">🕐 ${esc(c.nome)}</button>`).join('')}${modo==='own'?`<button data-x="${dataX}" data-m="own" class="sel">Jornada própria</button>`:''}<button data-x="${dataX}" data-m="nova" class="jorNovaBt">＋ Nova jornada</button></div>`;
+/* v245: não existe mais "padrão do sistema": a jornada das Configurações vira uma jornada normal do cadastro e todo local tem a sua */
+const jorBase=()=>jornadasN().find(c=>c.orig==='cfg')||jornadasN()[0]||null;
+function jorMigrarPad(){let base=jornadasN().find(c=>c.orig==='cfg');const semJ=fazendas().filter(n=>!/^Sem /.test(n)&&!jorLocal(n));if(base||!semJ.length&&jornadasN().length)return false;const ops=[];
+  if(!base){const c=cfg();base={id:uid(),tipo:'jornada',orig:'cfg',nome:String(c.jorNome||('JORNADA '+c.ent+'–'+c.sai)).toUpperCase(),jor:{ent:c.ent,almI:c.almI,almF:c.almF,sai:c.sai,saiSab:c.saiSab}};ops.push(base)}
+  semJ.forEach(n=>{const cs=vivos('cad').filter(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(n));if(cs.length)cs.forEach(c=>ops.push(Object.assign({},c,{jorId:base.id})));else ops.push({id:uid(),tipo:'fazenda',nome:n,jorId:base.id})});
+  salvarVarios('cad',ops);return true}
+RENDER.gfaz=()=>{if(!RENDER.gfaz._mig){RENDER.gfaz._mig=true;try{if(jorMigrarPad())setTimeout(render,50)}catch(e){}}return telaCadT('fazenda')};RENDER.gset=()=>telaCadT('setor');
 async function acaoCad(a,b){const tipo=tipoCad();
   if(a==='ord'){ordenar(CA[tipo].ord,b.dataset.k);render();return}
   if(a==='cadNovo'){novoCad(tipo,()=>render());return}
@@ -1605,12 +1611,13 @@ async function acaoCad(a,b){const tipo=tipoCad();
 function editarCad(tipo,nome){const campo=tipo==='fazenda'?'fazenda':'setor',usados=funcs().filter(f=>f[campo]===nome),T=tipo==='fazenda'?'local':'setor';let novo=nome;
   const cL=tipo==='fazenda'?vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(nome)&&(c.jor||c.jorId)):null,id0=cL&&jorDe(cL.jorId)?cL.jorId:'',j0=cL&&!id0?cL.jor||null:null;
   const cR=tipo==='fazenda'?vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(nome)&&c.ponto):null,pt0=cR&&cR.ponto?cR.ponto:'reg';let pt=pt0;
-  let modo=id0||(j0?'own':''),J=Object.assign({},(({ent,almI,almF,sai,saiSab})=>({ent,almI,almF,sai,saiSab}))(cfg()),j0||{});
+  if(tipo==='fazenda')try{jorMigrarPad()}catch(e){}
+  let modo=id0||(j0?'own':'')||(tipo==='fazenda'?(jorBase()||{}).id||'':''),J=Object.assign({},(({ent,almI,almF,sai,saiSab})=>({ent,almI,almF,sai,saiSab}))(cfg()),j0||{});
   const JN={ent:'Entrada',almI:'Saída pro almoço',almF:'Volta do almoço',sai:'Saída',saiSab:'Saída no sábado'};
   const html=()=>`<h3>Editar ${T}</h3><div><span class="rot">Nome</span><button class="campo" data-tec="1" data-x="nome">${esc(novo)}</button></div>
     <p class="note">${usados.length} funcionário(s) neste${tipo==='fazenda'?' local':' setor'}.</p>
     ${tipo==='fazenda'?`<div class="quadro"><span class="rot">Jornada deste local</span>${jorChips(modo,'jm')}
-      ${modo&&modo!=='own'?`<p class="note">${jorTxt(jorDe(modo))}</p>`:modo==='own'?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:`<p class="note">Usa a jornada ${esc(jorPadNome())}: ${cfg().ent}–${cfg().almI} e ${cfg().almF}–${cfg().sai} · sábado até ${cfg().saiSab}.</p>`}</div>`:''}
+      ${modo&&modo!=='own'?`<p class="note">${jorTxt(jorDe(modo))}</p>`:modo==='own'?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:`<p class="note">Escolha a jornada deste local.</p>`}</div>`:''}
     ${tipo==='fazenda'?ptChips(pt):''}
     <div class="jBtns"><button class="vermelho" data-x="e">Excluir</button><button data-x="c">Cancelar</button><button class="primary" data-x="s">Salvar</button></div>`;
   janela(html(),(j,fechar)=>{const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
