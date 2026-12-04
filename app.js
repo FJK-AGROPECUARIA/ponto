@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='241';
+const VERSAO='242';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -73,6 +73,7 @@ const jorDe=id=>{const c=id&&db.cad&&db.cad[id];return c&&!c.del&&c.tipo==='jorn
 const pontoLocal=nome=>{const k=chaveFz(nome||'');const c=Object.values(db.cad||{}).find(x=>x&&!x.del&&x.tipo==='fazenda'&&chaveFz(x.nome)===k&&x.ponto);return c?c.ponto:'reg'};
 const aplicaPontoLocal=(f,nome)=>{const t=pontoLocal(nome);f.ponto=t==='reg';if(t==='diaria')f.tipoPag='diaria';else if(t==='fixo')f.tipoPag='mensal'};
 const ptChips=pt=>`<div class="quadro"><span class="rot">Ponto/Fixo/Diária padrão deste local</span><div class="ptTres"><button data-x="pt" data-m="reg" class="${pt!=='fixo'&&pt!=='diaria'?'sel':''}">🕐 Registro de ponto</button><button data-x="pt" data-m="fixo" class="${pt==='fixo'?'sel':''}">💼 Salário fixo</button><button data-x="pt" data-m="diaria" class="${pt==='diaria'?'sel':''}">📅 Diária</button></div><p class="note" style="margin:4px 0 0">Funcionário novo cadastrado neste local já vem assim (pode trocar no cadastro dele).</p></div>`;
+const jorPadNome=()=>String(cfg().jorNome||'Padrão do sistema').toUpperCase();
 const jorTxt=j=>j?`${j.ent}–${j.almI} · ${j.almF}–${j.sai} · sáb. até ${j.saiSab}`:'';
 const jorLocal=nome=>{const k=chaveFz(nome||'');const c=Object.values(db.cad||{}).find(x=>x&&!x.del&&x.tipo==='fazenda'&&chaveFz(x.nome)===k&&(x.jor||x.jorId));return c?(jorDe(c.jorId)||c.jor||null):null};
 const cfgF=fid=>{const c=cfg(),f=fid&&db.funcs[fid];if(!f)return c;const j=jorDe(f.jorId)||jorLocal(fz(f));if(!j)return c;JOR_K.forEach(k=>{if(j[k])c[k]=j[k]});return c};
@@ -1507,7 +1508,7 @@ function novoCad(tipo,depois){const salvaN=n=>{n=(n||'').trim();if(!n)return;
     const JN={ent:'Entrada',almI:'Saída pro almoço',almF:'Volta do almoço',sai:'Saída',saiSab:'Saída no sábado'};
     const html=()=>`<h3>Novo local</h3><div><span class="rot">Nome</span><input type="text" class="campo ncIn" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" value="${esc(nome)}"></div>
       <div class="quadro"><span class="rot">Jornada deste local</span>${jorChips(modo,'jm')}
-      ${modo==='own'?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:modo?`<p class="note">${jorTxt(jorDe(modo))}</p>`:`<p class="note">Usa a jornada das Configurações: ${jorTxt(cfg())}.</p>`}</div>
+      ${modo==='own'?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:modo?`<p class="note">${jorTxt(jorDe(modo))}</p>`:`<p class="note">Usa a jornada ${esc(jorPadNome())}: ${jorTxt(cfg())}.</p>`}</div>
       ${ptChips(pt)}
       <div class="jBtns"><button data-x="c">Cancelar</button><button class="primary" data-x="s">Salvar</button></div>`;
     janela(html(),(j,fq)=>{const liga=()=>{const i=j.querySelector('.ncIn');i.oninput=()=>{nome=i.value};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}}};
@@ -1549,7 +1550,7 @@ RENDER.gjor=()=>{if(!RENDER.gjor._mig){RENDER.gjor._mig=true;try{if(jorMigrar())
   const cp=cfg(),nPad=funcs().filter(f=>f.ativo!==false&&!f.jorId&&!f.escala&&!jorLocal(fz(f))).length,lPad=fazendas().filter(n=>!/^Sem /.test(n)&&!jorLocal(n)).length;
   return `<section class="panel"><div class="btsFunc"><button class="verde" data-a="jorNovo">＋ Nova jornada</button></div>
     <div class="tablebox"><table class="tFa"><thead><tr>${th('Jornada','nome',o)}<th class="c">Horário</th>${th('Locais','nl',o,'c')}${th('Funcionários','nf',o,'c')}</tr></thead><tbody>
-    <tr data-ir="ghor" style="cursor:pointer"><td><b>PADRÃO DO SISTEMA</b><small>Configurações › Horários</small></td><td class="c">${jorHor({jor:cp})}</td><td class="c">${lPad}</td><td class="c">${nPad}</td></tr>
+    <tr data-ir="ghor" style="cursor:pointer"><td><b>${esc(jorPadNome())}</b><small>padrão do sistema · toque para editar</small></td><td class="c">${jorHor({jor:cp})}</td><td class="c">${lPad}</td><td class="c">${nPad}</td></tr>
     ${L.map(x=>`<tr data-a="jorEd" data-id="${x.c.id}" style="cursor:pointer"><td><b>${esc(x.c.nome)}</b></td><td class="c">${jorHor(x.c)}</td><td class="c">${x.c.esc?'—':x.nl+(x.nl?`<small>${esc(x.loc.join(', '))}</small>`:'')}</td><td class="c">${x.nf}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">Toque para editar. No cadastro do local escolha a jornada do local; no funcionário, ele segue a do local ou escolhe outra (inclusive escala de vigia). Alterando aqui, muda em todos que usam.</p></section>`};
 async function acaoJor(a,b){if(a==='ord'){ordenar(JA.ord,b.dataset.k);render();return}
@@ -1579,7 +1580,7 @@ function formJor(id,depois){const c0=id&&db.cad[id],JN={ent:'Entrada',almI:'Saí
         salvarReg('cad',r);if(c0&&ehEsc){const fs=funcs().filter(f=>f.jorId===id&&f.escala&&(f.escala.ent!==ES.ent||f.escala.sai!==ES.sai));if(fs.length)salvarVarios('funcs',fs.map(f=>Object.assign({},f,{escala:Object.assign({},f.escala,{ent:ES.ent,sai:ES.sai})})))}
         fq();depois&&depois(r.id)}})})}
 /* escolha da jornada no local (padrão / jornada cadastrada / própria) */
-const jorChips=(modo,dataX)=>`<div class="chips"><button data-x="${dataX}" data-m="" class="${modo===''?'sel':''}">Padrão do sistema</button>${jornadasN().map(c=>`<button data-x="${dataX}" data-m="${c.id}" class="${modo===c.id?'sel':''}">🕐 ${esc(c.nome)}</button>`).join('')}<button data-x="${dataX}" data-m="own" class="${modo==='own'?'sel':''}">Jornada própria</button><button data-x="${dataX}" data-m="nova" class="jorNovaBt">＋ Nova jornada</button></div>`;
+const jorChips=(modo,dataX)=>`<div class="chips"><button data-x="${dataX}" data-m="" class="${modo===''?'sel':''}">${esc(jorPadNome())}</button>${jornadasN().map(c=>`<button data-x="${dataX}" data-m="${c.id}" class="${modo===c.id?'sel':''}">🕐 ${esc(c.nome)}</button>`).join('')}<button data-x="${dataX}" data-m="own" class="${modo==='own'?'sel':''}">Jornada própria</button><button data-x="${dataX}" data-m="nova" class="jorNovaBt">＋ Nova jornada</button></div>`;
 RENDER.gfaz=()=>telaCadT('fazenda');RENDER.gset=()=>telaCadT('setor');
 async function acaoCad(a,b){const tipo=tipoCad();
   if(a==='ord'){ordenar(CA[tipo].ord,b.dataset.k);render();return}
@@ -1594,7 +1595,7 @@ function editarCad(tipo,nome){const campo=tipo==='fazenda'?'fazenda':'setor',usa
   const html=()=>`<h3>Editar ${T}</h3><div><span class="rot">Nome</span><button class="campo" data-tec="1" data-x="nome">${esc(novo)}</button></div>
     <p class="note">${usados.length} funcionário(s) neste${tipo==='fazenda'?' local':' setor'}.</p>
     ${tipo==='fazenda'?`<div class="quadro"><span class="rot">Jornada deste local</span>${jorChips(modo,'jm')}
-      ${modo&&modo!=='own'?`<p class="note">${jorTxt(jorDe(modo))}</p>`:modo==='own'?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:`<p class="note">Usa a jornada das Configurações: ${cfg().ent}–${cfg().almI} e ${cfg().almF}–${cfg().sai} · sábado até ${cfg().saiSab}.</p>`}</div>`:''}
+      ${modo&&modo!=='own'?`<p class="note">${jorTxt(jorDe(modo))}</p>`:modo==='own'?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:`<p class="note">Usa a jornada ${esc(jorPadNome())}: ${cfg().ent}–${cfg().almI} e ${cfg().almF}–${cfg().sai} · sábado até ${cfg().saiSab}.</p>`}</div>`:''}
     ${tipo==='fazenda'?ptChips(pt):''}
     <div class="jBtns"><button class="vermelho" data-x="e">Excluir</button><button data-x="c">Cancelar</button><button class="primary" data-x="s">Salvar</button></div>`;
   janela(html(),(j,fechar)=>{const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
@@ -1763,7 +1764,8 @@ RENDER.gcfg=()=>{const np=pendentes().length;return `<div class="gTiles">
   <button data-ir="gsen" style="--c:#c25e00"><span class="gIc">🔑</span><span>Senhas</span></button>
   <button data-ir="gbak" style="--c:#3b444b"><span class="gIc">💾</span><span>Backup</span></button></div>`};
 RENDER.ghor=()=>{const c=cfg(),hc=(k,t)=>`<div><span class="rot">${t}</span><button class="campo" style="justify-content:center" data-tec="1" data-a="cfgH" data-k="${k}">${c[k]}</button></div>`;
-  return `<section class="panel"><h2>Horário do local</h2>
+  return `<section class="panel"><h2>Jornada padrão</h2>
+    <div><span class="rot">Nome da jornada</span><button class="campo" data-tec="1" data-a="cfgJN">${esc(jorPadNome())}</button></div>
     <div class="g2">${hc('ent','Entrada')}${hc('sai','Saída (seg a sex)')}${hc('almI','Almoço início')}${hc('almF','Almoço fim')}${hc('saiSab','Saída no sábado')}</div>
     <p class="note">Jornada: seg a sex ${hm(jornada('2026-11-23'))} · sábado ${hm(jornada('2026-11-28'))} · domingo e feriado sem jornada.</p></section>
    <section class="panel"><h2>Falta na folha mensal</h2><div class="chips"><button data-a="cfgDSR" data-v="0" class="${c.descDSR!==true?'sel':''}">Só o dia da falta</button><button data-a="cfgDSR" data-v="1" class="${c.descDSR===true?'sel':''}">Dia + DSR e feriado da semana</button></div>
@@ -1854,6 +1856,7 @@ function ppEscolher(id){const ap=db.aparelhos[id];if(!ap)return;const pp=db.cad[
       if(q==='s'){const c=acessoDe(id),r=Object.assign({id:'perm-'+id,tipo:'perm',disp:id,fazendas:null},pv||{},{reg:pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest:pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,pess:[...pess].filter(x=>db.funcs[x]&&marcaPonto(db.funcs[x]))});delete r.del;delete r.soReg;salvarReg('cad',r);fq();aplicaSoRegistro();const y=window.scrollY;render();window.scrollTo(0,y)}})})}
 async function acaoCfg(a,b){
   if(!await liberarEdicao())return;const c=cfg();
+  if(a==='cfgJN'){abrirTec({tipo:'abc',tit:'Nome da jornada padrão',valor:c.jorNome||'',alvo:b,ok:v=>{v=String(v||'').trim().toUpperCase();salvarReg('cfg',Object.assign(c,{jorNome:v}));render()}});return}
   if(a==='cfgDSR'){salvarReg('cfg',Object.assign(c,{descDSR:b.dataset.v==='1'}));render();return}
   if(a==='cfgBF'){salvarReg('cfg',Object.assign(c,{brancoFalta:b.dataset.v==='1'}));render();return}
   if(a==='cfgH'){const k=b.dataset.k;abrirTec({tipo:'hora',tit:'Horário',valor:c[k],alvo:b,validar:v=>k==='saiSab'?(min(v)<=min(c.ent)?'A saída do sábado tem que ser depois da entrada':''):validaOrdem({ent:c.ent,almI:c.almI,almF:c.almF,sai:c.sai,[k]:''},k,v),ok:v=>{if(!v)return;salvarReg('cfg',Object.assign(c,{[k]:v}));render()}})}
