@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='196';
+const VERSAO='197';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2007,12 +2007,19 @@ function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); /
     if(img){const q=ler(K_FOTOS,{});q[fotoId]=img;gravar(K_FOTOS,q)}
     p[k]=hora;if(p.sit&&p.sit!=='feriado')p.sit='';const obsB=String(PP.obs||'').trim();if(obsB)p.obs=(p.obs?p.obs+' · ':'')+PP_ETN[k]+': '+obsB;PP.obs='';
     p.bat=Object.assign({},p.bat||{});p.bat[k]={t:quando.toISOString(),foto:fotoId,loc:loc||null,ap:disp?disp.nome:'',dev:infoAparelho()};if(obsB)p.bat[k].obs=obsB;
-    salvarReg('pontos',p);enviarFotos();render();
+    salvarReg('pontos',p);enviarFotos();render();ppAgendaVolta();
     janela(`<div class="ppOk"><div class="ppOkIc">✅</div><b>${esc(PP_ETN[k])} registrada</b><div class="ppOkH">${hora}</div><span>${esc(f.nome)} · ${SEM[dow(dia)]} ${dB(dia)}</span>${obsB?`<span>📝 ${esc(obsB)}</span>`:''}${comFoto&&!img?'<span class="neg">📷 A foto não foi salva</span>':''}</div><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,fq)=>j.querySelector('[data-j=ok]').onclick=fq,true)};
   if(!comFoto){vai(null);return}
   inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','user');inp.style.display='none';document.body.appendChild(inp);
   inp.onchange=()=>{const file=inp.files&&inp.files[0];inp.remove();if(!file)return;vai(file)};
   inp.click()}
+/* v197: aparelho com mais de um funcionário: ao tocar no nome pede a senha (3 primeiros números do CPF, se tiver CPF cadastrado);
+   botão para voltar à lista; 15 segundos depois de bater o ponto volta sozinho para a lista */
+function ppPedeSenha(f,ok){const c3=soDig((f&&f.cpf)||'').slice(0,3);if(!f||c3.length<3||ppLiberados().length<2){ok();return}
+  janela(`<h3>🔒 ${esc(f.nome)}</h3><p class="note">Digite a senha: os 3 primeiros números do seu CPF.</p><button class="campo ppPin" data-x="pin"><span class="vazio">Senha</span></button><div class="jBtns"><button data-j="c" class="btCancelar">Cancelar</button></div>`,(j,fq)=>{
+    const b=j.querySelector('[data-x=pin]'),abre=()=>abrirTec({tipo:'num',tit:'Senha · 3 primeiros números do CPF',valor:'',alvo:b,validar:v=>String(v).replace(/\D/g,'')===c3?'':'Senha incorreta',ok:()=>{fq();ok()}});
+    b.onclick=abre;j.querySelector('[data-j=c]').onclick=()=>{fecharTec();fq()};setTimeout(abre,150)})}
+function ppAgendaVolta(){clearTimeout(PP.tVolta);if(ppLiberados().length<2)return;PP.tVolta=setTimeout(()=>{if(tela!=='pess'||!PP.fid)return;fecharTudo();PP.fid=null;render()},15000)}
 /* tela do ponto pessoal: bem simples, botões grandes */
 TELAS.pess={tit:'Ponto pessoal',ic:'⏱️',pai:'inicio'};
 TELAS.gpess={tit:'Pontos pessoais',ic:'⏱️',pai:'gest'};
@@ -2022,7 +2029,7 @@ RENDER.pess=()=>{const L=ppLiberados();if(!L.length)return `<section class="pane
   const f=db.funcs[PP.fid],d=hoje(),p=ponto(d,f.id)||{},prox=ppProximas(p),po=ponto(somaDias(d,-1),f.id)||{},sols=[...((p.bat&&p.bat.sol)||[]).map(s=>Object.assign({dia:'Hoje'},s))]; // v143: só as do dia
   const cel=k=>{const v=p[k]&&p[k]!=='-'?p[k]:'',b=p.bat&&p.bat[k];return `<div class="ppEt ${v?'ok':''}"><span>${PP_ETAPAS.find(e=>e[0]===k)[2]} ${PP_ETN[k]}</span><b>${v||((k==='almI'||k==='almF')&&!p.almI&&p.sai?'padrão':'—')}</b>${v&&b?'<small>📷📍</small>':''}</div>`};
   return `<section class="panel ppTela">
-    ${L.length>1?`<button class="ppTroca" data-pp="trocar">👤 ${esc(f.nome)} · trocar</button>`:`<div class="ppQuem">👤 ${esc(f.nome)}</div>`}
+    ${L.length>1?`<button class="ppVoltaLista" data-pp="trocar">◀ Voltar para a lista de funcionários</button><div class="ppQuem">👤 ${esc(f.nome)}</div>`:`<div class="ppQuem">👤 ${esc(f.nome)}</div>`}
     ${!prox.length&&p.ent?`<div class="ppData">${SEM[dow(d)]} ${dB(d)}</div>`:`<div class="ppRel"><span id="ppRel">${hmAgora()}</span><small>${SEM[dow(d)]} ${dB(d)}</small></div>`}
     ${p.sit&&!p.ent?`<p class="ppAvi">Hoje está lançado como <b>${esc(SITN[p.sit]||p.sit)}</b>.</p>`:''}
     <div class="ppBotoes">${prox.map(k=>`<button class="ppBater ${k==='sai'?'fim':k==='ent'?'ini':'alm'}" data-pp="bater" data-k="${k}">${PP_FOTO(k)?'📸':k==='almI'?'🍽':'🔙'} ${k==='ent'?'BATER ENTRADA':k==='almI'?'SAIR PARA O ALMOÇO':k==='almF'?'VOLTEI DO ALMOÇO':'BATER SAÍDA FINAL'}</button>`).join('')}
@@ -2037,8 +2044,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!
 setInterval(()=>{const el=document.getElementById('ppRel');if(el)el.textContent=hmAgora()},5000);
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains('ppObsB'))return;PP.obs=t.value;t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!b||tela!=='pess')return;const k=b.dataset.pp;
-  if(k==='quem'){PP.fid=b.dataset.f;render();return}
-  if(k==='trocar'){PP.fid=null;render();return}
+  if(k==='quem'){const fid=b.dataset.f;ppPedeSenha(db.funcs[fid],()=>{PP.fid=fid;render()});return}
+  if(k==='trocar'){clearTimeout(PP.tVolta);PP.fid=null;render();return}
   if(k==='bater'){ppBater(PP.fid,b.dataset.k);return}
   if(k==='erro'){const fid=PP.fid;let dia=hoje(),et='',txt='';const ont=somaDias(hoje(),-1);
     const html=()=>`<h3>📝 Avisar ao administrador</h3>
