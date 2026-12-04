@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='251';
+const VERSAO='252';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1468,10 +1468,10 @@ RENDER.gfunc=()=>{
   const stOps=[['ativo','Ativos'],['inativo','Inativos']];
   const L0=funcs().filter(f=>FZ.has(fz(f))&&SE.has(st(f))&&FU.status.has(f.ativo===false?'inativo':'ativo')),fOps=L0.slice().sort((a,b)=>ordPt(a.nome,b.nome)).map(f=>[f.id,f.nome]),FN=filtroSet(FU,'funcs',fOps.map(o=>o[0]));FU._fOps=fOps; // v152: filtro de funcionário (encadeado)
   const L=L0.filter(f=>FN.has(f.id));
-  const o=FU.ord,v=f=>o.k==='tipo'?(diarista(f)?'1':'0')+f.nome:o.k==='setor'?st(f)+f.nome:o.k==='fazenda'?fz(f)+st(f)+f.nome:o.k==='ponto'?(f.ponto===false?'1':'0')+f.nome:o.k==='avis'?(f.avisar===false?'1':'0')+f.nome:o.k==='fb'?(f.faltaBanco?'1':'0')+f.nome:o.k==='ativo'?(f.ativo===false?'1':'0')+f.nome:o.k==='cpf'?(f.cpf?'0'+f.cpf:'1')+f.nome:o.k==='inss'?(descInss(f)?'0':'1')+f.nome:f.nome;L.sort((a,b)=>(o.k==='sal'?(a.sal||0)-(b.sal||0)||ordPt(a.nome,b.nome):ordPt(v(a),v(b)))*o.d);const vFz=fazendas().length>1;
+  const o=FU.ord,v=f=>o.k==='tipo'?(diarista(f)?'1':'0')+f.nome:o.k==='setor'?st(f)+f.nome:o.k==='fazenda'?fz(f)+st(f)+f.nome:o.k==='ponto'?(f.ponto===false?'1':'0')+f.nome:o.k==='jor'?jorFuncNome(f)+f.nome:o.k==='avis'?(f.avisar===false?'1':'0')+f.nome:o.k==='fb'?(f.faltaBanco?'1':'0')+f.nome:o.k==='ativo'?(f.ativo===false?'1':'0')+f.nome:o.k==='cpf'?(f.cpf?'0'+f.cpf:'1')+f.nome:o.k==='inss'?(descInss(f)?'0':'1')+f.nome:f.nome;L.sort((a,b)=>(o.k==='sal'?(a.sal||0)-(b.sal||0)||ordPt(a.nome,b.nome):ordPt(v(a),v(b)))*o.d);const vFz=fazendas().length>1;
   return `<section class="panel"><div class="filtros">${filtroHtml('status','Situação',txtMulti(FU.status,stOps,'Situação'))}${fazendas().length>1?filtroHtml('fazenda','Local',txtMulti(FZ,ops(locaisEm(SE)),'Local')):''}${filtroHtml('setor','Setor',txtMulti(SE,ops(setoresEm(FZ)),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FN,fOps,'Funcionário'))}</div>
     <div class="btsFunc"><button class="verde fNovo" data-a="novoF">＋ Novo</button>${FU.ed?`<button class="verde uEdBt" data-a="fEdFim">🔒 Concluir edição</button>`:`<button class="amarelo uEdBt" data-a="fEd">✏️ Editar</button>`}</div>
-    ${L.length?`<div class="tablebox"><table class="tFa tFunc"><thead><tr>${th('Nome','nome',FU.ord)}${th('CPF','cpf',FU.ord,'c')}${vFz?th('Local','fazenda',FU.ord):''}${th('Setor','setor',FU.ord)}${th('Tipo de pagamento','tipo',FU.ord,'c')}${th('Salário (R$)','sal',FU.ord,'c')}${th('INSS','inss',FU.ord,'c')}${th('Ponto','ponto',FU.ord,'c')}${th('Falta conta','fb',FU.ord,'c')}${th('Aviso','avis',FU.ord,'c')}${th('Situação','ativo',FU.ord,'c')}</tr></thead><tbody>
+    ${L.length?`<div class="tablebox"><table class="tFa tFunc"><thead><tr>${th('Nome','nome',FU.ord)}${th('CPF','cpf',FU.ord,'c')}${vFz?th('Local','fazenda',FU.ord):''}${th('Setor','setor',FU.ord)}${th('Tipo de pagamento','tipo',FU.ord,'c')}${th('Salário (R$)','sal',FU.ord,'c')}${th('INSS','inss',FU.ord,'c')}${th('Tipo','ponto',FU.ord,'c')}${th('Jornada','jor',FU.ord,'c')}${th('Falta conta','fb',FU.ord,'c')}${th('Aviso','avis',FU.ord,'c')}${th('Situação','ativo',FU.ord,'c')}</tr></thead><tbody>
     ${L.map(f=>{const ed=FU.ed,bt=(k,txt,on,cl)=>ed?`<div class="fCaixa fCxT"><button class="fEdB ${cl||''} ${on===false?'off':on?'on':''}" data-a="fCel" data-k="${k}" data-f="${f.id}">${txt}</button></div>`:txt,
       sal=diarista(f)?(f.diaria?`${brl(f.diaria)}<small>por dia</small>`:'<span style="color:#9aa4ab">—</span>'):f.sal?brl(f.sal):'<span style="color:#9aa4ab">—</span>';
       return `<tr ${ed?'':`data-a="edF" data-f="${f.id}" style="cursor:pointer"`}><td class="${ed?'fNomeEd':''}" ${ed?`data-a="edF" data-f="${f.id}" style="cursor:pointer"`:''}><b>${esc(f.nome)}</b></td>
@@ -1479,7 +1479,7 @@ RENDER.gfunc=()=>{
       ${vFz?`<td>${bt('fazenda',esc(fzC(f))||'—',null,'fTx')}</td>`:''}<td>${bt('setor',esc(st(f)),null,'fTx')}</td>
       <td class="c">${bt('tipo',diarista(f)?'📅 Diarista':'💵 Salário mensal',null,'fTx')}</td><td class="c">${ed?`<button class="campo salEd" data-a="fCel" data-k="sal" data-f="${f.id}">${diarista(f)?(f.diaria?brl(f.diaria):'<span class="vazio">0,00</span>'):(f.sal?brl(f.sal):'<span class="vazio">0,00</span>')}</button>`:sal}</td>
       <td class="c"><button class="fEdB fInss ${descInss(f)?'on':'off'}" data-a="fInss" data-f="${f.id}" title="Toque para marcar se desconta INSS">${descInss(f)?'✓ Desconta':'✕ Não'}</button></td>
-      <td class="c">${bt('ponto',f.ponto===false?'💼 Fixo':'🕐 Ponto',null,'fTx')}</td>
+      <td class="c">${bt('ponto',f.ponto===false?'💼 Fixo':'🕐 Ponto',null,'fTx')}</td><td class="c jorC">${jorFuncTxt(f)}</td>
       <td class="c">${bt('fb',f.faltaBanco?'🏦 Banco':'❌ Falta',null,'fTx')}</td>
       <td class="c">${bt('avis',f.avisar===false?'✕':'✓',f.avisar!==false)}</td>
       <td class="c">${bt('ativo',f.ativo===false?(ed?'✕':'<span class="neg">Inativo</span>'):(ed?'✓':'Ativo'),f.ativo!==false)}</td></tr>`}).join('')}</tbody></table></div>
@@ -1540,6 +1540,10 @@ function telaCadT(tipo){const o=CA[tipo].ord,campo=tipo==='fazenda'?fz:st;
     ${L.length?`<div class="tablebox"><table class="tFa"><thead><tr>${th(tipo==='fazenda'?'Local':'Setor','nome',o)}${th('Func.<br>ativos','q',o,'c')}${tipo==='fazenda'?'<th class="c">Jornada</th>':''}</tr></thead><tbody>
     ${L.map(x=>`<tr data-a="cadEd" data-n="${esc(x.n)}" style="cursor:pointer"><td><b>${esc(x.n)}</b></td><td class="c"><button type="button" class="numLk" data-a="verFuncs" data-n="${esc(x.n)}">${x.q}</button>${x.i?` <small>+ ${x.i} inativo(s)</small>`:''}</td>${tipo==='fazenda'?`<td class="c jorC">${pontoCadLocal(x.n).pt==='fixo'?`<b>💼 Salário fixo</b><small>sem jornada · ${pontoCadLocal(x.n).pg==='diaria'?'diária':'mensal'}</small>`:(j=>j?`${(c=>c&&jorDe(c.jorId)?`<small>🕐 ${esc(db.cad[c.jorId].nome)}</small>`:'')(vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(x.n)&&c.jorId))}<b>${j.ent}–${j.almI} · ${j.almF}–${j.sai}</b><small>sábado ${j.ent}–${j.saiSab}</small>`:'<span class="note">padrão</span>')(jorLocal(x.n))}</td>`:''}</tr>`).join('')}</tbody></table></div>
     <p class="note">${L.length} ${tipo==='fazenda'?'local(is)':'setor(es)'}. Toque para editar ou excluir (pede a senha de edição).</p>`:'<div class="vazioMsg">Nenhum cadastro.</div>'}</section>`}
+/* v252: jornada do funcionário na lista de Funcionários */
+const jorFuncNome=f=>{if(f.ponto===false)return '~';const ej=escJor(f.jorId);if(ej)return db.cad[f.jorId].nome;if(f.escala&&f.escala.ent)return 'ESCALA '+f.escala.ent+'–'+f.escala.sai;if(jorDe(f.jorId))return db.cad[f.jorId].nome;
+  const c=vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(fz(f))&&c.jorId&&jorDe(c.jorId));return c?db.cad[c.jorId].nome:''};
+const jorFuncTxt=f=>{if(f.ponto===false)return '<span style="color:#8a949c">—</span>';const n=jorFuncNome(f),j=escDe(f.id)?null:cfgF(f.id);return `<b>${esc(n||'—')}</b>${j?`<small>${j.ent}–${j.almI} · ${j.almF}–${j.sai}</small>`:escDe(f.id)?`<small>🌙 ${escDe(f.id).ent} às ${escDe(f.id).sai}</small>`:''}`};
 /* v250: tocar no número de funcionários abre a lista com nome, local e setor */
 function verListaFuncs(tit,L){L=L.slice().sort((a,b)=>ordPt(a.nome,b.nome));
   janela(`<h3>${esc(tit)}</h3><p class="note">${L.length} funcionário(s) ativo(s).</p>${L.length?`<div class="tablebox"><table class="tFa"><thead><tr><th>Nome</th><th>Local</th><th>Setor</th></tr></thead><tbody>${L.map(f=>`<tr><td><b>${esc(f.nome)}</b></td><td>${esc(fz(f))}</td><td>${esc(st(f))}</td></tr>`).join('')}</tbody></table></div>`:''}<div class="jBtns"><button class="btCancV" data-x="c">Fechar</button></div>`,(j,fq)=>{j.querySelector('[data-x=c]').onclick=fq})}
