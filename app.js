@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='222';
+const VERSAO='223';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2172,6 +2172,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!
 });
 /* ---------- Gestão › Pontos pessoais: confere foto e local de cada batida ---------- */
 const ppTem=p=>p&&!p.del&&p.bat&&(PP_ETAPAS.some(e=>p.bat[e[0]])||(p.bat.sol||[]).length);
+/* v223: em Pontos pessoais aparece também o dia de quem usa o ponto pessoal (aparelho só do ponto pessoal), mesmo com horário lançado à mão */
+const ppFuncsPess=()=>{const s=new Set();vivos('cad').forEach(c=>{if(c.tipo!=='perm'||c.inativo)return;const ap=db.aparelhos[c.disp];if(!ap||ap.del)return;const r=c.reg!==undefined?!!c.reg:true,g=c.gest!==undefined?!!c.gest:!c.soReg;if(r||g||c.ver)return;(c.pess||[]).forEach(f=>s.add(f))});return s};
+const ppLista=p=>{if(ppTem(p))return true;if(!p||p.del||!PP_ETAPAS.some(e=>p[e[0]]&&p[e[0]]!=='-'))return false;return (ppLista._s||ppFuncsPess()).has(p.func)};
+const ppComBat=p=>p.bat?p:Object.assign({},p,{bat:{}});
 /* v187: horas extras do dia e batidas que fugiram do padrão (mais de 1 h extra no dia) */
 const ppHE=p=>{const r=calc(p,p.data);return (r.heU||0)+(r.heE||0)};
 function ppFora(p){const o={};if(ppHE(p)<=60)return o;const c=cfgF(p.func),T=10,d=p.data,esp=especial(d)||p.sit==='feriado',sab=dow(d)===6,v=k=>p[k]&&p[k]!=='-'?min(p[k]):null;
@@ -2189,10 +2193,10 @@ document.addEventListener('click',e=>{if(perfil!=='ver')return;const b=e.target.
 /* v215: filtro Dia em Pontos pessoais (Todos ou um dia do mês, com ◀ ▶) */
 const ppDiaOps=()=>[['','Todos'],...diasDoMes(PP.mes).filter(d=>d<=hoje()).reverse().map(d=>[d,`${SEM[dow(d)]} ${dB(d)}`])];
 /* v215: Mês com opção Todos (toque na caixa); abre no mês atual */
-const ppMesOps=()=>[['','Todos'],...[...new Set(vivos('pontos').filter(ppTem).map(p=>p.data.slice(0,7)).concat([mesDe(hoje())]))].sort().reverse().map(m=>[m,mesNome(m)])];
+const ppMesOps=()=>[['','Todos'],...[...new Set((()=>{ppLista._s=ppFuncsPess();const r=vivos('pontos').filter(ppLista);ppLista._s=null;return r})().map(p=>p.data.slice(0,7)).concat([mesDe(hoje())]))].sort().reverse().map(m=>[m,mesNome(m)])];
 const ppNavMes=()=>`<div class="fLin"><span class="fLbl">Mês</span><button class="gSeta" data-a="mPasso" data-n="-1">◀</button><div class="fCaixa fMesCx">${PP.mes!==mesDe(hoje())?`<button class="volHojeP" data-a="mHoje">↺ Mês atual</button>`:''}<button class="campo" data-pg="mAbrir" style="justify-content:center"><span>${PP.mes?mesNome(PP.mes):'Todos'}</span></button></div><button class="gSeta" data-a="mPasso" data-n="1">▶</button></div>`;
 RENDER.gpess=()=>{if(PP.mes==null)PP.mes=mesDe(hoje());if(!PP.mes)PP.dia='';if(PP.dia&&!PP.dia.startsWith(PP.mes))PP.dia='';
-  const base=vivos('pontos').filter(p=>ppTem(p)&&p.data.startsWith(PP.mes)&&(!PP.dia||p.data===PP.dia)&&db.funcs[p.func]&&liberada(fz(db.funcs[p.func])));
+  ppLista._s=ppFuncsPess();const base=vivos('pontos').filter(p=>ppLista(p)&&p.data.startsWith(PP.mes)&&(!PP.dia||p.data===PP.dia)&&db.funcs[p.func]&&liberada(fz(db.funcs[p.func]))).map(ppComBat);ppLista._s=null;
   /* v159: filtros Mês, Fazenda, Setor e Funcionário (encadeados) */
   const fzs=[...new Set(base.map(p=>fz(db.funcs[p.func])))].sort(ordFz),FZ=filtroSet(PP,'fazendas',fzs),b1=base.filter(p=>FZ.has(fz(db.funcs[p.func])));
   const sts=[...new Set(b1.map(p=>st(db.funcs[p.func])))].sort(ordPt),SE=filtroSet(PP,'setores',sts),b2=b1.filter(p=>SE.has(st(db.funcs[p.func])));
@@ -2229,7 +2233,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],
   const k=b.dataset.pg;
   if(k==='st'){PP.st=b.dataset.v;render();return}
   if(k==='mAbrir'){abrirLista({alvo:b.closest('.fCaixa'),ops:ppMesOps(),sel:PP.mes||'',muda:v=>{PP.mes=v;PP.dia='';render()}});return}
-  if(k==='fF'){const ids=[...new Set(vivos('pontos').filter(p=>ppTem(p)&&p.data.startsWith(PP.mes)&&db.funcs[p.func]&&liberada(fz(db.funcs[p.func]))).map(p=>p.func))].sort((a,c)=>db.funcs[a].nome.localeCompare(db.funcs[c].nome));
+  if(k==='fF'){ppLista._s=ppFuncsPess();const ids=[...new Set(vivos('pontos').filter(p=>ppLista(p)&&p.data.startsWith(PP.mes)&&db.funcs[p.func]&&liberada(fz(db.funcs[p.func]))).map(p=>p.func))].sort((a,c)=>db.funcs[a].nome.localeCompare(db.funcs[c].nome));ppLista._s=null;
     abrirLista({alvo:b.closest('.fCaixa'),multi:true,ops:ids.map(id=>[id,db.funcs[id].nome]),sel:PP.funcs||new Set(ids),muda:s=>{PP.funcs=s.size===ids.length?null:new Set(s);renderManter()}});return}
   if(k==='sol'){const id=b.dataset.id,t=b.dataset.t,p=db.pontos[id];if(!p)return;
     perguntar('Aviso do funcionário',`<b>${esc(db.funcs[p.func].nome)}</b> · ${dB(p.data)}<br>${(()=>{const s=(p.bat.sol||[]).find(s=>s.t===t)||{};return (s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':'')+esc(s.txt||'')})()}<br><br>Ajuste os horários em Pontos do dia (lápis do dia) e depois marque como ajustado.`,'✓ Marcar ajustado','#1f8f4e',()=>ppSalvarBat(id,q=>{q.bat.sol=(q.bat.sol||[]).map(s=>s.t===t?Object.assign({},s,{ok:true,okPor:disp?disp.nome:'',okEm:agora()}):s)}));return}
