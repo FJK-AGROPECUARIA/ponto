@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='201';
+const VERSAO='202';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1666,7 +1666,7 @@ const ppEmTxt=(fid,exc)=>{const o=ppOutros(fid,exc);return o.length?`<small clas
 const ppMarca=(j,sel,pess,cnt)=>{j.querySelectorAll(sel).forEach(o=>{const on=pess.has(o.dataset.v);o.classList.toggle('sel',on);const c=o.querySelector('.ck');if(c)c.textContent=on?'✓':''});const n=j.querySelector('.ppCnt');if(n)n.innerHTML=cnt()};
 function ppEscolher(id){const ap=db.aparelhos[id];if(!ap)return;const pp=db.cad['perm-'+id],pv=pp&&!pp.del?pp:null,pess=new Set(pv&&Array.isArray(pv.pess)?pv.pess:[]);let busca='';
   const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const html=()=>{const F=ativos().slice().sort((x,y)=>x.nome.localeCompare(y.nome)),Fv=F.filter(f=>!busca||nrm(nomeFz(f)).includes(nrm(busca)));return `<h3>⏱️ Ponto pessoal · ${esc(ap.nome||'')}</h3><p class="note" style="margin-top:0">Funcionários que batem o próprio ponto neste aparelho (${esc(ap.tipo||'')} · cód. ${codAp(id)}).</p>
+  const html=()=>{const F=ativos().filter(f=>marcaPonto(f)).sort((x,y)=>x.nome.localeCompare(y.nome)),Fv=F.filter(f=>!busca||nrm(nomeFz(f)).includes(nrm(busca)));return `<h3>⏱️ Ponto pessoal · ${esc(ap.nome||'')}</h3><p class="note" style="margin-top:0">Funcionários que batem o próprio ponto neste aparelho (${esc(ap.tipo||'')} · cód. ${codAp(id)}).</p>
     ${F.length>1?`<div class="lsTodos"><button class="on" data-q="todos">Marcar todos</button><button class="off" data-q="nenhum">Desmarcar todos</button></div>`:''}${F.length>6?`<button class="campo" data-tec="1" data-q="busca" style="margin-bottom:6px">${busca?esc(busca):'<span class="vazio">🔎 Procurar funcionário</span>'}</button>`:''}
     <div class="lista fixa" style="position:static;box-shadow:none;border:0;padding:0;max-height:50vh;overflow:auto;min-width:0"><div class="lsOps">${Fv.map(f=>`<button class="lsOp ${pess.has(f.id)?'sel':''}" data-q="f" data-v="${f.id}"><span class="ck">${pess.has(f.id)?'✓':''}</span><span>${esc(nomeFz(f))}${ppEmTxt(f.id,id)}</span></button>`).join('')}</div></div>
     <p class="note ppCnt" style="margin:4px 0 0">${pess.size} marcado(s).</p><div class="jBtns"><button data-q="c">Cancelar</button><button class="primary" data-q="s">Salvar</button></div>`};
@@ -1676,7 +1676,7 @@ function ppEscolher(id){const ap=db.aparelhos[id];if(!ap)return;const pp=db.cad[
       if(q==='todos'||q==='nenhum'){j.querySelectorAll('[data-q=f]').forEach(o=>{if(o.hidden)return;if(q==='todos')pess.add(o.dataset.v);else pess.delete(o.dataset.v)});ppMarca(j,'[data-q=f]',pess,()=>`${pess.size} marcado(s).`);return}
       if(q==='busca'){const filtra=v=>j.querySelectorAll('[data-q=f]').forEach(o=>{o.hidden=!!v&&!nrm(o.textContent).includes(nrm(v))});abrirTec({tipo:'abc',tit:'Procurar funcionário',valor:busca,alvo:x,ao:v=>{busca=v||'';filtra(busca)},ok:v=>{busca=v||'';redes()}});return}
       if(q==='c'){fq();return}
-      if(q==='s'){const c=acessoDe(id),r=Object.assign({id:'perm-'+id,tipo:'perm',disp:id,fazendas:null},pv||{},{reg:pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest:pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,pess:[...pess]});delete r.del;delete r.soReg;salvarReg('cad',r);fq();aplicaSoRegistro();const y=window.scrollY;render();window.scrollTo(0,y)}})})}
+      if(q==='s'){const c=acessoDe(id),r=Object.assign({id:'perm-'+id,tipo:'perm',disp:id,fazendas:null},pv||{},{reg:pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest:pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,pess:[...pess].filter(x=>db.funcs[x]&&marcaPonto(db.funcs[x]))});delete r.del;delete r.soReg;salvarReg('cad',r);fq();aplicaSoRegistro();const y=window.scrollY;render();window.scrollTo(0,y)}})})}
 async function acaoCfg(a,b){
   if(!await liberarEdicao())return;const c=cfg();
   if(a==='cfgDSR'){salvarReg('cfg',Object.assign(c,{descDSR:b.dataset.v==='1'}));render();return}
@@ -1966,7 +1966,8 @@ const PP_ETAPAS=[['ent','Entrada','☀️'],['almI','Saída para o almoço','�
 const PP_ETN=Object.fromEntries(PP_ETAPAS.map(e=>[e[0],e[1]]));
 const PP_ULT={ent:'Você bateu a entrada',almI:'Você saiu para o almoço',almF:'Você voltou do almoço',sai:'Você bateu a saída final'};
 const PP={fid:null,mes:null,funcs:null,funcs_v:null,st:'todos',obs:''};
-const ppLiberados=()=>{const c=acesso();return (c.pess||[]).map(id=>db.funcs[id]).filter(f=>f&&!f.del&&f.ativo!==false)};
+/* v202: funcionário de dia completo (fixo, não marca ponto) não bate ponto pessoal nem aparece para liberar */
+const ppLiberados=()=>{const c=acesso();return (c.pess||[]).map(id=>db.funcs[id]).filter(f=>f&&!f.del&&f.ativo!==false&&marcaPonto(f))};
 const hmAgora=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
 /* próxima batida do dia: entrada → (almoço saída → volta) → saída; almoço é opcional (sem bater, fica o almoço padrão 12:00–14:00) */
 function ppProximas(p){p=p||{};if(!p.ent)return ['ent'];if(p.sai)return [];
