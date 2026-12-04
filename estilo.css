@@ -553,3 +553,10 @@ html body .tFolha td.obs{min-width:150px}
 /* v220: Visualizar (só ver, sem alterar nada) */
 .gVer{background:#2c4f7c}
 body.soVer [data-a="fxEd"],body.soVer [data-j="ed"],body.soVer [data-j="apg"],body.soVer [data-j="ok"],body.soVer [data-j="d"],body.soVer .ppHoraQ{display:none!important}
+/* v225: ao rolar a tabela para o lado, o dia e o nome do funcionário ficam fixos */
+table.tPess th:nth-child(1),table.tPess td:nth-child(1){position:sticky;left:0;z-index:2;background:#fff;min-width:74px;width:74px;max-width:74px;white-space:nowrap}
+table.tPess th:nth-child(2),table.tPess td:nth-child(2){position:sticky;left:74px;z-index:2;background:#fff;box-shadow:2px 0 0 var(--line);white-space:nowrap}
+table.tPess tr.lnConf td:nth-child(1),table.tPess tr.lnConf td:nth-child(2){background:#fff8e6}
+table.tPess thead th:nth-child(1),table.tPess thead th:nth-child(2){z-index:22}
+table.tRes th:nth-child(1),table.tRes td:nth-child(1){position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 0 var(--line)}
+table.tRes thead th:nth-child(1){z-index:22}
