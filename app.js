@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='227';
+const VERSAO='228';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2145,11 +2145,28 @@ RENDER.pess=()=>{const L=ppLiberados();if(!L.length)return `<section class="pane
     ${sols.length?`<div class="ppSols">${sols.map(s=>`<div class="${s.ok?'ok':''}">📝 <b>${s.dia}${s.k?' · '+esc(PP_ETN[s.k]):''}</b> ${esc(s.txt)}<small>${s.ok?'✓ Ajustado pelo administrador':'Aguardando o administrador'}</small></div>`).join('')}</div>`:''}
     <button class="ppErro" data-pp="erro">📝 Avisar erro ao administrador</button>
   </section>`};
-/* v201: no computador o mapa também aproxima/afasta (➕ ➖) e amplia */
+/* v228: mapa da batida na própria tela: arrasta e aproxima/afasta com os dedos (pinça) ou com ➕ ➖; satélite ou mapa.
+   Se o mapa não carregar (sem internet para o mapa), volta para o mapa do Google como antes. */
+function ppLeaflet(){if(window.L&&window.L.map)return Promise.resolve();if(ppLeaflet.p)return ppLeaflet.p;
+  ppLeaflet.p=new Promise((ok,no)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(c);
+    const sc=document.createElement('script');sc.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';sc.onload=()=>ok();sc.onerror=()=>{ppLeaflet.p=null;no(new Error('leaflet'))};document.head.appendChild(sc)});return ppLeaflet.p}
+function ppMapaIni(el){const lat=+el.dataset.lat,lng=+el.dataset.lng,prec=+el.dataset.prec||0;
+  const vGoogle=()=>{if(!el.isConnected)return;const f=document.createElement('iframe');f.className='ppMapa';f.loading='lazy';f.src=el.dataset.gm;f.allowFullscreen=true;el.replaceWith(f)};
+  ppLeaflet().then(()=>{if(!el.isConnected)return;const Lf=window.L;
+    const sat=Lf.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,attribution:'Esri'}),
+      rua=Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:19,maxZoom:21,attribution:'© OpenStreetMap'});
+    const m=Lf.map(el,{center:[lat,lng],zoom:17,maxZoom:21,zoomControl:false,layers:[sat],tap:true});
+    if(prec>0)Lf.circle([lat,lng],{radius:prec,color:'#1565c0',weight:1,fillOpacity:.12}).addTo(m);
+    Lf.circleMarker([lat,lng],{radius:9,color:'#fff',weight:3,fillColor:'#d32f2f',fillOpacity:1}).addTo(m);
+    el._m=m;el._camadas={k:sat,m:rua};setTimeout(()=>m.invalidateSize(),250)}).catch(vGoogle)}
+document.addEventListener('click',e=>{const im=e.target.closest('[data-ppzoom]');if(!im)return;const f=document.createElement('div');f.className='ppFotoGr';f.innerHTML=`<img src="${im.src}" alt=""><button type="button" class="ppFotoX">✕</button>`;
+  f.addEventListener('click',()=>f.remove());document.body.appendChild(f)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mz],[data-mg]');if(!b)return;const j=b.closest('.janela'),f=j&&j.querySelector('.ppMapa');if(!f)return;
-  if(b.dataset.mg){const g=f.classList.toggle('grande');b.textContent=g?'⛶ Diminuir':'⛶ Ampliar';return}
+  if(b.dataset.mg){const g=f.classList.toggle('grande');b.textContent=g?'⛶ Diminuir':'⛶ Ampliar';if(f._m)setTimeout(()=>f._m.invalidateSize(),60);return}
+  if(f._m){Number(b.dataset.mz)>0?f._m.zoomIn():f._m.zoomOut();return}
   const m=f.src.match(/([?&])z=(\d+)/),z=Math.max(3,Math.min(21,(m?Number(m[2]):17)+Number(b.dataset.mz)));f.src=m?f.src.replace(/([?&])z=\d+/,'$1z='+z):f.src+'&z='+z});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!b)return;const j=b.closest('.janela'),f=j&&j.querySelector('.ppMapa');if(!f)return;f.src=f.src.replace(/([?&])t=[a-z]+/,'$1t='+b.dataset.mt);j.querySelectorAll('[data-mt]').forEach(x=>x.classList.toggle('sel',x===b))}); // v160: satélite/mapa
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!b)return;const j=b.closest('.janela'),f=j&&j.querySelector('.ppMapa');if(!f)return;
+  if(f._m){const c=f._camadas;Object.values(c).forEach(x=>f._m.removeLayer(x));c[b.dataset.mt].addTo(f._m);j.querySelectorAll('[data-mt]').forEach(x=>x.classList.toggle('sel',x===b));return}f.src=f.src.replace(/([?&])t=[a-z]+/,'$1t='+b.dataset.mt);j.querySelectorAll('[data-mt]').forEach(x=>x.classList.toggle('sel',x===b))}); // v160: satélite/mapa
 setInterval(()=>{const el=document.getElementById('ppRel');if(el)el.textContent=hmAgora()},5000);
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains('ppObsB'))return;PP.obs=t.value;t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!b||tela!=='pess')return;const k=b.dataset.pp;
@@ -2240,13 +2257,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],
   if(k==='sol'){const id=b.dataset.id,t=b.dataset.t,p=db.pontos[id];if(!p)return;
     perguntar('Aviso do funcionário',`<b>${esc(db.funcs[p.func].nome)}</b> · ${dB(p.data)}<br>${(()=>{const s=(p.bat.sol||[]).find(s=>s.t===t)||{};return (s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':'')+esc(s.txt||'')})()}<br><br>Ajuste os horários em Pontos do dia (lápis do dia) e depois marque como ajustado.`,'✓ Marcar ajustado','#1f8f4e',()=>ppSalvarBat(id,q=>{q.bat.sol=(q.bat.sol||[]).map(s=>s.t===t?Object.assign({},s,{ok:true,okPor:disp?disp.nome:'',okEm:agora()}):s)}));return}
   if(k==='ver'){const id=b.dataset.id,et=b.dataset.k,p=db.pontos[id],bt=p&&p.bat&&p.bat[et];if(!bt){if(p&&p[et]&&p[et]!=='-')ppManual(id,et);return}const f=db.funcs[p.func],q=new Date(bt.t),l=bt.loc;
-    const gmU=t=>`https://maps.google.com/maps?q=${l.lat},${l.lng}&t=${t}&z=17&hl=pt-BR&output=embed`,mapa=l?`<div class="chips ppMapaTp"><button data-mt="k" class="sel">🛰️ Satélite</button><button data-mt="m">🗺️ Mapa</button><button data-mz="1">➕</button><button data-mz="-1">➖</button><button data-mg="1">⛶ Ampliar</button></div><iframe class="ppMapa" loading="lazy" src="${gmU('k')}" allowfullscreen></iframe><a class="ppMapaLk" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener" onclick="event.preventDefault();window.open(this.href,'_blank','noopener')">📍 Abrir no Google Maps</a><small>Precisão aproximada: ${l.prec||'?'} m</small>`:'<p class="neg">📍 Sem localização nesta batida.</p>';
+    const gmU=t=>`https://maps.google.com/maps?q=${l.lat},${l.lng}&t=${t}&z=17&hl=pt-BR&output=embed`,mapa=l?`<div class="chips ppMapaTp"><button data-mt="k" class="sel">🛰️ Satélite</button><button data-mt="m">🗺️ Mapa</button><button data-mz="1">➕</button><button data-mz="-1">➖</button><button data-mg="1">⛶ Ampliar</button></div><div class="ppMapa ppMapaL" data-lat="${l.lat}" data-lng="${l.lng}" data-prec="${+l.prec||0}" data-gm="${esc(gmU('k'))}"></div><a class="ppMapaLk" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener" onclick="event.preventDefault();window.open(this.href,'_blank','noopener')">📍 Abrir no Google Maps</a><small>Precisão aproximada: ${l.prec||'?'} m</small>`:'<p class="neg">📍 Sem localização nesta batida.</p>';
     janela(`<h3>${esc(PP_ETN[et])} · ${esc(f.nome)}</h3><p class="note">Batido em ${SEM[dow(p.data)]} ${dB(chave(q))} às <b>${pad(q.getHours())}:${pad(q.getMinutes())}:${pad(q.getSeconds())}</b>${p[et]&&p[et]!==pad(q.getHours())+':'+pad(q.getMinutes())?`<br><span class="neg">Horário no ponto foi ajustado para ${esc(p[et])}.</span>`:''}</p>
       ${bt.obs?`<p class="ppObsTxt"><b>OBS:</b> ${esc(bt.obs)}</p>`:''}<div class="quadro ppHoraQ"><span class="rot">Horário no ponto · toque para editar</span><button class="campo ppHoraCampo" data-j="ed">${p[et]&&p[et]!=='-'?esc(p[et]):'<span class="vazio">—</span>'}</button></div><div class="jBtns ppBts"><button data-j="apg" class="vermelho">🗑 Apagar ponto</button><button data-j="ed" class="amarelo">✏️ Editar ponto</button>${bt.conf?'<button data-j="d" class="btCancelar">Desmarcar conferido</button>':'<button class="primary" data-j="ok">✓ Conferido</button>'}</div><div class="ppFoto" id="ppFoto">${bt.foto?'Carregando a foto…':PP_FOTO(et)?'<span class="neg">📷 Sem foto nesta batida.</span>':'<span class="note">Almoço é registrado sem foto.</span>'}</div>${mapa}
       <div class="ppDev">📱 <b>${esc((bt.dev&&bt.dev.nome)||bt.ap||'—')}</b>${bt.dev&&bt.dev.id?' · cód. <b>'+codAp(bt.dev.id)+'</b>':''}${bt.dev?`${bt.dev.tipo?' · '+esc(bt.dev.tipo):''}${bt.dev.so?' · '+esc(bt.dev.so):''}${bt.dev.nav?' · '+esc(bt.dev.nav):''}${bt.dev.app?' · app '+esc(bt.dev.app):''}<br><small>Tela ${esc(bt.dev.tela||'')} · batido ${esc(bt.dev.net||'')} · v${esc(bt.dev.v||'')}</small>`:''}${(()=>{const pp=bt.dev&&bt.dev.id&&acessoDe(bt.dev.id).pess;return bt.dev&&bt.dev.id&&pp&&!pp.includes(p.func)?'<br><span class="neg">⚠ Aparelho não está mais liberado para este funcionário</span>':''})()}</div>
       ${bt.conf?`<p class="note pos">✓ Conferido por ${esc(bt.confPor||'')}${bt.confEm?' em '+dB(bt.confEm.slice(0,10)):''}</p>`:''}
       `,(j,fq)=>{
-      if(bt.foto)pegaFoto(bt.foto).then(img=>{const el=j.querySelector('#ppFoto');if(el)el.innerHTML=img?`<img src="${img}" alt="Foto da batida">`:'<span class="neg">Não foi possível carregar a foto (ainda não chegou na nuvem ou sem internet).</span>'});
+      {const mp=j.querySelector('.ppMapaL');if(mp)ppMapaIni(mp);}
+      if(bt.foto)pegaFoto(bt.foto).then(img=>{const el=j.querySelector('#ppFoto');if(el)el.innerHTML=img?`<img src="${img}" alt="Foto da batida" data-ppzoom="1"><small class="ppFotoDica">Toque na foto para ampliar</small>`:'<span class="neg">Não foi possível carregar a foto (ainda não chegou na nuvem ou sem internet).</span>'});
       j.addEventListener('click',ev=>{const x=ev.target.closest('[data-j]');if(!x)return;if(x.dataset.j==='c')fq();
         /* v185: editar o horário desta batida direto daqui (grava no ponto do dia, o mesmo do Registro de ponto) */
         if(x.dataset.j==='ed'){const k=et,atual=(db.pontos[id]||{})[k],cpo=j.querySelector('.ppHoraCampo')||x;abrirTec({tipo:'hora',tit:`${f.nome.split(' ')[0]} · ${COLN[k]} · ${dB(p.data).slice(0,5)}`,valor:atual&&atual!=='-'?atual:'',alvo:cpo,rapidos:rapidos(k),semAlm:k==='almI'||k==='almF',validar:v=>validaOrdem(db.pontos[id]||{},k,v),
