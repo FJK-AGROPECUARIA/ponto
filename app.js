@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='245';
+const VERSAO='246';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -70,9 +70,13 @@ const jornadasN=()=>jornadas().filter(x=>x.jor),jornadasE=()=>jornadas().filter(
 const escJor=id=>{const c=id&&db.cad&&db.cad[id];return c&&!c.del&&c.tipo==='jornada'&&c.esc?c.esc:null};
 const jorDe=id=>{const c=id&&db.cad&&db.cad[id];return c&&!c.del&&c.tipo==='jornada'&&c.jor?c.jor:null};
 /* v239: ponto padrão do local (registrar pontos ou salário fixo/diária): vem marcado no funcionário novo daquele local */
-const pontoLocal=nome=>{const k=chaveFz(nome||'');const c=Object.values(db.cad||{}).find(x=>x&&!x.del&&x.tipo==='fazenda'&&chaveFz(x.nome)===k&&x.ponto);return c?c.ponto:'reg'};
-const aplicaPontoLocal=(f,nome)=>{const t=pontoLocal(nome);f.ponto=t==='reg';if(t==='diaria')f.tipoPag='diaria';else if(t==='fixo')f.tipoPag='mensal'};
-const ptChips=pt=>`<div class="quadro"><span class="rot">Ponto/Fixo/Diária padrão deste local</span><div class="ptTres"><button data-x="pt" data-m="reg" class="${pt!=='fixo'&&pt!=='diaria'?'sel':''}">🕐 Registro de ponto</button><button data-x="pt" data-m="fixo" class="${pt==='fixo'?'sel':''}">💼 Salário fixo</button><button data-x="pt" data-m="diaria" class="${pt==='diaria'?'sel':''}">📅 Diária</button></div><p class="note" style="margin:4px 0 0">Funcionário novo cadastrado neste local já vem assim (pode trocar no cadastro dele).</p></div>`;
+/* v246: padrão do local: Ponto (registro de ponto ou salário fixo) e Pagamento (mensal ou diária). Diária pode ser com registro de ponto ou fixa */
+const pontoCadLocal=nome=>{const k=chaveFz(nome||'');const c=Object.values(db.cad||{}).find(x=>x&&!x.del&&x.tipo==='fazenda'&&chaveFz(x.nome)===k&&(x.ponto||x.pag));
+  if(!c)return {pt:'reg',pg:'mensal'};return {pt:c.ponto==='fixo'||c.ponto==='diaria'?'fixo':'reg',pg:c.pag==='diaria'||c.ponto==='diaria'?'diaria':'mensal'}};
+const aplicaPontoLocal=(f,nome)=>{const p=pontoCadLocal(nome);f.ponto=p.pt==='reg';f.tipoPag=p.pg==='diaria'?'diaria':'mensal'};
+const ptChips=(pt,pg)=>`<div class="quadro"><span class="rot">Ponto/Fixo padrão deste local</span><div class="ptTres pt2"><button data-x="pt" data-m="reg" class="${pt!=='fixo'?'sel':''}">🕐 Registro de ponto</button><button data-x="pt" data-m="fixo" class="${pt==='fixo'?'sel':''}">💼 Salário fixo</button></div>
+  <span class="rot" style="margin-top:8px">Pagamento</span><div class="ptTres pt2"><button data-x="pg" data-m="mensal" class="${pg!=='diaria'?'sel':''}">💵 Mensal</button><button data-x="pg" data-m="diaria" class="${pg==='diaria'?'sel':''}">📅 Diária</button></div>
+  <p class="note" style="margin:4px 0 0">Funcionário novo cadastrado neste local já vem assim (pode trocar no cadastro dele).${pt==='fixo'?' Salário fixo não usa jornada.':''}</p></div>`;
 const jorPadNome=()=>String(cfg().jorNome||'Padrão do sistema').toUpperCase();
 const jorTxt=j=>j?`${j.ent}–${j.almI} · ${j.almF}–${j.sai} · sáb. até ${j.saiSab}`:'';
 const jorLocal=nome=>{const k=chaveFz(nome||'');const c=Object.values(db.cad||{}).find(x=>x&&!x.del&&x.tipo==='fazenda'&&chaveFz(x.nome)===k&&(x.jor||x.jorId));return c?(jorDe(c.jorId)||c.jor||null):null};
@@ -1505,25 +1509,25 @@ function novoCad(tipo,depois){const salvaN=n=>{n=(n||'').trim();if(!n)return;
   const ja=vivos('cad').find(c=>c.tipo===tipo&&c.nome.toLowerCase()===n.toLowerCase());if(ja){depois&&depois(ja.nome);return}
   salvarReg('cad',{id:uid(),tipo,nome:n});depois&&depois(n)};
   /* v235: local novo já abre com as mesmas opções do cadastro de local (jornada padrão ou própria) */
-  if(tipo==='fazenda'){try{jorMigrarPad()}catch(e){}let nome='',modo=(jorBase()||{}).id||'',pt='reg';const J=Object.assign({},(({ent,almI,almF,sai,saiSab})=>({ent,almI,almF,sai,saiSab}))(cfg()));
+  if(tipo==='fazenda'){try{jorMigrarPad()}catch(e){}let nome='',modo=(jorBase()||{}).id||'',pt='reg',pg='mensal';const J=Object.assign({},(({ent,almI,almF,sai,saiSab})=>({ent,almI,almF,sai,saiSab}))(cfg()));
     const JN={ent:'Entrada',almI:'Saída pro almoço',almF:'Volta do almoço',sai:'Saída',saiSab:'Saída no sábado'};
     const html=()=>`<h3>Novo local</h3><div><span class="rot">Nome</span><input type="text" class="campo ncIn" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" value="${esc(nome)}"></div>
-      <div class="quadro"><span class="rot">Jornada deste local</span>${jorChips(modo,'jm')}
-      ${modo==='own'?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:modo?`<p class="note">${jorTxt(jorDe(modo))}</p>`:`<p class="note">Escolha a jornada deste local.</p>`}</div>
-      ${ptChips(pt)}
+      ${ptChips(pt,pg)}
+      ${pt==='fixo'?'':`<div class="quadro"><span class="rot">Jornada deste local</span>${jorChips(modo,'jm')}
+      ${modo==='own'?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:modo?`<p class="note">${jorTxt(jorDe(modo))}</p>`:`<p class="note">Escolha a jornada deste local.</p>`}</div>`}
       <div class="jBtns"><button data-x="c">Cancelar</button><button class="primary" data-x="s">Salvar</button></div>`;
     janela(html(),(j,fq)=>{const liga=()=>{const i=j.querySelector('.ncIn');i.oninput=()=>{nome=i.value};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}}};
       const redes=()=>{const sc=j.scrollTop;j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fq;liga();j.scrollTop=sc};liga();setTimeout(()=>{const i=j.querySelector('.ncIn');if(i)i.focus()},60);
       j.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(!x)return;const k=x.dataset.x;
         if(k==='jm'){if(x.dataset.m==='nova'){formJor(null,id=>{if(id&&jorDe(id))modo=id;redes()});return}modo=x.dataset.m;redes();return}
-        if(k==='pt'){pt=x.dataset.m;redes();return}
+        if(k==='pt'){pt=x.dataset.m;redes();return}if(k==='pg'){pg=x.dataset.m;redes();return}
         if(k==='jh'){const hk=x.dataset.k;abrirTec({tipo:'hora',tit:JN[hk],valor:J[hk],alvo:x,ok:v=>{if(v&&v!=='-'){J[hk]=v;redes()}}});return}
         if(k==='c'){fq();return}
         if(k==='s'){const n=String(nome||'').trim().toUpperCase();if(!n){toast('Informe o nome do local');return}
-          if(!modo){toast('Escolha a jornada do local');return}
+          if(pt!=='fixo'&&!modo){toast('Escolha a jornada do local');return}
           if(modo==='own'&&!(min(J.ent)<min(J.almI)&&min(J.almI)<min(J.almF)&&min(J.almF)<min(J.sai)&&min(J.saiSab)>min(J.ent))){toast('Confira os horários da jornada (em ordem)');return}
           const ja=vivos('cad').find(c=>c.tipo==='fazenda'&&c.nome.toLowerCase()===n.toLowerCase());if(ja){toast('Já existe um local com esse nome');return}
-          const r={id:uid(),tipo:'fazenda',nome:n,ponto:pt};if(modo==='own')r.jor=Object.assign({},J);else if(modo)r.jorId=modo;salvarReg('cad',r);fq();depois&&depois(n)}})});return}
+          const r={id:uid(),tipo:'fazenda',nome:n,ponto:pt,pag:pg};if(modo==='own')r.jor=Object.assign({},J);else if(modo)r.jorId=modo;salvarReg('cad',r);fq();depois&&depois(n)}})});return}
   /* v158: digita no próprio campo da janela */
   janela(`<h3>${tipo==='fazenda'?'Novo local':'Novo setor'}</h3><div><span class="rot">Nome</span><input type="text" class="campo ncIn" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></div><div class="jBtns"><button data-n="c">Cancelar</button><button class="primary" data-n="s">Salvar</button></div>`,(j,fq)=>{const i=j.querySelector('.ncIn');setTimeout(()=>i.focus(),60);const ok=()=>{const v=i.value;fq();salvaN(v)};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}};j.querySelector('[data-n=c]').onclick=fq;j.querySelector('[data-n=s]').onclick=ok})}
 /* ---------- Fazendas e Setores (telas no padrão de Funcionários) ---------- */
@@ -1610,27 +1614,27 @@ async function acaoCad(a,b){const tipo=tipoCad();
 }
 function editarCad(tipo,nome){const campo=tipo==='fazenda'?'fazenda':'setor',usados=funcs().filter(f=>f[campo]===nome),T=tipo==='fazenda'?'local':'setor';let novo=nome;
   const cL=tipo==='fazenda'?vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(nome)&&(c.jor||c.jorId)):null,id0=cL&&jorDe(cL.jorId)?cL.jorId:'',j0=cL&&!id0?cL.jor||null:null;
-  const cR=tipo==='fazenda'?vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(nome)&&c.ponto):null,pt0=cR&&cR.ponto?cR.ponto:'reg';let pt=pt0;
+  const cR=tipo==='fazenda'?vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(nome)&&c.ponto):null,P0=pontoCadLocal(nome),pt0=P0.pt,pg0=P0.pg;let pt=pt0,pg=pg0;
   if(tipo==='fazenda')try{jorMigrarPad()}catch(e){}
   let modo=id0||(j0?'own':'')||(tipo==='fazenda'?(jorBase()||{}).id||'':''),J=Object.assign({},(({ent,almI,almF,sai,saiSab})=>({ent,almI,almF,sai,saiSab}))(cfg()),j0||{});
   const JN={ent:'Entrada',almI:'Saída pro almoço',almF:'Volta do almoço',sai:'Saída',saiSab:'Saída no sábado'};
   const html=()=>`<h3>Editar ${T}</h3><div><span class="rot">Nome</span><button class="campo" data-tec="1" data-x="nome">${esc(novo)}</button></div>
     <p class="note">${usados.length} funcionário(s) neste${tipo==='fazenda'?' local':' setor'}.</p>
-    ${tipo==='fazenda'?`<div class="quadro"><span class="rot">Jornada deste local</span>${jorChips(modo,'jm')}
+    ${tipo==='fazenda'?ptChips(pt,pg):''}
+    ${tipo==='fazenda'&&pt!=='fixo'?`<div class="quadro"><span class="rot">Jornada deste local</span>${jorChips(modo,'jm')}
       ${modo&&modo!=='own'?`<p class="note">${jorTxt(jorDe(modo))}</p>`:modo==='own'?`<div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>`:`<p class="note">Escolha a jornada deste local.</p>`}</div>`:''}
-    ${tipo==='fazenda'?ptChips(pt):''}
     <div class="jBtns"><button class="vermelho" data-x="e">Excluir</button><button data-x="c">Cancelar</button><button class="primary" data-x="s">Salvar</button></div>`;
   janela(html(),(j,fechar)=>{const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
     j.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(!x)return;const k=x.dataset.x;
       if(k==='nome'){abrirTec({tipo:'abc',tit:'Nome',valor:novo,alvo:x,ao:v=>{novo=v},ok:v=>{novo=(v||'').trim()||nome;redes()}});return}
       if(k==='jm'){if(x.dataset.m==='nova'){formJor(null,id=>{if(id&&jorDe(id))modo=id;redes()});return}modo=x.dataset.m;redes();return}
-      if(k==='pt'){pt=x.dataset.m;redes();return}
+      if(k==='pt'){pt=x.dataset.m;redes();return}if(k==='pg'){pg=x.dataset.m;redes();return}
       if(k==='jh'){const hk=x.dataset.k;abrirTec({tipo:'hora',tit:JN[hk],valor:J[hk],alvo:x,ok:v=>{if(v&&v!=='-'){J[hk]=v;redes()}}});return}
       if(k==='c'){fechar();return}
       if(k==='s'){const n=(novo||'').trim()||nome;
         if(tipo==='fazenda'){const ok=min(J.ent)<min(J.almI)&&min(J.almI)<min(J.almF)&&min(J.almF)<min(J.sai)&&min(J.saiSab)>min(J.ent);if(modo==='own'&&!ok){toast('Confira os horários da jornada (em ordem)');return}
-          const nj=modo==='own'?Object.assign({},J):null,nid=modo&&modo!=='own'?modo:'';if(JSON.stringify(nj)!==JSON.stringify(j0)||nid!==id0||pt!==pt0){const cs=vivos('cad').filter(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(nome));
-            const ap=q=>{if(nj)q.jor=nj;else delete q.jor;if(nid)q.jorId=nid;else delete q.jorId;q.ponto=pt;return q};
+          const nj=modo==='own'?Object.assign({},J):null,nid=modo&&modo!=='own'?modo:'';if(JSON.stringify(nj)!==JSON.stringify(j0)||nid!==id0||pt!==pt0||pg!==pg0){const cs=vivos('cad').filter(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(nome));
+            const ap=q=>{if(nj)q.jor=nj;else delete q.jor;if(nid)q.jorId=nid;else delete q.jorId;q.ponto=pt;q.pag=pg;return q};
             if(cs.length)cs.forEach(c=>salvarReg('cad',ap(Object.assign({},c))));else salvarReg('cad',ap({id:uid(),tipo:'fazenda',nome}))}}
         if(n===nome){fechar();render();return}
         if(vivos('cad').some(c=>c.tipo===tipo&&c.nome.toLowerCase()===n.toLowerCase()&&c.nome!==nome)){toast(`Já existe ${tipo==='fazenda'?'um local':'um setor'} com esse nome`);return}
@@ -1706,7 +1710,7 @@ function formFunc(id){
     ${perfil==='gest'?`<div><span class="rot">Tipo de pagamento</span><div class="chips"><button data-j="tp0" class="${f.tipoPag!=='diaria'?'sel':''}">💵 Salário mensal</button><button data-j="tp1" class="${f.tipoPag==='diaria'?'sel':''}">📅 Diarista</button></div></div>
     <div class="${id?'g2':''}">${f.tipoPag==='diaria'?`<div><span class="rot">Valor da diária</span><button class="campo" data-tec="1" data-j="diaria">${f.diaria?rs(f.diaria):'<span class="vazio">R$ 0,00</span>'}</button></div>`:`<div><span class="rot">${descInss(f)?'Salário bruto (mensal)':'Salário (mensal)'}</span><button class="campo" data-tec="1" data-j="sal">${f.sal?rs(f.sal):'<span class="vazio">R$ 0,00</span>'}</button></div>`}${id?`<div><span class="rot">Folhas e pagamentos</span><button class="campo" data-j="extrato" style="justify-content:center"><b>📄 Extrato</b></button></div>`:''}</div>`:''}
     ${perfil==='gest'?`<div><span class="rot">INSS</span><div class="chips"><button data-j="in1" class="${descInss(f)?'sel':''}">✓ Desconta INSS</button><button data-j="in0" class="${descInss(f)?'':'sel'}">✕ Não desconta</button></div><p class="note" style="margin:4px 0 0">Desconta INSS: na folha mensal entra o desconto do INSS pela tabela do ano, calculado sobre o salário do mês.</p></div>`:''}
-    <div><span class="rot">Ponto/Fixo/Diária</span><div class="ptTres"><button data-j="pt1" class="${f.ponto!==false?'sel':''}">🕐 Registro de ponto</button><button data-j="pt0" class="${f.ponto===false&&f.tipoPag!=='diaria'?'sel':''}">💼 Salário fixo</button><button data-j="ptD" class="${f.ponto===false&&f.tipoPag==='diaria'?'sel':''}">📅 Diária</button></div><p class="note" style="margin:4px 0 0">Salário fixo e Diária: no Registro marca só Dia completo, Meio dia ou Faltou; na folha mensal entra o salário fixo (ou as diárias trabalhadas), sem horas.</p></div>
+    <div><span class="rot">Ponto/Fixo</span><div class="ptTres pt2"><button data-j="pt1" class="${f.ponto!==false?'sel':''}">🕐 Registro de ponto</button><button data-j="pt0" class="${f.ponto===false?'sel':''}">💼 Salário fixo</button></div><p class="note" style="margin:4px 0 0">Salário fixo: no Registro marca só Dia completo, Meio dia ou Faltou; na folha mensal entra o salário fixo (ou as diárias trabalhadas, se for diarista), sem horas e sem jornada.</p></div>
     ${f.ponto!==false?`<div class="quadro"><span class="rot">Jornada de trabalho</span><div class="chips"><button data-j="es0" class="${f.escala||jorDe(f.jorId)||escJor(f.jorId)?'':'sel'}">🏡 Jornada do local</button>${jornadas().map(c=>`<button data-j="jsel" data-id="${c.id}" class="${f.jorId===c.id&&(c.esc||!f.escala)?'sel':''}">${c.esc?'🌙':'🕐'} ${esc(c.nome)}</button>`).join('')}<button data-j="es1" class="${f.escala&&!escJor(f.jorId)?'sel':''}">🌙 Escala / vigia própria</button><button data-j="jnova">＋ Nova jornada</button></div>
       ${!f.escala&&!escJor(f.jorId)?`<p class="note" style="margin:4px 0 0">${jorDe(f.jorId)?jorTxt(jorDe(f.jorId)):'Jornada do local'+(fz(f)?' '+esc(fz(f)):'')+((c=>c&&jorDe(c.jorId)?' ('+esc(db.cad[c.jorId].nome)+')':'')(vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(fz(f))&&c.jorId)))+': '+jorTxt(jorLocal(fz(f))||cfg())+'. Para este funcionário usar outra, toque na jornada acima.'}</p>`:''}
       ${escJor(f.jorId)?`<p class="note" style="margin:4px 0 0">Escala ${escJor(f.jorId).ent} às ${escJor(f.jorId).sai} (cadastro de Jornadas). Bate só a entrada e a saída, sem almoço.</p>`:''}${f.escala&&!escJor(f.jorId)?`<div class="g2"><div><span class="rot">Entrada</span><button class="campo" data-tec="1" data-j="esH" data-k="ent">${f.escala.ent}</button></div><div><span class="rot">Saída</span><button class="campo" data-tec="1" data-j="esH" data-k="sai">${f.escala.sai}</button></div></div>
@@ -1735,7 +1739,7 @@ function formFunc(id){
       if(k==='jsel'){const ej=escJor(b.dataset.id);f.jorId=b.dataset.id;f.escala=ej?Object.assign({tipo:'12x36'},f.escala||{},{ent:ej.ent,sai:ej.sai}):null;redes();return}if(k==='jnova'){formJor(null,id=>{if(id){const ej=escJor(id);f.jorId=id;f.escala=ej?Object.assign({tipo:'12x36'},f.escala||{},{ent:ej.ent,sai:ej.sai}):null}redes()});return}
       if(k==='esH'){const hk=b.dataset.k;abrirTec({tipo:'hora',tit:hk==='ent'?'Entrada da escala':'Saída da escala',valor:f.escala[hk],alvo:b,ok:v=>{if(v&&v!=='-'){f.escala=Object.assign({},f.escala,{[hk]:v});redes()}}});return}
       if(k==='in1'){f.descINSS=true;redes();return}if(k==='in0'){f.descINSS=false;redes();return}
-      if(k==='pt1'){f.ponto=true;ptMan=true;redes()}if(k==='pt0'){f.ponto=false;f.tipoPag='mensal';ptMan=true;redes()}if(k==='ptD'){f.ponto=false;f.tipoPag='diaria';ptMan=true;redes()}
+      if(k==='pt1'){f.ponto=true;ptMan=true;redes()}if(k==='pt0'){f.ponto=false;ptMan=true;redes()}
       if(k==='au1'){f.autoTrab=true;if(!f.autoIni)f.autoIni=hoje().slice(0,8)+'01';redes()}if(k==='au0'){f.autoTrab=false;redes()}
       if(k==='av1'){f.avisar=true;redes()}if(k==='av0'){f.avisar=false;redes()}if(k==='fb1'){f.faltaBanco=true;redes()}if(k==='fb0'){f.faltaBanco=false;redes()}
       if(k==='at'){f.ativo=true;redes()}if(k==='in'){f.ativo=false;redes()}
