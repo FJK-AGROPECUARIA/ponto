@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='248';
+const VERSAO='249';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1538,11 +1538,11 @@ function telaCadT(tipo){const o=CA[tipo].ord,campo=tipo==='fazenda'?fz:st;
   L.sort((x,y)=>(o.k==='q'?x.q-y.q||ordPt(x.n,y.n):ordPt(x.n,y.n))*o.d);
   return `<section class="panel"><div class="btsFunc"><button class="verde" data-a="cadNovo">＋ Novo</button></div>
     ${L.length?`<div class="tablebox"><table class="tFa"><thead><tr>${th(tipo==='fazenda'?'Local':'Setor','nome',o)}${th('Func.<br>ativos','q',o,'c')}${tipo==='fazenda'?'<th class="c">Jornada</th>':''}</tr></thead><tbody>
-    ${L.map(x=>`<tr data-a="cadEd" data-n="${esc(x.n)}" style="cursor:pointer"><td><b>${esc(x.n)}</b></td><td class="c">${x.q}${x.i?` <small>+ ${x.i} inativo(s)</small>`:''}</td>${tipo==='fazenda'?`<td class="c jorC">${(j=>j?`${(c=>c&&jorDe(c.jorId)?`<small>🕐 ${esc(db.cad[c.jorId].nome)}</small>`:'')(vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(x.n)&&c.jorId))}<b>${j.ent}–${j.almI} · ${j.almF}–${j.sai}</b><small>sábado ${j.ent}–${j.saiSab}</small>`:'<span class="note">padrão</span>')(jorLocal(x.n))}</td>`:''}</tr>`).join('')}</tbody></table></div>
+    ${L.map(x=>`<tr data-a="cadEd" data-n="${esc(x.n)}" style="cursor:pointer"><td><b>${esc(x.n)}</b></td><td class="c">${x.q}${x.i?` <small>+ ${x.i} inativo(s)</small>`:''}</td>${tipo==='fazenda'?`<td class="c jorC">${pontoCadLocal(x.n).pt==='fixo'?`<b>💼 Salário fixo</b><small>sem jornada · ${pontoCadLocal(x.n).pg==='diaria'?'diária':'mensal'}</small>`:(j=>j?`${(c=>c&&jorDe(c.jorId)?`<small>🕐 ${esc(db.cad[c.jorId].nome)}</small>`:'')(vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(x.n)&&c.jorId))}<b>${j.ent}–${j.almI} · ${j.almF}–${j.sai}</b><small>sábado ${j.ent}–${j.saiSab}</small>`:'<span class="note">padrão</span>')(jorLocal(x.n))}</td>`:''}</tr>`).join('')}</tbody></table></div>
     <p class="note">${L.length} ${tipo==='fazenda'?'local(is)':'setor(es)'}. Toque para editar ou excluir (pede a senha de edição).</p>`:'<div class="vazioMsg">Nenhum cadastro.</div>'}</section>`}
 /* ---------- v236: Jornadas ---------- */
 const JA={ord:{k:'nome',d:1}};
-const jorUso=id=>{const loc=vivos('cad').filter(c=>c.tipo==='fazenda'&&c.jorId===id).map(c=>c.nome),lk=new Set(loc.map(chaveFz));return {loc,fun:funcs().filter(f=>f.ativo!==false&&(f.jorId===id||(!f.jorId&&!f.escala&&lk.has(chaveFz(fz(f))))))}};
+const jorUso=id=>{const loc=vivos('cad').filter(c=>c.tipo==='fazenda'&&c.jorId===id&&pontoCadLocal(c.nome).pt!=='fixo').map(c=>c.nome),lk=new Set(loc.map(chaveFz));return {loc,fun:funcs().filter(f=>f.ativo!==false&&(f.jorId===id||(!f.jorId&&!f.escala&&lk.has(chaveFz(fz(f))))))}};
 /* v239: na 1ª abertura, as jornadas que já existiam viram cadastro: a jornada própria de cada local e as escalas dos vigias */
 function jorMigrar(){if(jornadas().length)return false;const ops=[],fun=[];
   vivos('cad').filter(c=>c.tipo==='fazenda'&&c.jor&&!c.jorId).forEach(c=>{const j={id:uid(),tipo:'jornada',nome:String(c.nome).toUpperCase(),jor:Object.assign({},c.jor)};ops.push(j);const q=Object.assign({},c,{jorId:j.id});delete q.jor;ops.push(q)});
