@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='206';
+const VERSAO='207';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -225,8 +225,8 @@ function tipoDia(dia,cc){const f=feriado(dia),d=dow(dia);
   if(d===0)return {esp:true,txt:'Domingo — sem jornada: todas as horas trabalhadas são extras'};
   const c=cc||cfg();if(d===6)return {esp:false,txt:`Sábado · jornada ${hm(jornada(dia,c))} (${c.ent} às ${c.saiSab})`};
   return {esp:false,txt:`${SEMX[d]} · jornada ${hm(jornada(dia,c))} (${c.ent}–${c.almI} e ${c.almF}–${c.sai})`};}
-/* almoço normal só aparece quando o horário trabalhado passa pelo almoço (saída até 11:00 ou entrada depois das 13:00 = sem almoço) */
-function almPad(p){if(!p||!p.ent||!p.sai||p.sit||p.almI||p.almF||escDe(p.func))return false;const c=cfgF(p.func),e=min(p.ent);let s=min(p.sai);if(s<=e)s+=1440;return s>min(c.almI)&&e<min(c.almF)}
+/* almoço normal só aparece quando o horário trabalhado passa por todo o almoço (saída até o fim do almoço ou entrada depois do início = sem almoço, inclusive no sábado) */
+function almPad(p){if(!p||!p.ent||!p.sai||p.sit||p.almI||p.almF||escDe(p.func))return false;const c=cfgF(p.func),e=min(p.ent);let s=min(p.sai);if(s<=e)s+=1440;return s>min(c.almF)&&e<min(c.almI)} // v207: só mostra o almoço padrão quando o dia passa por todo o horário de almoço
 /* grava um horário: limpar um campo apaga só ele; limpar o almoço (mesmo o automático) marca "sem almoço" */
 function poeHora(p,k,v){const alm=k==='almI'||k==='almF',o=k==='almI'?'almF':'almI';
   if(alm&&v==='-'){p.almI='-';p.almF='-';return}                 // botão "Sem almoço"
@@ -246,7 +246,7 @@ function calc(p,dia,fid){
   let ai,af;
   if(E||p.almI==='-'||p.almF==='-'){ai=af=0} // sem almoço (limpou o almoço) ou escala 12x36
   else if(p.almI||p.almF){ai=p.almI?min(p.almI):min(c.almI);af=p.almF?min(p.almF):min(c.almF);if(af<ai)af+=1440}
-  else if(dow(dia)===6&&s<=min(c.almF)){ai=af=0} // sábado até o fim do almoço: sem almoço
+  else if(s<=min(c.almF)||e>=min(c.almI)){ai=af=0} // v207: saiu até o fim do almoço ou entrou depois do início (inclusive sábado): sem almoço
   else{ai=min(c.almI);af=min(c.almF)}
   r.alm=Math.max(0,Math.min(af,s)-Math.max(ai,e));
   // almoço preenchido fora do horário trabalhado (ex.: saída 11:00 e almoço 12:00–13:00): pede para conferir
@@ -2060,7 +2060,7 @@ RENDER.pess=()=>{const L=ppLiberados();if(!L.length)return `<section class="pane
   if(!PP.fid||!L.some(f=>f.id===PP.fid))PP.fid=L.length===1?L[0].id:null;
   if(!PP.fid)return `<section class="panel ppTela"><h2 class="ppTit">Quem vai bater o ponto?</h2><div class="ppLista">${L.map(f=>`<button class="ppNome" data-pp="quem" data-f="${f.id}">👤 ${esc(f.nome)}</button>`).join('')}</div></section>`;
   const f=db.funcs[PP.fid],d=ppDiaAtivo(PP.fid),p=ponto(d,f.id)||{},prox=ppProximas(p),po=ponto(somaDias(d,-1),f.id)||{},sols=[...((p.bat&&p.bat.sol)||[]).map(s=>Object.assign({dia:'Hoje'},s))]; // v143: só as do dia
-  const cel=k=>{const v=p[k]&&p[k]!=='-'?p[k]:'',b=p.bat&&p.bat[k];return `<div class="ppEt ${v?'ok':''}"><span>${PP_ETAPAS.find(e=>e[0]===k)[2]} ${PP_ETN[k]}</span><b>${v||((k==='almI'||k==='almF')&&!p.almI&&p.sai?'padrão':'—')}</b>${v&&b?'<small>📷📍</small>':''}</div>`};
+  const cel=k=>{const v=p[k]&&p[k]!=='-'?p[k]:'',b=p.bat&&p.bat[k];return `<div class="ppEt ${v?'ok':''}"><span>${PP_ETAPAS.find(e=>e[0]===k)[2]} ${PP_ETN[k]}</span><b>${v||((k==='almI'||k==='almF')&&almPad(p)?'padrão':'—')}</b>${v&&b?'<small>📷📍</small>':''}</div>`};
   return `<section class="panel ppTela">
     ${L.length>1?`<button class="ppVoltaLista" data-pp="trocar">◀ Voltar para a lista de funcionários</button><div class="ppQuem">👤 ${esc(f.nome)}</div>`:`<div class="ppQuem">👤 ${esc(f.nome)}</div>`}
     ${!prox.length&&p.ent?`<div class="ppData">${SEM[dow(d)]} ${dB(d)}</div>`:`<div class="ppRel"><span id="ppRel">${hmAgora()}</span><small>${SEM[dow(d)]} ${dB(d)}</small></div>`}
