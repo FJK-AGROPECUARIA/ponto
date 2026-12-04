@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='243';
+const VERSAO='244';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1556,8 +1556,21 @@ RENDER.gjor=()=>{if(!RENDER.gjor._mig){RENDER.gjor._mig=true;try{if(jorMigrar())
     <p class="note">Toque para editar. No cadastro do local escolha a jornada do local; no funcionário, ele segue a do local ou escolhe outra (inclusive escala de vigia). Alterando aqui, muda em todos que usam.</p></section>`};
 async function acaoJor(a,b){if(a==='ord'){ordenar(JA.ord,b.dataset.k);render();return}
   if(a==='jorNovo'){formJor(null,()=>render());return}
-  if(a==='jorPad'){if(!await liberarEdicao())return;ir('gjpad');return}
+  if(a==='jorPad'){if(!await liberarEdicao())return;formJorPad();return}
   if(a==='jorEd'){if(!await liberarEdicao())return;formJor(b.dataset.id,()=>render())}}
+/* v244: jornada padrão editada numa janela com Cancelar e Salvar (só grava ao salvar) */
+function formJorPad(){const c=cfg(),JN={ent:'Entrada',almI:'Saída pro almoço',almF:'Volta do almoço',sai:'Saída',saiSab:'Saída no sábado'};let nome=c.jorNome||'';const J={};JOR_K.forEach(k=>J[k]=c[k]);
+  const html=()=>`<h3>Jornada padrão</h3><div><span class="rot">Nome</span><input type="text" class="campo ncIn" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="Padrão do sistema" value="${esc(nome)}"></div>
+    <div class="quadro"><span class="rot">Horários</span><div class="g2">${JOR_K.map(k=>`<div><span class="rot">${JN[k]}</span><button class="campo" data-tec="1" data-x="jh" data-k="${k}">${J[k]}</button></div>`).join('')}</div>
+    <p class="note">Vale para os locais e funcionários que usam a jornada padrão. Domingo e feriado sem jornada.</p></div>
+    <div class="jBtns"><button data-x="c">Cancelar</button><button class="primary" data-x="s">Salvar</button></div>`;
+  janela(html(),(j,fq)=>{const liga=()=>{const i=j.querySelector('.ncIn');i.oninput=()=>{nome=i.value};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}}};
+    const redes=()=>{const sc=j.scrollTop;j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fq;liga();j.scrollTop=sc};liga();
+    j.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(!x)return;const k=x.dataset.x;
+      if(k==='jh'){const hk=x.dataset.k;abrirTec({tipo:'hora',tit:JN[hk],valor:J[hk],alvo:x,ok:v=>{if(v&&v!=='-'){J[hk]=v;redes()}}});return}
+      if(k==='c'){fq();return}
+      if(k==='s'){if(!(min(J.ent)<min(J.almI)&&min(J.almI)<min(J.almF)&&min(J.almF)<min(J.sai)&&min(J.saiSab)>min(J.ent))){toast('Confira os horários da jornada (em ordem)');return}
+        salvarReg('cfg',Object.assign(cfg(),J,{jorNome:String(nome||'').trim().toUpperCase()}));fq();render()}})})}
 function formJor(id,depois){const c0=id&&db.cad[id],JN={ent:'Entrada',almI:'Saída pro almoço',almF:'Volta do almoço',sai:'Saída',saiSab:'Saída no sábado'};
   let nome=c0?c0.nome:'',ehEsc=!!(c0&&c0.esc);const J=Object.assign({},(({ent,almI,almF,sai,saiSab})=>({ent,almI,almF,sai,saiSab}))(cfg()),c0&&c0.jor?c0.jor:{}),ES=Object.assign({ent:'18:00',sai:'06:00'},c0&&c0.esc?c0.esc:{});const u=c0?jorUso(id):{loc:[],fun:[]};
   const html=()=>`<h3>${c0?'Editar jornada':'Nova jornada'}</h3><div><span class="rot">Nome</span><input type="text" class="campo ncIn" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="${ehEsc?'Ex.: Vigia noite':'Ex.: Viveiro 06–16'}" value="${esc(nome)}"></div>
