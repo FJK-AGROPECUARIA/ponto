@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='218';
+const VERSAO='219';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1690,8 +1690,7 @@ RENDER.gusu=()=>{const ap=vivos('aparelhos').filter(x=>(!UF.noms||UF.noms.has(x.
   const thU=(t,k,c)=>`<th class="${c||''} ${o.k===k?'ord':''}" data-uo="${k}" style="cursor:pointer"><span class="sa">${o.k===k?(o.d>0?'▲':'▼'):'⇅'}</span>${t}</th>`;
   const cel=(id,k,on,txt)=>ed?`<td class="c"><button class="uCk ${on?'on':'off'}" data-ue="${k}" data-d="${id}">${on?(txt||'✓'):'✕'}</button></td>`:`<td class="c">${on?`<span class="uOn">${txt||'✓'}</span>`:'<span class="uOff">✕</span>'}</td>`;
   const nOps=vivos('aparelhos').slice().sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})).map(x=>[x.id,(x.nome||'')+' · '+(x.tipo||'')]);
-  return `<section class="panel"><div class="filtros"><div class="fLin"><span class="fLbl">Nome</span><div class="fCaixa"><button class="campo" data-uf="nome"><span>${ufTxt(UF.noms,nOps)}</span><span>▾</span></button></div></div><div class="fLin"><span class="fLbl">Tipo de aparelho</span><div class="fCaixa"><button class="campo" data-uf="tipo"><span>${ufTxt(UF.tipos,tOps)}</span><span>▾</span></button></div></div>
-    <div class="fLin"><span class="fLbl">Situação</span><div class="fCaixa"><button class="campo" data-uf="sit"><span>${ufTxt(UF.sits,UF_SITS)}</span><span>▾</span></button></div></div></div>
+  return `<section class="panel"><div class="filtros">${filtroHtml('nome','Nome',ufTxt(UF.noms,nOps))}${filtroHtml('tipo','Tipo de aparelho',ufTxt(UF.tipos,tOps))}${filtroHtml('sit','Situação',ufTxt(UF.sits,UF_SITS))}</div>
     ${ed?`<button class="verde uEdBt" data-uf="ed">🔒 Concluir edição</button>`:`<button class="amarelo uEdBt" data-uf="ed">✏️ Editar</button>`}
     ${ap.length?`<div class="tablebox"><table class="tFa tUsu"><thead><tr>${thU('Usuário','nome')}${thU('Ativo','ativo','c')}${thU('🗓️<br>Registro','reg','c')}${thU('📊<br>Gestão','gest','c')}${thU('⏱️<br>Pessoal','pess','c')}${thU('🔔<br>Aviso','avis','c')}</tr></thead><tbody>
     ${ap.map(x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null,pend=!c.inativo&&!c.reg&&!c.gest&&!c.pess.length,
@@ -1805,6 +1804,11 @@ document.addEventListener('click',e=>{
   else if(tela==='gfolha')acaoFolha(a,b);
   else if(tela==='grel')acaoRel(a,b);
   else if(tela==='gfunc')acaoFunc(a,b);
+  else if(tela==='gusu'&&(a==='fAbrir'||a==='fSeta')){const k=b.dataset.f,K={nome:'noms',tipo:'tipos',sit:'sits'}[k];if(!K)return;   /* v219: filtros de Usuários no padrão (◀ ▶) */
+    const O=k==='tipo'?ufTipos().map(t=>[t,t]):k==='nome'?vivos('aparelhos').slice().sort((x,y)=>String(x.nome||'').localeCompare(String(y.nome||''),'pt',{sensitivity:'base'})).map(x=>[x.id,(x.nome||'')+' · '+(x.tipo||'')]):UF_SITS;
+    const put=S=>{UF[K]=S.size>=O.length?null:new Set(S)};
+    if(a==='fAbrir'){abrirLista({alvo:b.closest('.fCaixa'),multi:true,ops:O,sel:UF[K]||new Set(O.map(o=>o[0])),muda:S=>{put(S);renderManter()}});return}
+    const S=UF[K]?new Set(UF[K]):new Set(O.map(o=>o[0]));setaMulti(S,O,Number(b.dataset.n));put(S);render()}
   else if(tela==='gpess'&&(a==='fAbrir'||a==='fSeta')&&b.dataset.f==='dia'){const O=ppDiaOps();if(a==='fAbrir'){abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:PP.dia||'',muda:v=>{PP.dia=v;render()}});return}
     let i=O.findIndex(o=>o[0]===(PP.dia||''))-Number(b.dataset.n);if(i<0)i=O.length-1;if(i>=O.length)i=0;PP.dia=O[i][0];render()}
   else if(tela==='gpess'&&(a==='fAbrir'||a==='fSeta')){const id=b.dataset.f,k={fazenda:'fazendas',setor:'setores',func:'fn'}[id],O=(PP._O||{})[id]||[];if(!k)return;if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:PP[k],multi:true,muda:s=>{PP[k]=s;renderManter()}});else{setaMulti(PP[k],O,Number(b.dataset.n));render()}}
@@ -2185,7 +2189,7 @@ RENDER.gpess=()=>{if(PP.mes==null)PP.mes=mesDe(hoje());if(!PP.mes)PP.dia='';if(P
   let L=todos.slice();if(PP.st==='pend')L=L.filter(ppPend);if(PP.st==='sol')L=L.filter(ppAviso);
   L.sort((a,b)=>b.data.localeCompare(a.data)||db.funcs[a.func].nome.localeCompare(db.funcs[b.func].nome));
   const nc=nomesCurtos(fOps),nPend=todos.filter(ppPend).length,nSol=todos.filter(ppAviso).length;
-  const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return `<td class="c"><span style="color:#8a949c">${v||((k==='almI'||k==='almF')&&p.ent&&!p.almI?'<small>padrão</small>':'—')}</span></td>`;
+  const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return v?`<td class="c"><button class="ppCel ppMan" title="Lançado à mão (sem batida)" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b>${v}</b><small>✋</small></button></td>`:`<td class="c"><span style="color:#8a949c">${(k==='almI'||k==='almF')&&almPad(p)?'<small>padrão</small>':'—'}</span></td>`;
     const ed=v&&b.t&&v!==new Date(b.t).toTimeString().slice(0,5),fo=!b.conf&&!!ppFora(p)[k];
     return `<td class="c"><button class="ppCel ${b.conf?'conf':''} ${(b.obs||fo)&&!b.conf?'temObs':''}" title="${fo?'Fora do horário padrão: gerou hora extra':''}" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b class="${ed&&!b.conf?'ppAlt':''}" title="${ed?'Horário alterado':''}">${v||'—'}</b><small>${b.conf?`${PP_FOTO(k)&&b.foto?'📷':''}${b.loc?'📍':''}${b.obs?'⚠️':''} ✓`:`${PP_FOTO(k)?(b.foto?'📷':'⚠📷'):''}${b.loc?'📍':'⚠📍'}${b.obs||fo?'⚠️':''}`}</small></button></td>`};
   return `<section class="panel"><div class="filtros">${ppNavMes()}${PP.mes?filtroHtml('dia','Dia',PP.dia?(ppDiaOps().find(o=>o[0]===PP.dia)||['',''])[1]:'Todos'):''}${filtroHtml('fazenda','Local',txtMulti(FZ,PP._O.fazenda,'Local'))}${filtroHtml('setor','Setor',txtMulti(SE,PP._O.setor,'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FN,PP._O.func,'Funcionário'))}</div>
@@ -2195,6 +2199,16 @@ RENDER.gpess=()=>{if(PP.mes==null)PP.mes=mesDe(hoje());if(!PP.mes)PP.dia='';if(P
     ${L.map(p=>{const sol=(p.bat.sol||[]).filter(s=>!s.ok),pend=ppPend(p);return `<tr class="${sol.length?'lnConf':''}"><td class="c"><b>${p.data.slice(8)}/${p.data.slice(5,7)}</b> <small>${SEM[dow(p.data)]}</small></td><td>${esc(nc[p.func]||db.funcs[p.func].nome)}</td><td class="c">${(h=>h?`<b class="${h>60?'neg':'pos'}">${hm(h)}</b>`:'<span style="color:#8a949c">—</span>')(ppHE(p))}</td>${PP_ETAPAS.map(e=>cel(p,e[0])).join('')}
       <td>${sol.map(s=>`<div>📝 ${s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':''}${esc(s.txt)} <button class="ppResolv" data-pg="sol" data-id="${esc(p.id)}" data-t="${esc(s.t)}">Ajustar</button></div>`).join('')}${!sol.length?(pend?'<span style="color:var(--warn)">⚠ a conferir</span>':PP_ETAPAS.every(e=>!p.bat[e[0]]||p.bat[e[0]].conf)?'<span class="pos">✓ conferido</span>':'<span class="note">ok</span>'):''}</td></tr>`}).join('')}
     </tbody></table></div>`:`<p class="note">Nenhum ponto pessoal ${PP.st==='pend'?'a conferir ':PP.st==='sol'?'com aviso ou observação ':''}em ${mesNome(PP.mes)}.</p>`}</section>`};
+/* v219: horário lançado à mão (sem batida do celular): também abre a janela para editar ou apagar */
+function ppManual(id,et){const p=db.pontos[id],f=db.funcs[p.func];
+  janela(`<h3>${esc(PP_ETN[et])} · ${esc(f.nome)}</h3><p class="note">${SEM[dow(p.data)]} ${dB(p.data)} · <b>lançado à mão</b> (sem batida no celular: sem foto e sem localização).</p>
+    <div class="quadro ppHoraQ"><span class="rot">Horário no ponto · toque para editar</span><button class="campo ppHoraCampo" data-j="ed">${esc(p[et])}</button></div>
+    <div class="jBtns ppBts"><button data-j="apg" class="vermelho">🗑 Apagar ponto</button><button data-j="ed" class="amarelo">✏️ Editar ponto</button></div>`,(j,fq)=>{
+    j.addEventListener('click',ev=>{const x=ev.target.closest('[data-j]');if(!x)return;
+      if(x.dataset.j==='ed'){const atual=(db.pontos[id]||{})[et];abrirTec({tipo:'hora',tit:`${f.nome.split(' ')[0]} · ${COLN[et]} · ${dB(p.data).slice(0,5)}`,valor:atual&&atual!=='-'?atual:'',alvo:j.querySelector('.ppHoraCampo'),rapidos:rapidos(et),semAlm:et==='almI'||et==='almF',validar:v=>validaOrdem(db.pontos[id]||{},et,v),
+        ok:v=>{const q=Object.assign({},db.pontos[id]);delete q.del;if((q[et]||'')===v)return;poeHora(q,et,v);if(v&&v!=='-'&&q.sit&&q.sit!=='feriado')q.sit='';salvarReg('pontos',q);fq();render()}});return}
+      if(x.dataset.j==='apg'){perguntar('Apagar ponto?',`Apagar <b>${esc(PP_ETN[et])}</b> de <b>${esc(f.nome)}</b> em ${dB(p.data)} (${esc(p[et])})? O horário fica livre para o funcionário bater de novo.`,'Sim, apagar','#c62828',()=>{
+        const q=Object.assign({},db.pontos[id]);delete q.del;poeHora(q,et,'');salvarReg('pontos',q);fq();render()});return}})})}
 function ppSalvarBat(id,mud){const p=Object.assign({},db.pontos[id]);p.bat=JSON.parse(JSON.stringify(p.bat||{}));mud(p);salvarReg('pontos',p);render()}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],[data-a="mPasso"],[data-a="mHoje"]');if(!b||tela!=='gpess')return;
   if(b.dataset.a==='mPasso'){PP.mes=PP.mes?somaMes(PP.mes,Number(b.dataset.n)):mesDe(hoje());PP.dia='';render();return}
@@ -2206,7 +2220,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],
     abrirLista({alvo:b.closest('.fCaixa'),multi:true,ops:ids.map(id=>[id,db.funcs[id].nome]),sel:PP.funcs||new Set(ids),muda:s=>{PP.funcs=s.size===ids.length?null:new Set(s);renderManter()}});return}
   if(k==='sol'){const id=b.dataset.id,t=b.dataset.t,p=db.pontos[id];if(!p)return;
     perguntar('Aviso do funcionário',`<b>${esc(db.funcs[p.func].nome)}</b> · ${dB(p.data)}<br>${(()=>{const s=(p.bat.sol||[]).find(s=>s.t===t)||{};return (s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':'')+esc(s.txt||'')})()}<br><br>Ajuste os horários em Pontos do dia (lápis do dia) e depois marque como ajustado.`,'✓ Marcar ajustado','#1f8f4e',()=>ppSalvarBat(id,q=>{q.bat.sol=(q.bat.sol||[]).map(s=>s.t===t?Object.assign({},s,{ok:true,okPor:disp?disp.nome:'',okEm:agora()}):s)}));return}
-  if(k==='ver'){const id=b.dataset.id,et=b.dataset.k,p=db.pontos[id],bt=p&&p.bat&&p.bat[et];if(!bt)return;const f=db.funcs[p.func],q=new Date(bt.t),l=bt.loc;
+  if(k==='ver'){const id=b.dataset.id,et=b.dataset.k,p=db.pontos[id],bt=p&&p.bat&&p.bat[et];if(!bt){if(p&&p[et]&&p[et]!=='-')ppManual(id,et);return}const f=db.funcs[p.func],q=new Date(bt.t),l=bt.loc;
     const gmU=t=>`https://maps.google.com/maps?q=${l.lat},${l.lng}&t=${t}&z=17&hl=pt-BR&output=embed`,mapa=l?`<div class="chips ppMapaTp"><button data-mt="k" class="sel">🛰️ Satélite</button><button data-mt="m">🗺️ Mapa</button><button data-mz="1">➕</button><button data-mz="-1">➖</button><button data-mg="1">⛶ Ampliar</button></div><iframe class="ppMapa" loading="lazy" src="${gmU('k')}" allowfullscreen></iframe><a class="ppMapaLk" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener" onclick="event.preventDefault();window.open(this.href,'_blank','noopener')">📍 Abrir no Google Maps</a><small>Precisão aproximada: ${l.prec||'?'} m</small>`:'<p class="neg">📍 Sem localização nesta batida.</p>';
     janela(`<h3>${esc(PP_ETN[et])} · ${esc(f.nome)}</h3><p class="note">Batido em ${SEM[dow(p.data)]} ${dB(chave(q))} às <b>${pad(q.getHours())}:${pad(q.getMinutes())}:${pad(q.getSeconds())}</b>${p[et]&&p[et]!==pad(q.getHours())+':'+pad(q.getMinutes())?`<br><span class="neg">Horário no ponto foi ajustado para ${esc(p[et])}.</span>`:''}</p>
       ${bt.obs?`<p class="ppObsTxt"><b>OBS:</b> ${esc(bt.obs)}</p>`:''}<div class="quadro ppHoraQ"><span class="rot">Horário no ponto · toque para editar</span><button class="campo ppHoraCampo" data-j="ed">${p[et]&&p[et]!=='-'?esc(p[et]):'<span class="vazio">—</span>'}</button></div><div class="jBtns ppBts"><button data-j="apg" class="vermelho">🗑 Apagar ponto</button><button data-j="ed" class="amarelo">✏️ Editar ponto</button>${bt.conf?'<button data-j="d" class="btCancelar">Desmarcar conferido</button>':'<button class="primary" data-j="ok">✓ Conferido</button>'}</div><div class="ppFoto" id="ppFoto">${bt.foto?'Carregando a foto…':PP_FOTO(et)?'<span class="neg">📷 Sem foto nesta batida.</span>':'<span class="note">Almoço é registrado sem foto.</span>'}</div>${mapa}
