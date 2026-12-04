@@ -543,3 +543,6 @@ html body .tFolha td.obs{min-width:150px}
 
 /* v209: folhas individuais na tela */
 .acIndiv{display:flex;flex-direction:column;gap:14px;margin-top:6px}.acFolhaImg{cursor:pointer;background:#fff;border:1px solid #d8dde3;border-radius:12px;padding:6px;text-align:center;min-height:60px}.acFolhaImg img{display:block;width:100%;max-width:900px;height:auto;margin:0 auto 6px}
+
+/* v214: horário do ponto editável na janela da batida */
+.ppHoraQ{margin:6px 0 8px}.ppHoraQ .ppHoraCampo{justify-content:center;font-size:1.6rem;font-weight:800;letter-spacing:.04em;min-height:56px}
