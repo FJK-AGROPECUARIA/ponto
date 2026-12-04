@@ -601,3 +601,6 @@ html body table.tFunc{table-layout:auto;min-width:1150px}
 
 /* v254: coluna fixa do nome sem a linha separando das outras */
 html body table.fixNome th:first-child,html body table.fixNome td:first-child,html body table.tPess th:nth-child(2),html body table.tPess td:nth-child(2),html body table.tRes th:nth-child(1),html body table.tRes td:nth-child(1),html body table.tFolhaM th:first-child,html body table.tFolhaM td:first-child{box-shadow:none!important;border-right:0!important}
+
+/* v255: INSS na lista: Sim verde / Não vermelho */
+html body .fInss.on{background:#1f8f4e!important;border-color:#1f8f4e!important;color:#fff!important}html body .fInss.off{background:#c62828!important;border-color:#c62828!important;color:#fff!important}

@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='254';
+const VERSAO='255';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1478,7 +1478,7 @@ RENDER.gfunc=()=>{
       <td class="c">${ed?`<button class="campo salEd" data-a="fCel" data-k="cpf" data-f="${f.id}">${f.cpf?esc(f.cpf):'<span class="vazio">000.000.000-00</span>'}</button>`:(f.cpf?esc(f.cpf):'<span style="color:#9aa4ab">—</span>')}</td>
       ${vFz?`<td>${bt('fazenda',esc(fzC(f))||'—',null,'fTx')}</td>`:''}<td>${bt('setor',esc(st(f)),null,'fTx')}</td>
       <td class="c">${bt('tipo',diarista(f)?'📅 Diarista':'💵 Salário mensal',null,'fTx')}</td><td class="c">${ed?`<button class="campo salEd" data-a="fCel" data-k="sal" data-f="${f.id}">${diarista(f)?(f.diaria?brl(f.diaria):'<span class="vazio">0,00</span>'):(f.sal?brl(f.sal):'<span class="vazio">0,00</span>')}</button>`:sal}</td>
-      <td class="c"><button class="fEdB fInss ${descInss(f)?'on':'off'}" data-a="fInss" data-f="${f.id}" title="Toque para marcar se desconta INSS">${descInss(f)?'✓ Desconta':'✕ Não'}</button></td>
+      <td class="c"><button class="fEdB fInss ${descInss(f)?'on':'off'}" data-a="fInss" data-f="${f.id}" title="Toque para marcar se desconta INSS">${descInss(f)?'✓ Sim':'✕ Não'}</button></td>
       <td class="c">${bt('ponto',f.ponto===false?'💼 Fixo':'🕐 Ponto',null,'fTx')}</td><td class="c jorC">${jorFuncTxt(f)}</td>
       <td class="c">${bt('fb',f.faltaBanco?'🏦 Banco':'❌ Falta',null,'fTx')}</td>
       <td class="c">${bt('avis',f.avisar===false?'✕':'✓',f.avisar!==false)}</td>
