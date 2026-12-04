@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='228';
+const VERSAO='229';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -800,8 +800,11 @@ function verFuncDia(fid,dia){const f=db.funcs[fid],p=ponto(dia,fid)||{},r=calc(p
     <p class="note">🔒 Somente consulta.</p>`)}
 function editarFuncDia(fid,dia){
   const f=db.funcs[fid],p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
+  /* v229: dia sem ponto que já virou falta (depois das 18h; vigias/escala ficam de fora) abre com a falta já marcada, no padrão do cadastro (falta ou banco de horas) */
+  try{const r0=calc(p,dia,fid);if(!p.sit&&r0.vazio&&r0.jor>0&&!escDe(fid)&&dia>=inicioFunc(fid)&&faltaAuto(dia,fid))p.sit='falta'}catch(e){}
+  const sitBt=([k,t])=>`<button data-s="${k}" class="${(p.sit||'')===k?'sel':''}">${t}</button>`,SITL1=['','falta','atestado','feriado','ferias'],SITL2=['folga','folgab'];
   const html=()=>{const r=calc(p,dia,fid);return `<h3>${esc(f.nome)}</h3><p class="note">${esc(fz(f))} · ${esc(st(f))} · ${SEMX[dow(dia)]} ${dB(dia)}</p>
-    <div class="quadro"><span class="rot">Situação do dia</span><div class="chips" id="jSit">${SITS.map(([k,t])=>`<button data-s="${k}" class="${(p.sit||'')===k?'sel':''}">${t}</button>`).join('')}</div></div>
+    <div class="quadro"><span class="rot">Situação do dia</span><div id="jSit" class="sitGrade"><div class="sitL1">${SITL1.map(k=>sitBt(SITS.find(x=>x[0]===k))).join('')}</div><div class="sitL2">${SITL2.map(k=>sitBt(SITS.find(x=>x[0]===k))).join('')}</div></div></div>
     <div class="quadro"><span class="rot">Horários</span><div class="g4 gHor">${COLK.map(k=>{const v=p[k],pad=(k==='almI'||k==='almF')&&!v&&almPad(p);return `<div><span class="rot">${{ent:'Entrada',almI:'Alm. início',almF:'Alm. fim',sai:'Saída'}[k]}</span><button class="campo ${pad?'hPad':''}" style="justify-content:center;padding:6px" data-tec="1" data-jk="${k}">${v==='-'?'sem':v?v:pad?(k==='almI'?cfg().almI:cfg().almF):'<span class="vazio">--:--</span>'}</button></div>`}).join('')}</div>
       <p class="note">Almoço em branco = almoço normal (${cfgF(fid).almI} às ${cfgF(fid).almF}).</p></div>
     <div><span class="rot">Observação</span><button class="campo" data-tec="1" id="jObs">${p.obs?esc(p.obs):'<span class="vazio">Toque para digitar</span>'}</button></div>

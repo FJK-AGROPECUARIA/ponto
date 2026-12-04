@@ -565,6 +565,11 @@ table.tRes thead th:nth-child(1){z-index:22}
 
 /* v228: foto da batida menor (toque amplia em tela cheia) e mapa maior, que arrasta e aproxima na própria tela */
 html body .ppFoto img{max-height:32vh;max-width:100%;cursor:zoom-in}.ppFotoDica{display:block;color:#7d8790;font-size:.7rem;margin-top:2px}
-html body .ppMapa{height:340px}html body .ppMapaL{touch-action:none;overflow:hidden;background:#dfe5ea}html body .ppMapa.grande{height:70vh!important}
+html body .ppMapa{height:340px;min-height:340px;flex:0 0 auto}html body .ppMapaL{touch-action:none;overflow:hidden;background:#dfe5ea}html body .ppMapa.grande{height:70vh!important;min-height:70vh!important}
 .ppFotoGr{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:12px}.ppFotoGr img{max-width:100%;max-height:100%;border-radius:8px}
 .ppFotoX{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;width:42px;height:42px;border:0;border-radius:10px;background:#d32f2f;color:#fff;font-size:1.2rem;font-weight:900}
+
+/* v229: situação do dia em 2 linhas: Normal · Falta · Atestado · Feriado · Férias / as duas folgas */
+.sitGrade{display:flex;flex-direction:column;gap:6px}.sitL1,.sitL2{display:grid;gap:5px}.sitL1{grid-template-columns:repeat(5,minmax(0,1fr))}.sitL2{grid-template-columns:repeat(2,minmax(0,1fr))}
+html body .sitGrade button{width:100%;min-width:0;margin:0;padding:9px 1px;border-radius:999px;border:2px solid #dfe5ea;background:#fff;font-weight:700;letter-spacing:0;font-size:clamp(.5rem,2.3vw,.85rem);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0}
+html body .sitGrade button.sel{background:var(--accent);border-color:var(--accent);color:#fff}
