@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='217';
+const VERSAO='218';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1144,7 +1144,12 @@ const FORMAS=[['pix','Pix'],['dinheiro','Dinheiro']],FORMAN=Object.fromEntries(F
 const VA={mes:mesDe(hoje()),ord:{k:'data',d:-1}};
 const vaFOps=()=>funcs().filter(f=>VA.fazendas.has(fz(f))&&VA.setores.has(st(f))).map(f=>[f.id,nomeFz(f)]);
 ENTRAR.gvales=()=>{filtroSet(VA,'fazendas',fazendas());filtroSet(VA,'setores',setores());filtroSet(VA,'funcs',funcs().map(f=>f.id));filtroSet(VA,'formas',FORMAS.map(x=>x[0]))};
-const valesDe=(fid,mes)=>vivos('vales').filter(v=>v.func===fid&&mesDe(v.data)===mes);
+/* v218: em qual acerto (folha mensal) cada vale é descontado. v.parc=[{mes,valor}]; sem parc (vales antigos) = no mês da data do vale */
+const parcVale=v=>Array.isArray(v.parc)&&v.parc.length?v.parc:[{mes:mesDe(v.data),valor:v.valor||0}];
+const valesDe=(fid,mes)=>{const R=[];vivos('vales').forEach(v=>{if(v.func!==fid)return;const P=parcVale(v);P.forEach((p,i)=>{if(p.mes===mes)R.push(Object.assign({},v,{valor:p.valor,parcTxt:P.length>1?`parcela ${i+1}/${P.length}`:(p.mes!==mesDe(v.data)?'descontado em '+mesNome(p.mes):'')}))})});return R};
+/* acerto pendente: o mês anterior ao vale se ainda não foi pago; senão o mês do vale (ou o próximo ainda não pago) */
+function mesPendente(fid,data){const m=mesDe(data),ini=mesDe(inicioFunc(fid)||data);for(let k=-1;k<=12;k++){const x=somaMes(m,k);if(x<ini)continue;if(!pagoDe(acRec(x,fid)))return x}return m}
+function dividirVale(valor,mes0,n){const c=Math.round(valor*100),b=Math.floor(c/n),P=[];for(let i=0;i<n;i++)P.push({mes:somaMes(mes0,i),valor:(b+(i<c-b*n?1:0))/100});return P}
 function linhasVa(){ENTRAR.gvales();
   const L=vivos('vales').filter(v=>{const f=db.funcs[v.func];return f&&mesDe(v.data)===VA.mes&&liberada(fz(f))&&VA.fazendas.has(fz(f))&&VA.setores.has(st(f))&&VA.funcs.has(f.id)&&VA.formas.has(v.forma||'pix')});
   const o=VA.ord,k=v=>o.k==='nome'?db.funcs[v.func].nome+v.data:o.k==='valor'?v.valor:o.k==='forma'?(v.forma||'')+v.data:v.data+(v.alt||'');
@@ -1155,9 +1160,9 @@ RENDER.gvales=()=>{
   return `<section class="panel"><div class="filtros">${navMes(VA.mes)}${fazendas().length>1?filtroHtml('fazenda','Local',txtMulti(VA.fazendas,ops(locaisEm(VA.setores)),'Local')):''}${filtroHtml('setor','Setor',txtMulti(VA.setores,ops(setoresEm(VA.fazendas)),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(VA.funcs,vaFOps(),'Funcionário'))}${filtroHtml('formas','Pagamento',txtMulti(VA.formas,FORMAS,'Pagamento'))}</div>${botoesExp()}
     <button class="verde" data-a="novoVale">＋ Novo vale</button>
     ${L.length?`<div><div class="relCab">${locTit(VA.fazendas)}<small>Vales · ${mesNome(VA.mes)} · ${L.length} vale(s) · ${porF.map(([t,v])=>`${t} ${rs(v)}`).join(' · ')}</small></div><div class="tablebox"><table class="tFa tVale"><thead><tr>${th('Data','data',VA.ord,'c')}${th('Nome','nome',VA.ord)}${th('Valor R$','valor',VA.ord,'c')}${th('Pagto.','forma',VA.ord,'c')}</tr></thead><tbody>
-      ${L.map(v=>`<tr data-a="edVale" data-id="${v.id}" style="cursor:pointer"><td class="c" style="white-space:nowrap"><b>${dB(v.data).slice(0,5)}</b> <span class="semC">${SEM[dow(v.data)]}</span></td><td><b>${esc(curto[v.func])}</b>${v.obs?`<small>📝 ${esc(v.obs)}</small>`:''}</td><td class="c"><b>${brl(v.valor)}</b></td><td class="c"><span class="tagPg pg-${v.forma||'pix'}">${FORMAN[v.forma||'pix']}</span></td></tr>`).join('')}
+      ${L.map(v=>`<tr data-a="edVale" data-id="${v.id}" style="cursor:pointer"><td class="c" style="white-space:nowrap"><b>${dB(v.data).slice(0,5)}</b> <span class="semC">${SEM[dow(v.data)]}</span></td><td><b>${esc(curto[v.func])}</b>${v.obs?`<small>📝 ${esc(v.obs)}</small>`:''}${(()=>{const P=parcVale(v);return P.length>1?`<small>÷ ${P.length}x: ${P.map(p=>mesTxt(p.mes)).join(', ')}</small>`:P[0].mes!==mesDe(v.data)?`<small>↪ Desconta em ${mesNome(P[0].mes)}</small>`:''})()}</td><td class="c"><b>${brl(v.valor)}</b></td><td class="c"><span class="tagPg pg-${v.forma||'pix'}">${FORMAN[v.forma||'pix']}</span></td></tr>`).join('')}
       <tr class="tot"><td>TOTAL</td><td></td><td class="c">${brl(tot)}</td><td></td></tr></tbody></table></div></div>
-      <p class="note">Toque num vale para editar ou excluir (pede a senha de edição). Os vales do mês são descontados na Folha mensal.</p>`:'<div class="vazioMsg">Nenhum vale neste filtro.</div>'}</section>`;
+      <p class="note">Toque num vale para editar ou excluir (pede a senha de edição). Cada vale é descontado na Folha mensal do acerto pendente (ou no mês/parcelas escolhidos no vale).</p>`:'<div class="vazioMsg">Nenhum vale neste filtro.</div>'}</section>`;
 };
 function formVale(id){
   const u=ler('rp_ultVale',{}),v=Object.assign({id:uid(),data:u.data&&u.data<=hoje()?u.data:hoje(),func:'',valor:0,forma:u.forma||'pix',obs:''},id?db.vales[id]:{});
@@ -1169,7 +1174,16 @@ function formVale(id){
     <div><span class="rot">Funcionário</span><div class="fCaixa" data-f="jFunc"><button class="campo" data-j="func">${f?esc(f.nome):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div>
     <div><span class="rot">Pagamento</span><div class="chips">${FORMAS.map(([k,t])=>`<button data-j="forma" data-v="${k}" class="${v.forma===k?'sel':''}">${k==='pix'?'⚡ ':'💵 '}${t}</button>`).join('')}</div></div>
     <div><span class="rot">Observação</span><button class="campo" data-tec="1" data-j="obs">${v.obs?esc(v.obs):'<span class="vazio">Toque para digitar</span>'}</button></div>
+    ${descHtml()}
     <div class="jBtns"><button data-j="c">Cancelar</button><button class="primary" data-j="s">Salvar</button>${id?'<button class="vermelho" data-j="x">Excluir</button>':''}</div></div>`};
+  /* v218: descontar no acerto pendente (padrão), em outro mês à frente ou dividido em parcelas */
+  let dm=v.parc&&v.parc.length>1?'div':(v.parc&&v.parc.length===1&&v.func&&v.parc[0].mes!==mesPendente(v.func,v.data)?'outro':'pend'),mes0=v.parc&&v.parc.length?v.parc[0].mes:'',nP=v.parc&&v.parc.length>1?v.parc.length:2;
+  const pend=()=>v.func?mesPendente(v.func,v.data):mesDe(v.data);
+  const parcAtual=()=>dm==='pend'?[{mes:pend(),valor:v.valor||0}]:dm==='outro'?[{mes:mes0||pend(),valor:v.valor||0}]:dividirVale(v.valor||0,mes0||pend(),nP);
+  const descHtml=()=>{const P=parcAtual();return `<div class="quadro"><span class="rot">Descontar no acerto</span><div class="chips"><button data-j="dm" data-v="pend" class="${dm==='pend'?'sel':''}">Acerto pendente</button><button data-j="dm" data-v="outro" class="${dm==='outro'?'sel':''}">Outro mês</button><button data-j="dm" data-v="div" class="${dm==='div'?'sel':''}">Dividir em parcelas</button></div>
+    ${dm!=='pend'?`<div class="fLin"><span class="fLbl">${dm==='div'?'1º mês':'Mês'}</span><button class="gSeta" data-j="m0" data-n="-1">◀</button><div class="fCaixa"><div class="campo" style="justify-content:center"><span>${mesNome(mes0||pend())}</span></div></div><button class="gSeta" data-j="m0" data-n="1">▶</button></div>`:''}
+    ${dm==='div'?`<div class="fLin"><span class="fLbl">Parcelas</span><button class="gSeta" data-j="np" data-n="-1">◀</button><div class="fCaixa"><div class="campo" style="justify-content:center"><span>${nP}x</span></div></div><button class="gSeta" data-j="np" data-n="1">▶</button></div>`:''}
+    <p class="note" style="margin:6px 0 0">${P.map((p,i)=>`${P.length>1?(i+1)+'ª: ':''}<b>${mesNome(p.mes)}</b>${v.valor?' · '+rs(p.valor):''}`).join('<br>')}${dm==='pend'&&!v.func?'<br>Escolha o funcionário para ver o acerto pendente.':''}</p></div>`};
   janela(html(),(j,fechar)=>{
     const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
     j.addEventListener('change',e=>{const i=e.target.closest('[data-j=data]');if(i&&i.value){v.data=i.value>hoje()?hoje():i.value;redes()}});
@@ -1178,10 +1192,13 @@ function formVale(id){
       if(k==='faz'){faz=faz===b.dataset.v?'':b.dataset.v;if(faz&&v.func&&db.funcs[v.func]&&fz(db.funcs[v.func])!==faz)v.func='';redes();return}
       if(k==='func'){const L=ativos().filter(f=>!faz||fz(f)===faz);if(!L.length){toast('Nenhum funcionário neste local');return}abrirLista({alvo:b.closest('.fCaixa'),ops:L.map(f=>[f.id,nomeFz(f)]),sel:v.func,muda:x=>{v.func=x;redes()}});return}
       if(k==='forma'){v.forma=b.dataset.v;redes();return}
+      if(k==='dm'){dm=b.dataset.v;if(dm!=='pend'&&!mes0)mes0=pend();redes();return}
+      if(k==='m0'){mes0=somaMes(mes0||pend(),Number(b.dataset.n));redes();return}
+      if(k==='np'){nP=Math.max(2,Math.min(12,nP+Number(b.dataset.n)));redes();return}
       if(k==='obs'){abrirTec({tipo:'abc',tit:'Observação',valor:v.obs||'',alvo:b,ao:x=>{v.obs=x},ok:x=>{v.obs=x;redes()}});return}
       if(k==='c'){fechar();return}
       if(k==='s'){if(!v.func){toast('Escolha o funcionário');return}if(!(v.valor>0)){toast('Informe o valor');return}
-        salvarReg('vales',v);gravar('rp_ultVale',{data:v.data,forma:v.forma,faz});if(VA.funcs)VA.funcs.add(v.func);VA.mes=mesDe(v.data);fechar();render();return}
+        v.parc=parcAtual();salvarReg('vales',v);gravar('rp_ultVale',{data:v.data,forma:v.forma,faz});if(VA.funcs)VA.funcs.add(v.func);VA.mes=mesDe(v.data);fechar();render();return}
       if(k==='x'){confirmarExcluir(`Excluir o vale de ${esc(db.funcs[v.func]?db.funcs[v.func].nome:'')} (${rs(v.valor)} em ${dB(v.data)})?`,()=>{excluirReg('vales',v.id);fechar();render()})}
     });
   });
@@ -1305,7 +1322,7 @@ function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;cons
       ${x.destino==='banco'?li('Fica no banco de horas para o próximo mês',hmS(x.bancoNovo)+' h',x.bancoNovo<0?'neg':'pos'):li(`Valor das horas ${x.he<0?'descontado':'a pagar'} (sem acréscimo)`,rs(x.valHE),x.valHE<0?'neg':'pos')}`:''}</div>`}
     <div class="quadro"><span class="rot">Total do mês</span>${li(x.inss?'Salário (já com desconto do INSS)':'Salário',rs(x.salPag-x.inss))}${x.valHE?li('Horas',(x.valHE<0?'− ':'+ ')+rs(Math.abs(x.valHE)),x.valHE<0?'neg':'pos'):''}<div class="acLst"><span class="acLstT">Adicionais</span>${acLinhas(R.adics,'ad','pos','+')}<button class="acMais" data-j="adMais">＋ Adicional</button></div>${x.saldoAnt>0?li('Saldo da folha anterior',`+ ${rs(x.saldoAnt)}`,'pos'):''}
       <div class="acLin acSub"><span>Total do mês</span><b>${rs(totMes)}</b></div></div>
-    <div class="quadro"><span class="rot">Descontos</span>${x.irrf?li('IRRF','− '+rs(x.irrf),'neg'):''}${V.map(v=>li(`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}${v.obs?' · '+esc(v.obs):''}`,'− '+rs(v.valor),'neg')).join('')}${x.saldoAnt<0?li('Saldo da folha anterior (adiantamento)','− '+rs(-x.saldoAnt),'neg'):''}<div class="acLst"><span class="acLstT">Outros descontos</span>${acLinhas(R.descs,'de','neg','−')}<button class="acMais" data-j="deMais">＋ Desconto</button></div>
+    <div class="quadro"><span class="rot">Descontos</span>${x.irrf?li('IRRF','− '+rs(x.irrf),'neg'):''}${V.map(v=>li(`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}${v.obs?' · '+esc(v.obs):''}${v.parcTxt?' · '+v.parcTxt:''}`,'− '+rs(v.valor),'neg')).join('')}${x.saldoAnt<0?li('Saldo da folha anterior (adiantamento)','− '+rs(-x.saldoAnt),'neg'):''}<div class="acLst"><span class="acLstT">Outros descontos</span>${acLinhas(R.descs,'de','neg','−')}<button class="acMais" data-j="deMais">＋ Desconto</button></div>
       <div class="acLin acSub"><span>Total de descontos</span><b class="${totDesc?'neg':''}">${totDesc?'− ':''}${rs(totDesc)}</b></div></div>
     <div class="acTot"><span>Total líquido</span><b>${rs(x.receber)}</b></div>
     <div class="quadro"><span class="rot">Pagamento</span><div class="chips chHoras chPag"><button data-j="pago" data-v="1" class="pgSim ${pago?'sel':''}">✓ Pagar</button><button data-j="pago" data-v="0" class="pgNao ${pago?'':'sel'}">⏳ Pendente</button></div>
@@ -1370,7 +1387,7 @@ function secoesAcerto(x,comNome){const f=x.f,R=x.rec||{},V=valesDe(f.id,x.mes).s
   listaAd(R).filter(o=>o.v>0).forEach(o=>ad(s1,c1,'Adicional'+(o.d?' – '+o.d:''),'+ '+rs(o.v),VERDE));
   if(x.saldoAnt>0)ad(s1,c1,'Saldo da folha anterior','+ '+rs(x.saldoAnt),VERDE);
   const totMes=x.salPag-x.inss+x.valHE+x.grat+Math.max(0,x.saldoAnt);
-  const s2=[],c2=[];if(x.irrf)ad(s2,c2,'IRRF','− '+rs(x.irrf),VERM);V.forEach(v=>ad(s2,c2,`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}${v.obs?' · '+v.obs:''}`,'− '+rs(v.valor),VERM));listaDe(R).filter(o=>o.v>0).forEach(o=>ad(s2,c2,'Desconto'+(o.d?' – '+o.d:''),'− '+rs(o.v),VERM));if(x.saldoAnt<0)ad(s2,c2,'Adiantamento do mês anterior','− '+rs(-x.saldoAnt),VERM);if(!s2.length)ad(s2,c2,'Sem descontos','R$ 0,00');
+  const s2=[],c2=[];if(x.irrf)ad(s2,c2,'IRRF','− '+rs(x.irrf),VERM);V.forEach(v=>ad(s2,c2,`${dB(v.data).slice(0,5)} – Vale – ${FORMAN[v.forma||'pix']}${v.obs?' · '+v.obs:''}${v.parcTxt?' · '+v.parcTxt:''}`,'− '+rs(v.valor),VERM));listaDe(R).filter(o=>o.v>0).forEach(o=>ad(s2,c2,'Desconto'+(o.d?' – '+o.d:''),'− '+rs(o.v),VERM));if(x.saldoAnt<0)ad(s2,c2,'Adiantamento do mês anterior','− '+rs(-x.saldoAnt),VERM);if(!s2.length)ad(s2,c2,'Sem descontos','R$ 0,00');
   const totDesc=x.vales+x.outDesc+x.irrf+Math.max(0,-x.saldoAnt);
   const s3=[],c3=[];
   if(x.pago){ad(s3,c3,`Pago em ${dB(R.dataPag||hoje())} – ${FORMAN[R.forma||'pix']}`,rs(x.valorPagoEf),VERDE);const d=Math.round((x.receber-x.valorPagoEf)*100)/100;
