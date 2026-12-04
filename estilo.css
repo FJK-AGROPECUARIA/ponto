@@ -536,3 +536,4 @@ html body table.tFolhaM td small{white-space:normal!important;overflow:visible;t
 /* v194 */html body .obsI{background:none;border:0;padding:0 2px;margin-left:4px;font-size:1rem;line-height:1;cursor:pointer;vertical-align:middle;min-height:0;box-shadow:none}
 html body .tFolha td.obs{min-width:150px}
 /* v197 */html body .ppVoltaLista{display:block;width:100%;margin:0 0 10px;padding:10px;border-radius:12px;border:2px solid #c62828;background:#fff;color:#c62828;font-weight:800;font-size:.9rem}html body .ppPin{width:100%;font-size:1.4rem;letter-spacing:.3em;text-align:center;min-height:52px}
+/* v198 */html body .ppLista{display:grid;grid-template-columns:1fr 1fr;gap:8px}html body .ppLista .ppNome{font-size:1.05rem;padding:12px 10px;min-height:0;white-space:normal;line-height:1.15;overflow-wrap:anywhere}
