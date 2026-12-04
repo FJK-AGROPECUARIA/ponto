@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='214';
+const VERSAO='215';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -383,7 +383,7 @@ $('barra').onclick=voltar;$('btnVoltarIni').onclick=voltar;
 /* filtros: ao sair da tela, voltam a mostrar tudo; a ordem escolhida fica guardada no aparelho */
 /* funcionários da fazenda/setor filtrados (filtros encadeados) */
 const diaFOps=()=>funcs().filter(f=>(!D.fazendas||D.fazendas.has(fz(f)))&&(!D.setores||D.setores.has(st(f)))).map(f=>[f.id,nomeFz(f)]);
-function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos';['fazendas','setores','fn'].forEach(k=>{PP[k]=null;PP[k+'_v']=null})}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs','sits'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.ed=false;FU.funcs=null;FU.funcs_v=null;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
+function zerarFiltros(t){if(t==='gusu'){UF.tipos=null;UF.sits=null;UF.noms=null;UF.ed=false}if(t==='gpess'){PP.funcs=null;PP.st='todos';['fazendas','setores','fn'].forEach(k=>{PP[k]=null;PP[k+'_v']=null})}if(t==='gvales'){['fazendas','setores','funcs','formas'].forEach(k=>{VA[k]=null;VA[k+'_v']=null})}if(t==='gacerto'){['fazendas','setores','funcs','sits'].forEach(k=>{AC[k]=null;AC[k+'_v']=null})}if(t==='reg'||t==='gdia'){D.fazendas=null;D.setores=null;D.funcs=null}if(t==='gfolha'){FO.fazendas=null;FO.setores=null;FO.fid=null}if(t==='grel'){RE.fazendas=null;RE.setores=null;RE.funcs=null}if(t==='gfunc'){FU.ed=false;FU.funcs=null;FU.funcs_v=null;FU.fazendas=null;FU.setores=null;FU.status=new Set(['ativo'])}if(t==='gedit'){['fazendas','setores','funcs','aps','tipos','prazos'].forEach(k=>{ED[k]=null;ED[k+'_v']=null})}if(t==='gpess'){PP.mes=mesDe(hoje());PP.dia=hoje()}if(t==='gfaltas'){FA.dia='';['fazendas','setores','funcs','sits','confs'].forEach(k=>{FA[k]=null;FA[k+'_v']=null})}}
 function guardaOrdem(){try{const o=JSON.stringify({D:D.ord,RE:RE.ord,FU:FU.ord});if(o!==guardaOrdem.u){guardaOrdem.u=o;gravar('rp_ordem',JSON.parse(o))}}catch(e){}}
 /* títulos das tabelas presos logo abaixo da barra do menu ao rolar (só nas tabelas que cabem na largura da tela) */
 function fixaTitulos(){try{const b=$('barra');if(b&&!b.hidden){const t=parseFloat(getComputedStyle(b).top)||6;document.documentElement.style.setProperty('--barH',(t+b.offsetHeight+5)+'px')}
@@ -1774,6 +1774,8 @@ document.addEventListener('click',e=>{
   else if(tela==='gfolha')acaoFolha(a,b);
   else if(tela==='grel')acaoRel(a,b);
   else if(tela==='gfunc')acaoFunc(a,b);
+  else if(tela==='gpess'&&(a==='fAbrir'||a==='fSeta')&&b.dataset.f==='dia'){const O=ppDiaOps();if(a==='fAbrir'){abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:PP.dia||'',muda:v=>{PP.dia=v;render()}});return}
+    let i=O.findIndex(o=>o[0]===(PP.dia||''))-Number(b.dataset.n);if(i<0)i=O.length-1;if(i>=O.length)i=0;PP.dia=O[i][0];render()}
   else if(tela==='gpess'&&(a==='fAbrir'||a==='fSeta')){const id=b.dataset.f,k={fazenda:'fazendas',setor:'setores',func:'fn'}[id],O=(PP._O||{})[id]||[];if(!k)return;if(a==='fAbrir')abrirLista({alvo:b.closest('.fCaixa'),ops:O,sel:PP[k],multi:true,muda:s=>{PP[k]=s;renderManter()}});else{setaMulti(PP[k],O,Number(b.dataset.n));render()}}
   else if(tela==='gfaz'||tela==='gset')acaoCad(a,b);
   else if(tela==='gfer')acaoFer(a,b);
@@ -2007,7 +2009,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 const PP_ETAPAS=[['ent','Entrada','☀️'],['almI','Saída para o almoço','🍽'],['almF','Volta do almoço','🔙'],['sai','Saída (fim do dia)','🏁']];
 const PP_ETN=Object.fromEntries(PP_ETAPAS.map(e=>[e[0],e[1]]));
 const PP_ULT={ent:'Você bateu a entrada',almI:'Você saiu para o almoço',almF:'Você voltou do almoço',sai:'Você bateu a saída final'};
-const PP={fid:null,mes:null,funcs:null,funcs_v:null,st:'todos',obs:''};
+const PP={fid:null,mes:null,dia:hoje(),funcs:null,funcs_v:null,st:'todos',obs:''};
 /* v202: funcionário de dia completo (fixo, não marca ponto) não bate ponto pessoal nem aparece para liberar */
 const ppLiberados=()=>{const c=acesso();return (c.pess||[]).map(id=>db.funcs[id]).filter(f=>f&&!f.del&&f.ativo!==false&&marcaPonto(f))};
 const hmAgora=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
@@ -2136,8 +2138,13 @@ function ppFora(p){const o={};if(ppHE(p)<=60)return o;const c=cfgF(p.func),T=10,
 const ppAlvo=(p,k)=>{const b=p.bat[k];if(!b||b.conf)return false;return !!b.obs||(PP_FOTO(k)&&!b.foto)||!b.loc||!!ppFora(p)[k]};
 const ppPend=p=>PP_ETAPAS.some(e=>ppAlvo(p,e[0]))||(p.bat.sol||[]).some(s=>!s.ok);
 const ppAviso=p=>(p.bat.sol||[]).some(s=>!s.ok)||PP_ETAPAS.some(e=>p.bat[e[0]]&&p.bat[e[0]].obs);
-RENDER.gpess=()=>{if(!PP.mes)PP.mes=mesDe(hoje());
-  const base=vivos('pontos').filter(p=>ppTem(p)&&p.data.startsWith(PP.mes)&&db.funcs[p.func]&&liberada(fz(db.funcs[p.func])));
+/* v215: filtro Dia em Pontos pessoais (Todos ou um dia do mês, com ◀ ▶) */
+const ppDiaOps=()=>[['','Todos'],...diasDoMes(PP.mes).filter(d=>d<=hoje()).reverse().map(d=>[d,`${SEM[dow(d)]} ${dB(d)}`])];
+/* v215: Mês com opção Todos (toque na caixa); abre no mês atual */
+const ppMesOps=()=>[['','Todos'],...[...new Set(vivos('pontos').filter(ppTem).map(p=>p.data.slice(0,7)).concat([mesDe(hoje())]))].sort().reverse().map(m=>[m,mesNome(m)])];
+const ppNavMes=()=>`<div class="fLin"><span class="fLbl">Mês</span><button class="gSeta" data-a="mPasso" data-n="-1">◀</button><div class="fCaixa fMesCx">${PP.mes!==mesDe(hoje())?`<button class="volHojeP" data-a="mHoje">↺ Mês atual</button>`:''}<button class="campo" data-pg="mAbrir" style="justify-content:center"><span>${PP.mes?mesNome(PP.mes):'Todos'}</span></button></div><button class="gSeta" data-a="mPasso" data-n="1">▶</button></div>`;
+RENDER.gpess=()=>{if(PP.mes==null)PP.mes=mesDe(hoje());if(!PP.mes)PP.dia='';if(PP.dia&&!PP.dia.startsWith(PP.mes))PP.dia='';
+  const base=vivos('pontos').filter(p=>ppTem(p)&&p.data.startsWith(PP.mes)&&(!PP.dia||p.data===PP.dia)&&db.funcs[p.func]&&liberada(fz(db.funcs[p.func])));
   /* v159: filtros Mês, Fazenda, Setor e Funcionário (encadeados) */
   const fzs=[...new Set(base.map(p=>fz(db.funcs[p.func])))].sort(ordFz),FZ=filtroSet(PP,'fazendas',fzs),b1=base.filter(p=>FZ.has(fz(db.funcs[p.func])));
   const sts=[...new Set(b1.map(p=>st(db.funcs[p.func])))].sort(ordPt),SE=filtroSet(PP,'setores',sts),b2=b1.filter(p=>SE.has(st(db.funcs[p.func])));
@@ -2150,7 +2157,7 @@ RENDER.gpess=()=>{if(!PP.mes)PP.mes=mesDe(hoje());
   const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return `<td class="c"><span style="color:#8a949c">${v||((k==='almI'||k==='almF')&&p.ent&&!p.almI?'<small>padrão</small>':'—')}</span></td>`;
     const ed=v&&b.t&&v!==new Date(b.t).toTimeString().slice(0,5),fo=!b.conf&&!!ppFora(p)[k];
     return `<td class="c"><button class="ppCel ${b.conf?'conf':''} ${(b.obs||fo)&&!b.conf?'temObs':''}" title="${fo?'Fora do horário padrão: gerou hora extra':''}" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b class="${ed&&!b.conf?'ppAlt':''}" title="${ed?'Horário alterado':''}">${v||'—'}</b><small>${b.conf?`${PP_FOTO(k)&&b.foto?'📷':''}${b.loc?'📍':''}${b.obs?'⚠️':''} ✓`:`${PP_FOTO(k)?(b.foto?'📷':'⚠📷'):''}${b.loc?'📍':'⚠📍'}${b.obs||fo?'⚠️':''}`}</small></button></td>`};
-  return `<section class="panel"><div class="filtros">${navMes(PP.mes)}${filtroHtml('fazenda','Local',txtMulti(FZ,PP._O.fazenda,'Local'))}${filtroHtml('setor','Setor',txtMulti(SE,PP._O.setor,'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FN,PP._O.func,'Funcionário'))}</div>
+  return `<section class="panel"><div class="filtros">${ppNavMes()}${PP.mes?filtroHtml('dia','Dia',PP.dia?(ppDiaOps().find(o=>o[0]===PP.dia)||['',''])[1]:'Todos'):''}${filtroHtml('fazenda','Local',txtMulti(FZ,PP._O.fazenda,'Local'))}${filtroHtml('setor','Setor',txtMulti(SE,PP._O.setor,'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FN,PP._O.func,'Funcionário'))}</div>
     <div class="chips"><button data-pg="st" data-v="todos" class="${PP.st==='todos'?'sel':''}">Todos</button><button data-pg="st" data-v="pend" class="${PP.st==='pend'?'sel':''}">Conferir</button><button data-pg="st" data-v="sol" class="${PP.st==='sol'?'sel':''}">📝 Avisos</button></div>
     <div class="resumo"><div><small>Dias</small><b>${todos.length}</b></div><div><small>A conferir</small><b style="color:var(--warn)">${nPend}</b></div><div><small>Avisos</small><b class="${nSol?'neg':''}">${nSol}</b></div></div>
     ${L.length?`<div class="tablebox"><table class="tPess"><thead><tr><th class="c">Dia</th><th>Funcionário</th><th class="c">H.<br>extras</th>${PP_ETAPAS.map(e=>`<th class="c">${e[0]==='ent'?'Entrada':e[0]==='almI'?'Alm.<br>início':e[0]==='almF'?'Alm.<br>fim':'Saída'}</th>`).join('')}<th>Situação</th></tr></thead><tbody>
@@ -2159,10 +2166,11 @@ RENDER.gpess=()=>{if(!PP.mes)PP.mes=mesDe(hoje());
     </tbody></table></div>`:`<p class="note">Nenhum ponto pessoal ${PP.st==='pend'?'a conferir ':PP.st==='sol'?'com aviso ou observação ':''}em ${mesNome(PP.mes)}.</p>`}</section>`};
 function ppSalvarBat(id,mud){const p=Object.assign({},db.pontos[id]);p.bat=JSON.parse(JSON.stringify(p.bat||{}));mud(p);salvarReg('pontos',p);render()}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],[data-a="mPasso"],[data-a="mHoje"]');if(!b||tela!=='gpess')return;
-  if(b.dataset.a==='mPasso'){PP.mes=somaMes(PP.mes,Number(b.dataset.n));render();return}
-  if(b.dataset.a==='mHoje'){PP.mes=mesDe(hoje());render();return}
+  if(b.dataset.a==='mPasso'){PP.mes=PP.mes?somaMes(PP.mes,Number(b.dataset.n)):mesDe(hoje());PP.dia='';render();return}
+  if(b.dataset.a==='mHoje'){PP.mes=mesDe(hoje());PP.dia='';render();return}
   const k=b.dataset.pg;
   if(k==='st'){PP.st=b.dataset.v;render();return}
+  if(k==='mAbrir'){abrirLista({alvo:b.closest('.fCaixa'),ops:ppMesOps(),sel:PP.mes||'',muda:v=>{PP.mes=v;PP.dia='';render()}});return}
   if(k==='fF'){const ids=[...new Set(vivos('pontos').filter(p=>ppTem(p)&&p.data.startsWith(PP.mes)&&db.funcs[p.func]).map(p=>p.func))].sort((a,c)=>db.funcs[a].nome.localeCompare(db.funcs[c].nome));
     abrirLista({alvo:b.closest('.fCaixa'),multi:true,ops:ids.map(id=>[id,db.funcs[id].nome]),sel:PP.funcs||new Set(ids),muda:s=>{PP.funcs=s.size===ids.length?null:new Set(s);renderManter()}});return}
   if(k==='sol'){const id=b.dataset.id,t=b.dataset.t,p=db.pontos[id];if(!p)return;
