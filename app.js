@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='236';
+const VERSAO='237';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1659,7 +1659,7 @@ function formFunc(id){
     ${perfil==='gest'?`<div><span class="rot">INSS</span><div class="chips"><button data-j="in1" class="${descInss(f)?'sel':''}">✓ Desconta INSS</button><button data-j="in0" class="${descInss(f)?'':'sel'}">✕ Não desconta</button></div><p class="note" style="margin:4px 0 0">Desconta INSS: na folha mensal entra o desconto do INSS pela tabela do ano, calculado sobre o salário do mês.</p></div>`:''}
     <div><span class="rot">Ponto</span><div class="chips"><button data-j="pt1" class="${f.ponto!==false?'sel':''}">🕐 Registrar pontos</button><button data-j="pt0" class="${f.ponto===false?'sel':''}">💼 Salário fixo/diária</button></div><p class="note" style="margin:4px 0 0">Salário fixo/diária: no Registro marca só Dia completo, Meio dia ou Faltou; na folha mensal entra o salário fixo (ou as diárias trabalhadas, se for diarista), sem horas.</p></div>
     ${f.ponto!==false?`<div class="quadro"><span class="rot">Jornada de trabalho</span><div class="chips"><button data-j="es0" class="${f.escala||jorDe(f.jorId)?'':'sel'}">🏡 Jornada do local</button>${jornadas().map(c=>`<button data-j="jsel" data-id="${c.id}" class="${!f.escala&&f.jorId===c.id?'sel':''}">🕐 ${esc(c.nome)}</button>`).join('')}<button data-j="es1" class="${f.escala?'sel':''}">🌙 Escala / vigia (só entrada e saída)</button><button data-j="jnova">＋ Nova jornada</button></div>
-      ${!f.escala?`<p class="note" style="margin:4px 0 0">${jorDe(f.jorId)?jorTxt(jorDe(f.jorId)):'Jornada do local'+(fz(f)?' '+esc(fz(f)):'')+': '+jorTxt(jorLocal(fz(f))||cfg())}</p>`:''}
+      ${!f.escala?`<p class="note" style="margin:4px 0 0">${jorDe(f.jorId)?jorTxt(jorDe(f.jorId)):'Jornada do local'+(fz(f)?' '+esc(fz(f)):'')+((c=>c&&jorDe(c.jorId)?' ('+esc(db.cad[c.jorId].nome)+')':'')(vivos('cad').find(c=>c.tipo==='fazenda'&&chaveFz(c.nome)===chaveFz(fz(f))&&c.jorId)))+': '+jorTxt(jorLocal(fz(f))||cfg())+'. Para este funcionário usar outra, toque na jornada acima.'}</p>`:''}
       ${f.escala?`<div class="g2"><div><span class="rot">Entrada</span><button class="campo" data-tec="1" data-j="esH" data-k="ent">${f.escala.ent}</button></div><div><span class="rot">Saída</span><button class="campo" data-tec="1" data-j="esH" data-k="sai">${f.escala.sai}</button></div></div>
       <p class="note" style="margin:4px 0 0">Bate só a entrada e a saída, sem almoço. Não há dia fixo de trabalho (dia sem ponto não é falta): vale o total de horas trabalhadas no mês. A saída da madrugada fica no dia da entrada.</p>`:''}</div>`:''}
     ${f.ponto===false?`<div><span class="rot">Lançamento dos dias</span><div class="chips"><button data-j="au1" class="${autoLig(f)?'sel':''}">✓ Marcar trabalhado automaticamente</button><button data-j="au0" class="${autoLig(f)?'':'sel'}">✋ Lançar manualmente</button></div><p class="note" style="margin:4px 0 0">Automático: todo dia conta como trabalhado (segunda a sexta dia completo, sábado meio dia; domingo e feriado não). No fim do mês, na Folha mensal, altera-se só os dias diferentes.</p></div>`:''}
@@ -2398,3 +2398,9 @@ function abrirCalendario(inp){if(!inp||inp.disabled)return;const mn=inp.min||'',
       else if(c==='d'){if(pode(b.dataset.v))escolhe(b.dataset.v)}
       else if(c==='hoje')escolhe(hoje());else if(c==='dig')digitou();else if(c==='fechar')fechar()})})}
 document.addEventListener('click',e=>{const l=e.target.closest('label.dataBox')||e.target.closest('input[type=date]');if(!l)return;const i=l.matches('input')?l:l.querySelector('input[type=date]');if(!i)return;e.preventDefault();e.stopPropagation();abrirCalendario(i)},true);
+
+/* v237: em toda tabela cuja 1ª coluna é o nome (Nome, Funcionário, Usuário, Local, Setor, Jornada), essa coluna fica fixa ao rolar para o lado */
+(function(){const RX=/^(nome|funcion|usu[aá]rio|local|setor|jornada|aparelho)/i,PULA=/\b(tFolhaM|tPess|tRes)\b/;
+  const marca=()=>{document.querySelectorAll('table:not(.fixNomeOk)').forEach(t=>{t.classList.add('fixNomeOk');if(PULA.test(t.className))return;const th=t.querySelector('thead th');if(!th)return;
+    const tx=(th.textContent||'').replace(/[^A-Za-zÀ-ú]/g,' ').trim();if(RX.test(tx))t.classList.add('fixNome')})};
+  let pend=false;new MutationObserver(()=>{if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;marca()})}).observe(document.body,{childList:true,subtree:true});marca()})();

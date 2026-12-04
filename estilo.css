@@ -577,3 +577,8 @@ html body .sitGrade button.sel{background:var(--accent);border-color:var(--accen
 /* v231: botões do mapa embaixo do mapa, pequenos e na mesma linha (Satélite · Mapa · Google Maps); aproxima/afasta só com os dedos */
 .ppMapaBts{display:flex;gap:6px;margin-top:6px}.ppMapaBts>*{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:7px 4px!important;min-height:0!important;margin:0!important;border-radius:999px;border:2px solid #dfe5ea;background:#fff;color:var(--ink,#1d2b22);font-weight:700;font-size:.74rem!important;line-height:1.1;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ppMapaBts>.sel{background:var(--accent);border-color:var(--accent);color:#fff}.ppMapaBts>a{color:#1565c0;border-color:#bcd3ee}
+
+/* v237: coluna do nome fixa ao rolar a tabela para o lado */
+table.fixNome th:first-child,table.fixNome td:first-child{position:sticky;left:0;z-index:2;box-shadow:2px 0 0 var(--line,#dfe5ea)}
+:where(table.fixNome) :where(th:first-child,td:first-child){background:#fff}
+table.fixNome thead th:first-child{z-index:21}
