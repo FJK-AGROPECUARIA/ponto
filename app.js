@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='203';
+const VERSAO='204';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -75,7 +75,7 @@ const liberada=nome=>{const p=permitidas();return !p||p.some(x=>chaveFz(x)===cha
 /* acesso por usuário (Gestão › Configurações › Usuários): aparelho novo entra sem acesso a nada até ser liberado */
 const ANTES_LIBERACAO='2026-11-29T18:40:00Z'; // aparelhos que já usavam o app antes da liberação por usuário continuam com o acesso que tinham
 const acessoDe=id=>{const p=db.cad['perm-'+id],ap=db.aparelhos[id];if(p&&!p.del&&p.inativo)return {reg:false,gest:false,pess:[],inativo:true};
-  if(!p||p.del){if(ap&&ap.primeiro&&ap.primeiro<ANTES_LIBERACAO)return {reg:true,gest:true,pess:[]};return vivos('cad').some(c=>c.tipo==='perm')?{reg:false,gest:false,pess:[]}:{reg:true,gest:true,pess:[]}} // sistema novo sem ninguém liberado: libera tudo
+  if(!p||p.del){if(ap&&ap.primeiro&&ap.primeiro<ANTES_LIBERACAO)return {reg:true,gest:true,pess:[]};return (!ler(K.ult,'')||vivos('cad').some(c=>c.tipo==='perm'))?{reg:false,gest:false,pess:[]}:{reg:true,gest:true,pess:[]}} /* v204: antes da 1ª sincronização não libera nada */ // sistema novo sem ninguém liberado: libera tudo
   return {reg:p.reg!==undefined?!!p.reg:true,gest:p.gest!==undefined?!!p.gest:!p.soReg,pess:Array.isArray(p.pess)?p.pess:[]}};
 const acesso=()=>disp?acessoDe(disp.id):{reg:false,gest:false,pess:[]};
 const soRegistro=()=>!acesso().gest;
@@ -310,7 +310,7 @@ async function sincronizar(manual){
     fila.forEach(f=>{const a=db[f.tab][f.dados.id];if(!a||String(f.dados.alt)>=String(a.alt||''))db[f.tab][f.dados.id]=f.dados});
     if(disp){const ap=db.aparelhos[disp.id];if(ap&&ap.del){disp=null;gravar(K.disp,null);if(!ocupado())identificar(()=>{})}else if(ap&&!ap.del&&(ap.nome!==disp.nome||ap.tipo!==disp.tipo)){disp=Object.assign({},disp,{nome:ap.nome,tipo:ap.tipo});gravar(K.disp,disp);mostraDisp()}}
     gravar(K.db,db);gravar(K.sync,j.ate||'');gravar('rp_syncV',VERSAO);gravar(K.ult,agora());online=true;
-    if(mud&&!ocupado())render();
+    if(mud&&!ocupado())render();aplicaSoRegistro(); // v204: sempre reaplica o acesso (aparelho sem liberação não vê o menu)
   }catch(e){online=false;if(manual)toast('Sem conexão com a nuvem')}
   sincronizando=false;bt.classList.remove('girando');statusNuvem();mostraHoje();
 }
@@ -611,9 +611,9 @@ async function liberarEdicao(){const t=Number(ler('rp_edLib',0))||0;if(Date.now(
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-entrar]');if(!b)return;const m=b.dataset.entrar;
   if(!disp){identificar(()=>{});return}
   if(m==='pess'){if(!acesso().pess.length){aviso('Sem acesso','Este aparelho não tem funcionário liberado para o ponto pessoal.');return}perfil='pess';ir('pess');return}
-  if(m==='reg'&&await senhaTurno('reg','Senha do Registro de Ponto',cfg().sReg)){perfil='reg';ir('reg')}
   if(m==='gest'&&!acesso().gest){aviso('Sem acesso','Este aparelho não tem acesso à Gestão.');return}
   if(m==='reg'&&!acesso().reg){aviso('Sem acesso','Este aparelho não tem acesso ao Registro de Ponto.');return}
+  if(m==='reg'&&await senhaTurno('reg','Senha do Registro de Ponto',cfg().sReg)){perfil='reg';ir('reg')}
   if(m==='gest'&&await senhaTurno('gest','Senha da Gestão',cfg().sGest)){perfil='gest';ir('gest')}});
 /* senha por turno (igual ao Tratos): neste aparelho pede 1 vez de manhã (até 11:59) e 1 vez à tarde; cada parte tem a sua senha */
 const turnoAtual=()=>hoje()+(new Date().getHours()<12?'M':'T');
