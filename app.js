@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='250';
+const VERSAO='251';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2163,7 +2163,9 @@ setInterval(()=>{if(document.visibilityState==='visible'){sincronizar();checarVe
 const HORAS_AVISO=[18,19,20];
 const avisaEste=()=>{if(!disp)return false;const p=db.cad['perm-'+disp.id];return !!(p&&!p.del&&p.avisar)};
 function faltamLancar(d){d=d||hoje();if(dow(d)===0||feriado(d))return [];
-  return ativos().filter(f=>f.avisar!==false&&!escDe(f.id)&&liberada(fz(f))&&(f.criado||'')<=d).filter(f=>{const p=ponto(d,f.id);if(!marcaPonto(f))return !sitFixo(f,d);return !(p&&(p.sit||(p.ent&&p.sai)))})}
+  return ativos().filter(f=>f.avisar!==false&&!escDe(f.id)&&liberada(fz(f))&&(f.criado||'')<=d).filter(f=>{const p=ponto(d,f.id);if(!marcaPonto(f))return !sitFixo(f,d);if(p&&(p.sit||(p.ent&&p.sai)))return false;
+    /* v251: dia sem nada marcado que já virou falta automática (18h) não entra no aviso; só quem bateu e falta completar */
+    const vaz=!p||(!p.ent&&!p.sai&&!(p.almI&&p.almI!=='-')&&!(p.almF&&p.almF!=='-'));return !(vaz&&faltaAuto(d,f.id))})}
 function notificar(tit,txt){try{if(!('Notification' in window)||Notification.permission!=='granted')return false;
   const op={body:txt,icon:'icone-192.png',badge:'icone-192.png',tag:'ponto-aviso',renotify:true};
   if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(tit,op)).catch(()=>{try{new Notification(tit,op)}catch(e){}});else new Notification(tit,op);return true}catch(e){return false}}
