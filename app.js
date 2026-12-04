@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='232';
+const VERSAO='233';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -246,7 +246,11 @@ function tipoDia(dia,cc){const f=feriado(dia),d=dow(dia);
   const c=cc||cfg();if(d===6)return {esp:false,txt:`Sábado · jornada ${hm(jornada(dia,c))} (${c.ent} às ${c.saiSab})`};
   return {esp:false,txt:`${SEMX[d]} · jornada ${hm(jornada(dia,c))} (${c.ent}–${c.almI} e ${c.almF}–${c.sai})`};}
 /* almoço normal só aparece quando o horário trabalhado passa por todo o almoço (saída até o fim do almoço ou entrada depois do início = sem almoço, inclusive no sábado) */
-function almPad(p){if(!p||!p.ent||!p.sai||p.sit||p.almI||p.almF||escDe(p.func))return false;const c=cfgF(p.func),e=min(p.ent);let s=min(p.sai);if(s<=e)s+=1440;return s>min(c.almF)&&e<min(c.almI)} // v207: só mostra o almoço padrão quando o dia passa por todo o horário de almoço
+/* v233: a partir das 15h, quem bateu a entrada e não lançou o almoço fica com o almoço padrão (só falta a saída). Não é gravado:
+   se chegar depois uma batida de almoço feita sem sinal, vale a batida */
+const HORA_ALM_PAD=15;
+const almPassou=p=>{const d=(p&&p.data)||hoje();return d<hoje()||(d===hoje()&&new Date().getHours()>=HORA_ALM_PAD)};
+function almPad(p){if(!p||!p.ent||p.sit||p.almI||p.almF||escDe(p.func))return false;const c=cfgF(p.func),e=min(p.ent);if(!p.sai)return almPassou(p)&&e<min(c.almI);let s=min(p.sai);if(s<=e)s+=1440;return s>min(c.almF)&&e<min(c.almI)} // v207: só mostra o almoço padrão quando o dia passa por todo o horário de almoço
 /* grava um horário: limpar um campo apaga só ele; limpar o almoço (mesmo o automático) marca "sem almoço" */
 function poeHora(p,k,v){const alm=k==='almI'||k==='almF',o=k==='almI'?'almF':'almI';
   if(alm&&v==='-'){p.almI='-';p.almF='-';return}                 // botão "Sem almoço"
@@ -2064,7 +2068,7 @@ const ppLiberados=()=>{const c=acesso();return (c.pess||[]).map(id=>db.funcs[id]
 const hmAgora=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
 /* próxima batida do dia: entrada → (almoço saída → volta) → saída; almoço é opcional (sem bater, fica o almoço padrão 12:00–14:00) */
 function ppProximas(p){p=p||{};if(escDe(p.func)){if(!p.ent)return ['ent'];return p.sai?[]:['sai']}if(!p.ent)return ['ent'];if(p.sai)return [];
-  if(!p.almI||p.almI==='-')return p.almI==='-'?['sai']:['almI','sai'];if(!p.almF)return ['almF'];return ['sai']}
+  if(!p.almI||p.almI==='-')return p.almI==='-'||(!p.almF&&almPad(p))?['sai']:['almI','sai'];if(!p.almF)return ['almF'];return ['sai']}
 /* fotos: ficam guardadas no aparelho até subir para a nuvem (Google Drive) */
 const K_FOTOS='rp_fotosFila';
 async function enviarFotos(){const q=ler(K_FOTOS,{});const ids=Object.keys(q);if(!ids.length||!apiUrl())return;
