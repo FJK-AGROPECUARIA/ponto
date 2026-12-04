@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='188';
+const VERSAO='189';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -159,8 +159,9 @@ function descLog(tab,r,ant){const novo=!ant||ant.del;let ac=r.del?'excluiu':novo
     const HK=['ent','almI','almF','sai'],mudK=r.del?[]:HK.filter(k=>(a0[k]||'')!==(r[k]||''));
     if(!r.del&&!novo&&mudK.length&&mudK.every(k=>!a0[k])&&(a0.sit||'')===(r.sit||''))ac='lancou';
     const ps=[];if(!r.del&&(a0.sit||'')!==(r.sit||''))ps.push(r.sit?'situação: '+(SITN[r.sit]||r.sit):'tirou a situação '+(SITN[a0.sit]||a0.sit));
-    mudK.forEach(k=>{const n=COLN[k]||k,o=a0[k]||'',v=r[k]||'',ob=p.bat&&p.bat[k]&&p.bat[k].obs;
-      ps.push((!o?`${n} ${hv(v)}`:!v?`${n} apagado (era ${hv(o)})`:`${n} ${hv(o)} → ${hv(v)}`)+(ob?` · obs.: ${ob}`:''))});
+    const NM={ent:'entrada',almI:'saída pro almoço',almF:'volta do almoço',sai:'saída final'};
+    mudK.forEach(k=>{const n=NM[k]||k,o=a0[k]||'',v=r[k]||'',ob=p.bat&&p.bat[k]&&p.bat[k].obs,bateu=p.bat&&p.bat[k]&&!(a0.bat&&a0.bat[k]);
+      ps.push((!o?(bateu?`Bateu ponto de ${n} ${hv(v)}`:v==='-'?'Lançou sem almoço':`Lançou ${n} ${hv(v)}`):!v?`Apagou ${n} (era ${hv(o)})`:`Alterou ${n} de ${hv(o)} para ${hv(v)}`)+(ob?` · obs.: ${ob}`:''))});
     if(!r.del&&!ps.length&&(r.obs||'')!==(a0.obs||'')&&r.obs)ps.push('obs.: '+r.obs);
     return {cat:'ponto',acao:ac,func:x.func,data:x.data,mud:[],desc:r.del?'Apagou o ponto do dia':ps.join(' · ')||'Atualizou foto/localização/conferência do ponto'}}
   if(tab==='vales')return {cat:'vale',acao:ac,func:x.func,data:x.data,desc:`Vale ${rs(x.valor||0)} · ${FORMAN[x.forma||'pix']}${x.obs?' · '+x.obs:''}`};
