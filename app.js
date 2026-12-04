@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='200';
+const VERSAO='201';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -139,8 +139,12 @@ const ops=l=>l.map(x=>[x,x]);
 function filtroSet(obj,k,lista){if(!obj[k])obj[k]=new Set(lista);const v=obj[k+'_v']||new Set();lista.forEach(x=>{if(!v.has(x))obj[k].add(x)});obj[k+'_v']=new Set(lista);return obj[k]}
 const ponto=(dia,fid)=>{const p=db.pontos[dia+'|'+fid];return p&&!p.del?p:null};
 const feriado=dia=>{const f=db.feriados[dia];return f&&!f.del?f:null};
-function salvarReg(tab,r){r.alt=agora();if(disp)r.por=disp.nome;registrarLog(tab,[r],r.alt);db[tab][r.id]=r;gravar(K.db,db);fila.push({tab,dados:r});gravar(K.fila,fila);enviarFila()}
-function salvarVarios(tab,rs){const a=agora();registrarLog(tab,rs,a);rs.forEach(r=>{r.alt=a;if(disp)r.por=disp.nome;db[tab][r.id]=r;fila.push({tab,dados:r})});gravar(K.db,db);gravar(K.fila,fila);enviarFila()}
+/* v201: horário apagado no Registro de pontos apaga também a batida pessoal daquele horário (foto, localização e observação); dia apagado apaga todas */
+function limpaBat(r){if(!r)return r;if(r.del){if(r.bat)r.bat=null;return r}if(!r.bat)return r;const b=Object.assign({},r.bat);let obs=r.obs||'',mud=false;
+  ['ent','almI','almF','sai'].forEach(k=>{if(b[k]&&(!r[k]||r[k]==='-')){if(b[k].obs)obs=obs.split(' · ').filter(x=>x!==PP_ETN[k]+': '+b[k].obs).join(' · ');delete b[k];mud=true}});
+  if(mud){r.bat=b;r.obs=obs}return r}
+function salvarReg(tab,r){if(tab==='pontos')try{limpaBat(r)}catch(e){}r.alt=agora();if(disp)r.por=disp.nome;registrarLog(tab,[r],r.alt);db[tab][r.id]=r;gravar(K.db,db);fila.push({tab,dados:r});gravar(K.fila,fila);enviarFila()}
+function salvarVarios(tab,rs){if(tab==='pontos')try{rs.forEach(limpaBat)}catch(e){}const a=agora();registrarLog(tab,rs,a);rs.forEach(r=>{r.alt=a;if(disp)r.por=disp.nome;db[tab][r.id]=r;fila.push({tab,dados:r})});gravar(K.db,db);gravar(K.fila,fila);enviarFila()}
 /* ---------- registro de edições (Gestão › Conferência › Edições) ----------
    grava cada campo que já estava lançado e foi alterado ou apagado, e todo lançamento feito num dia que já passou */
 const CAMPOS_ED=[['ent','Entrada'],['almI','Almoço início'],['almF','Almoço fim'],['sai','Saída'],['sit','Situação'],['obs','Observação']];
@@ -2050,6 +2054,10 @@ RENDER.pess=()=>{const L=ppLiberados();if(!L.length)return `<section class="pane
     ${sols.length?`<div class="ppSols">${sols.map(s=>`<div class="${s.ok?'ok':''}">📝 <b>${s.dia}${s.k?' · '+esc(PP_ETN[s.k]):''}</b> ${esc(s.txt)}<small>${s.ok?'✓ Ajustado pelo administrador':'Aguardando o administrador'}</small></div>`).join('')}</div>`:''}
     <button class="ppErro" data-pp="erro">📝 Avisar erro ao administrador</button>
   </section>`};
+/* v201: no computador o mapa também aproxima/afasta (➕ ➖) e amplia */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mz],[data-mg]');if(!b)return;const j=b.closest('.janela'),f=j&&j.querySelector('.ppMapa');if(!f)return;
+  if(b.dataset.mg){const g=f.classList.toggle('grande');b.textContent=g?'⛶ Diminuir':'⛶ Ampliar';return}
+  const m=f.src.match(/([?&])z=(\d+)/),z=Math.max(3,Math.min(21,(m?Number(m[2]):17)+Number(b.dataset.mz)));f.src=m?f.src.replace(/([?&])z=\d+/,'$1z='+z):f.src+'&z='+z});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!b)return;const j=b.closest('.janela'),f=j&&j.querySelector('.ppMapa');if(!f)return;f.src=f.src.replace(/([?&])t=[a-z]+/,'$1t='+b.dataset.mt);j.querySelectorAll('[data-mt]').forEach(x=>x.classList.toggle('sel',x===b))}); // v160: satélite/mapa
 setInterval(()=>{const el=document.getElementById('ppRel');if(el)el.textContent=hmAgora()},5000);
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains('ppObsB'))return;PP.obs=t.value;t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'});
@@ -2117,7 +2125,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],
   if(k==='sol'){const id=b.dataset.id,t=b.dataset.t,p=db.pontos[id];if(!p)return;
     perguntar('Aviso do funcionário',`<b>${esc(db.funcs[p.func].nome)}</b> · ${dB(p.data)}<br>${(()=>{const s=(p.bat.sol||[]).find(s=>s.t===t)||{};return (s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':'')+esc(s.txt||'')})()}<br><br>Ajuste os horários em Pontos do dia (lápis do dia) e depois marque como ajustado.`,'✓ Marcar ajustado','#1f8f4e',()=>ppSalvarBat(id,q=>{q.bat.sol=(q.bat.sol||[]).map(s=>s.t===t?Object.assign({},s,{ok:true,okPor:disp?disp.nome:'',okEm:agora()}):s)}));return}
   if(k==='ver'){const id=b.dataset.id,et=b.dataset.k,p=db.pontos[id],bt=p&&p.bat&&p.bat[et];if(!bt)return;const f=db.funcs[p.func],q=new Date(bt.t),l=bt.loc;
-    const gmU=t=>`https://maps.google.com/maps?q=${l.lat},${l.lng}&t=${t}&z=17&hl=pt-BR&output=embed`,mapa=l?`<div class="chips ppMapaTp"><button data-mt="k" class="sel">🛰️ Satélite</button><button data-mt="m">🗺️ Mapa</button></div><iframe class="ppMapa" loading="lazy" src="${gmU('k')}" allowfullscreen></iframe><a class="ppMapaLk" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener" onclick="event.preventDefault();window.open(this.href,'_blank','noopener')">📍 Abrir no Google Maps</a><small>Precisão aproximada: ${l.prec||'?'} m</small>`:'<p class="neg">📍 Sem localização nesta batida.</p>';
+    const gmU=t=>`https://maps.google.com/maps?q=${l.lat},${l.lng}&t=${t}&z=17&hl=pt-BR&output=embed`,mapa=l?`<div class="chips ppMapaTp"><button data-mt="k" class="sel">🛰️ Satélite</button><button data-mt="m">🗺️ Mapa</button><button data-mz="1">➕</button><button data-mz="-1">➖</button><button data-mg="1">⛶ Ampliar</button></div><iframe class="ppMapa" loading="lazy" src="${gmU('k')}" allowfullscreen></iframe><a class="ppMapaLk" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener" onclick="event.preventDefault();window.open(this.href,'_blank','noopener')">📍 Abrir no Google Maps</a><small>Precisão aproximada: ${l.prec||'?'} m</small>`:'<p class="neg">📍 Sem localização nesta batida.</p>';
     janela(`<h3>${esc(PP_ETN[et])} · ${esc(f.nome)}</h3><p class="note">Batido em ${SEM[dow(p.data)]} ${dB(chave(q))} às <b>${pad(q.getHours())}:${pad(q.getMinutes())}:${pad(q.getSeconds())}</b>${p[et]&&p[et]!==pad(q.getHours())+':'+pad(q.getMinutes())?`<br><span class="neg">Horário no ponto foi ajustado para ${esc(p[et])}.</span>`:''}</p>
       ${bt.obs?`<p class="ppObsTxt"><b>OBS:</b> ${esc(bt.obs)}</p>`:''}<div class="jBtns ppBts"><button data-j="c">Fechar</button><button data-j="ed" class="amarelo">✏️ Editar ponto</button>${bt.conf?'<button data-j="d" class="btCancelar">Desmarcar conferido</button>':'<button class="primary" data-j="ok">✓ Conferido</button>'}</div><div class="ppFoto" id="ppFoto">${bt.foto?'Carregando a foto…':PP_FOTO(et)?'<span class="neg">📷 Sem foto nesta batida.</span>':'<span class="note">Almoço é registrado sem foto.</span>'}</div>${mapa}
       <div class="ppDev">📱 <b>${esc((bt.dev&&bt.dev.nome)||bt.ap||'—')}</b>${bt.dev&&bt.dev.id?' · cód. <b>'+codAp(bt.dev.id)+'</b>':''}${bt.dev?`${bt.dev.tipo?' · '+esc(bt.dev.tipo):''}${bt.dev.so?' · '+esc(bt.dev.so):''}${bt.dev.nav?' · '+esc(bt.dev.nav):''}${bt.dev.app?' · app '+esc(bt.dev.app):''}<br><small>Tela ${esc(bt.dev.tela||'')} · batido ${esc(bt.dev.net||'')} · v${esc(bt.dev.v||'')}</small>`:''}${(()=>{const pp=bt.dev&&bt.dev.id&&acessoDe(bt.dev.id).pess;return bt.dev&&bt.dev.id&&pp&&!pp.includes(p.func)?'<br><span class="neg">⚠ Aparelho não está mais liberado para este funcionário</span>':''})()}</div>
