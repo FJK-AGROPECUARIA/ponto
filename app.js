@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='205';
+const VERSAO='206';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -234,7 +234,7 @@ function poeHora(p,k,v){const alm=k==='almI'||k==='almF',o=k==='almI'?'almF':'al
   if(alm&&p[o]==='-')p[o]='';p[k]=v}
 /* resultado de um funcionário num dia */
 function calc(p,dia,fid){
-  const c=cfgF(fid||(p&&p.func)),E=escDe(fid||(p&&p.func));let jor=E?(escTrab(E,dia)?escDur(E):0):jornada(dia,c),esp=E?false:especial(dia);
+  const c=cfgF(fid||(p&&p.func)),E=escDe(fid||(p&&p.func));let jor=E?0:jornada(dia,c),esp=E?false:especial(dia);
   const r={jor,esp,trab:0,alm:0,saldo:null,heU:0,heE:0,menos:0,vazio:false,inc:false,falta:false,abono:false};
   if(!p||(!p.ent&&!p.sai&&!p.sit)){r.vazio=true;return r}
   if(p.sit==='feriado'){jor=0;esp=true;r.jor=0;r.esp=true}
@@ -251,7 +251,8 @@ function calc(p,dia,fid){
   r.alm=Math.max(0,Math.min(af,s)-Math.max(ai,e));
   // almoço preenchido fora do horário trabalhado (ex.: saída 11:00 e almoço 12:00–13:00): pede para conferir
   if((p.almI||p.almF)&&p.almI!=='-'&&p.almF!=='-'&&(s<af||e>ai||af<=ai))r.conf=true; // "sem almoço" (-) não precisa conferir
-  r.trab=s-e-r.alm;r.saldo=r.trab-jor;
+  r.trab=s-e-r.alm;if(E){r.jor=r.trab;r.saldo=0;return r} // v206: escala/vigia: sem dia fixo; vale o total de horas trabalhadas no mês
+  r.saldo=r.trab-jor;
   if(r.saldo>0){if(esp)r.heE=r.saldo;else r.heU=r.saldo}else r.menos=-r.saldo;
   return r;
 }
@@ -1046,7 +1047,7 @@ function linhasFa(){ENTRAR.gfaltas();const hj=hoje(),R=[];
     diasDoMes(FA.mes).forEach(dia=>{if(dia>hj)return;const p=ponto(dia,f.id);let k=null;
       if(FA.dia&&dia!==FA.dia)return;
       if(p&&p.sit){if(p.sit!=='feriado'&&!(p.ent&&p.sai))k=p.sit}
-      else if(f.ativo!==false&&dia>=ini&&(escDe(f.id)?escTrab(escDe(f.id),dia):dow(dia)!==0&&!feriado(dia))&&(!p||!p.ent||!p.sai))k=(!p||(!p.ent&&!p.sai&&!(p.almI&&p.almI!=='-')&&!(p.almF&&p.almF!=='-')))&&faltaAuto(dia,f.id)?'falta':'branco';
+      else if(f.ativo!==false&&dia>=ini&&(!escDe(f.id)&&dow(dia)!==0&&!feriado(dia))&&(!p||!p.ent||!p.sai))k=(!p||(!p.ent&&!p.sai&&!(p.almI&&p.almI!=='-')&&!(p.almF&&p.almF!=='-')))&&faltaAuto(dia,f.id)?'falta':'branco';
       if(dia===hj&&k==='branco')k=null;const c=k&&confDia(dia,f.id);if(k&&FA.sits.has(k)&&FA.confs.has(c?'ok':'pend'))R.push({f,dia,k,p,c})})});
   return R.sort((a,b)=>a.dia.localeCompare(b.dia)||ordPt(a.f.nome,b.f.nome))}
 function resumoFa(R){const m={};R.forEach(x=>{const t=m[x.f.id]=m[x.f.id]||{f:x.f,falta:0,atestado:0,ferias:0,folga:0,branco:0,tot:0};t[x.k]++;t.tot++});
@@ -1527,10 +1528,9 @@ function formFunc(id){
     <div class="${id?'g2':''}">${f.tipoPag==='diaria'?`<div><span class="rot">Valor da diária</span><button class="campo" data-tec="1" data-j="diaria">${f.diaria?rs(f.diaria):'<span class="vazio">R$ 0,00</span>'}</button></div>`:`<div><span class="rot">${descInss(f)?'Salário bruto (mensal)':'Salário (mensal)'}</span><button class="campo" data-tec="1" data-j="sal">${f.sal?rs(f.sal):'<span class="vazio">R$ 0,00</span>'}</button></div>`}${id?`<div><span class="rot">Folhas e pagamentos</span><button class="campo" data-j="extrato" style="justify-content:center"><b>📄 Extrato</b></button></div>`:''}</div>`:''}
     ${perfil==='gest'?`<div><span class="rot">INSS</span><div class="chips"><button data-j="in1" class="${descInss(f)?'sel':''}">✓ Desconta INSS</button><button data-j="in0" class="${descInss(f)?'':'sel'}">✕ Não desconta</button></div><p class="note" style="margin:4px 0 0">Desconta INSS: na folha mensal entra o desconto do INSS pela tabela do ano, calculado sobre o salário do mês.</p></div>`:''}
     <div><span class="rot">Ponto</span><div class="chips"><button data-j="pt1" class="${f.ponto!==false?'sel':''}">🕐 Registrar pontos</button><button data-j="pt0" class="${f.ponto===false?'sel':''}">💼 Salário fixo/diária</button></div><p class="note" style="margin:4px 0 0">Salário fixo/diária: no Registro marca só Dia completo, Meio dia ou Faltou; na folha mensal entra o salário fixo (ou as diárias trabalhadas, se for diarista), sem horas.</p></div>
-    ${f.ponto!==false?`<div class="quadro"><span class="rot">Jornada de trabalho</span><div class="chips"><button data-j="es0" class="${f.escala?'':'sel'}">🕐 Jornada do local</button><button data-j="es1" class="${f.escala?'sel':''}">🌙 Escala 12x36 (dia sim, dia não)</button></div>
+    ${f.ponto!==false?`<div class="quadro"><span class="rot">Jornada de trabalho</span><div class="chips"><button data-j="es0" class="${f.escala?'':'sel'}">🕐 Jornada do local</button><button data-j="es1" class="${f.escala?'sel':''}">🌙 Escala / vigia (só entrada e saída)</button></div>
       ${f.escala?`<div class="g2"><div><span class="rot">Entrada</span><button class="campo" data-tec="1" data-j="esH" data-k="ent">${f.escala.ent}</button></div><div><span class="rot">Saída</span><button class="campo" data-tec="1" data-j="esH" data-k="sai">${f.escala.sai}</button></div></div>
-      <div><span class="rot">Um dia de trabalho da escala</span><label class="campo dataBox" style="justify-content:center">${dB(f.escala.ini)} (${SEM[dow(f.escala.ini)]})<input type="date" id="jEscIni" value="${f.escala.ini}"></label></div>
-      <p class="note" style="margin:4px 0 0">Bate só a entrada e a saída, sem almoço. Jornada de ${hm(escDur(f.escala))} nos dias de trabalho (um dia sim, um dia não, contando a partir da data acima); nos dias de folga da escala não há jornada nem falta. Domingo e feriado na escala são dias normais de trabalho. A saída da madrugada fica no dia da entrada.</p>`:''}</div>`:''}
+      <p class="note" style="margin:4px 0 0">Bate só a entrada e a saída, sem almoço. Não há dia fixo de trabalho (dia sem ponto não é falta): vale o total de horas trabalhadas no mês. A saída da madrugada fica no dia da entrada.</p>`:''}</div>`:''}
     ${f.ponto===false?`<div><span class="rot">Lançamento dos dias</span><div class="chips"><button data-j="au1" class="${autoLig(f)?'sel':''}">✓ Marcar trabalhado automaticamente</button><button data-j="au0" class="${autoLig(f)?'':'sel'}">✋ Lançar manualmente</button></div><p class="note" style="margin:4px 0 0">Automático: todo dia conta como trabalhado (segunda a sexta dia completo, sábado meio dia; domingo e feriado não). No fim do mês, na Folha mensal, altera-se só os dias diferentes.</p></div>`:''}
     <div><span class="rot">Falta conta como</span><div class="chips"><button data-j="fb0" class="${f.faltaBanco?'':'sel'}">❌ Falta (desconta o dia)</button><button data-j="fb1" class="${f.faltaBanco?'sel':''}">🏦 Banco de horas</button></div><p class="note" style="margin:4px 0 0">Banco de horas: cada falta (lançada ou dia em branco) não desconta o salário; tira as horas do dia do banco de horas, como a folga (banco de horas).</p></div>
     <div><span class="rot">Aviso de ponto pendente</span><div class="chips"><button data-j="av1" class="${f.avisar!==false?'sel':''}">🔔 Avisar</button><button data-j="av0" class="${f.avisar===false?'sel':''}">🔕 Não avisar</button></div><p class="note" style="margin:4px 0 0">Não avisar: este funcionário fica fora dos avisos de ponto não lançado (18h, 19h, 20h e do dia anterior ao abrir o app).</p></div>
@@ -1551,7 +1551,7 @@ function formFunc(id){
       if(k==='diaria'){abrirTec({tipo:'num',moeda:true,tit:'Valor da diária (R$)',valor:f.diaria||0,alvo:b,ok:v=>{f.diaria=v;redes()}});return}
       if(k==='sal'){abrirTec({tipo:'num',moeda:true,tit:'Salário líquido (R$)',valor:f.sal||0,alvo:b,ok:v=>{f.sal=v;redes()}});return}
       if(k==='extrato'){verExtrato(f.id);return}
-      if(k==='es0'){f.escala=null;redes();return}if(k==='es1'){f.escala=f.escala||{tipo:'12x36',ent:'18:00',sai:'06:00',ini:hoje()};redes();return}
+      if(k==='es0'){f.escala=null;redes();return}if(k==='es1'){f.escala=f.escala||{tipo:'12x36',ent:'18:00',sai:'06:00'};redes();return}
       if(k==='esH'){const hk=b.dataset.k;abrirTec({tipo:'hora',tit:hk==='ent'?'Entrada da escala':'Saída da escala',valor:f.escala[hk],alvo:b,ok:v=>{if(v&&v!=='-'){f.escala=Object.assign({},f.escala,{[hk]:v});redes()}}});return}
       if(k==='in1'){f.descINSS=true;redes();return}if(k==='in0'){f.descINSS=false;redes();return}
       if(k==='pt1'){f.ponto=true;redes()}if(k==='pt0'){f.ponto=false;redes()}
