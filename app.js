@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='233';
+const VERSAO='234';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2068,7 +2068,9 @@ const ppLiberados=()=>{const c=acesso();return (c.pess||[]).map(id=>db.funcs[id]
 const hmAgora=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
 /* próxima batida do dia: entrada → (almoço saída → volta) → saída; almoço é opcional (sem bater, fica o almoço padrão 12:00–14:00) */
 function ppProximas(p){p=p||{};if(escDe(p.func)){if(!p.ent)return ['ent'];return p.sai?[]:['sai']}if(!p.ent)return ['ent'];if(p.sai)return [];
-  if(!p.almI||p.almI==='-')return p.almI==='-'||(!p.almF&&almPad(p))?['sai']:['almI','sai'];if(!p.almF)return ['almF'];return ['sai']}
+  /* v234: quem entra depois do início do almoço padrão (ex.: 13h em diante) não tem almoço: só a saída */
+  const semAlmAuto=!p.almI&&!p.almF&&min(p.ent)>=min(cfgF(p.func).almI);
+  if(!p.almI||p.almI==='-')return p.almI==='-'||semAlmAuto||(!p.almF&&almPad(p))?['sai']:['almI','sai'];if(!p.almF)return ['almF'];return ['sai']}
 /* fotos: ficam guardadas no aparelho até subir para a nuvem (Google Drive) */
 const K_FOTOS='rp_fotosFila';
 async function enviarFotos(){const q=ler(K_FOTOS,{});const ids=Object.keys(q);if(!ids.length||!apiUrl())return;
