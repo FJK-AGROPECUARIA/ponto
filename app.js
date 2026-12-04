@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='211';
+const VERSAO='212';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -151,8 +151,23 @@ const feriado=dia=>{const f=db.feriados[dia];return f&&!f.del?f:null};
 function limpaBat(r){if(!r)return r;if(r.del){if(r.bat)r.bat=null;return r}if(!r.bat)return r;const b=Object.assign({},r.bat);let obs=r.obs||'',mud=false;
   ['ent','almI','almF','sai'].forEach(k=>{if(b[k]&&(!r[k]||r[k]==='-')){if(b[k].obs)obs=obs.split(' · ').filter(x=>x!==PP_ETN[k]+': '+b[k].obs).join(' · ');delete b[k];mud=true}});
   if(mud){r.bat=b;r.obs=obs}return r}
-function salvarReg(tab,r){if(tab==='pontos')try{limpaBat(r)}catch(e){}r.alt=agora();if(disp)r.por=disp.nome;registrarLog(tab,[r],r.alt);db[tab][r.id]=r;gravar(K.db,db);fila.push({tab,dados:r});gravar(K.fila,fila);enviarFila()}
-function salvarVarios(tab,rs){if(tab==='pontos')try{rs.forEach(limpaBat)}catch(e){}const a=agora();registrarLog(tab,rs,a);rs.forEach(r=>{r.alt=a;if(disp)r.por=disp.nome;db[tab][r.id]=r;fila.push({tab,dados:r})});gravar(K.db,db);gravar(K.fila,fila);enviarFila()}
+/* v212: cada campo guarda a hora em que foi alterado (altK). Quando dois aparelhos mexem no mesmo registro quase juntos,
+   junta os dois campo a campo (vale o mais novo de cada campo), em vez de um apagar o que o outro fez */
+const NAO_K=new Set(['id','alt','por','altK']);
+function chavesRec(r){const o={};if(!r)return o;Object.keys(r).forEach(k=>{if(NAO_K.has(k))return;if(k==='bat'&&r.bat&&typeof r.bat==='object'){Object.keys(r.bat).forEach(b=>o['bat.'+b]=JSON.stringify(r.bat[b]))}else o[k]=JSON.stringify(r[k])});return o}
+const stK=(r,k)=>r?(r.altK?(r.altK[k]||''):String(r.alt||'')):'';
+function carimbar(tab,r){const old=db[tab][r.id],t=r.alt,A=chavesRec(old),N=chavesRec(r);
+  const K=Object.assign({},old&&old.altK?old.altK:{});if(old&&!old.altK)Object.keys(A).forEach(k=>K[k]=String(old.alt||''));
+  if(r.altK&&r.altK!==(old&&old.altK))Object.keys(r.altK).forEach(k=>{if(!K[k]||r.altK[k]>K[k])K[k]=r.altK[k]});
+  new Set([...Object.keys(A),...Object.keys(N)]).forEach(k=>{if(A[k]!==N[k])K[k]=t});r.altK=K}
+function juntarRec(a,b){const A=chavesRec(a),B=chavesRec(b),m=JSON.parse(JSON.stringify(b)),K={};let usouA=false;
+  new Set([...Object.keys(A),...Object.keys(B)]).forEach(k=>{const ta=stK(a,k),tb=stK(b,k);K[k]=ta>tb?ta:tb;if(ta>tb&&A[k]!==B[k]){usouA=true;
+    const v=A[k]===undefined?undefined:JSON.parse(A[k]);if(k.startsWith('bat.')){const bk=k.slice(4);if(!m.bat||typeof m.bat!=='object')m.bat={};if(v===undefined)delete m.bat[bk];else m.bat[bk]=v}else{if(v===undefined)delete m[k];else m[k]=v}}});
+  m.altK=K;if(String(a.alt||'')>String(m.alt||''))m.alt=a.alt;
+  if(m.del&&Object.keys(K).some(k=>k!=='del'&&k!=='bat'&&K[k]>(K.del||'')))m.del=false; // lançou algo depois de apagarem o dia: volta a valer
+  return {m,usouA}}
+function salvarReg(tab,r){if(tab==='pontos')try{limpaBat(r)}catch(e){}r.alt=agora();if(disp)r.por=disp.nome;try{carimbar(tab,r)}catch(e){}registrarLog(tab,[r],r.alt);db[tab][r.id]=r;gravar(K.db,db);fila.push({tab,dados:r});gravar(K.fila,fila);enviarFila()}
+function salvarVarios(tab,rs){if(tab==='pontos')try{rs.forEach(limpaBat)}catch(e){}const a=agora();registrarLog(tab,rs,a);rs.forEach(r=>{r.alt=a;if(disp)r.por=disp.nome;try{carimbar(tab,r)}catch(e){}db[tab][r.id]=r;fila.push({tab,dados:r})});gravar(K.db,db);gravar(K.fila,fila);enviarFila()}
 /* ---------- registro de edições (Gestão › Conferência › Edições) ----------
    grava cada campo que já estava lançado e foi alterado ou apagado, e todo lançamento feito num dia que já passou */
 const CAMPOS_ED=[['ent','Entrada'],['almI','Almoço início'],['almF','Almoço fim'],['sai','Saída'],['sit','Situação'],['obs','Observação']];
@@ -310,10 +325,13 @@ async function sincronizar(manual){
     const r=await fetch(apiUrl()+'?acao=listar&desde='+encodeURIComponent(desde),{cache:'no-store'});const j=await r.json();
     if(!j.ok)throw new Error(j.erro);
     let mud=false;
-    TABS.forEach(t=>(j.dados[t]||[]).forEach(x=>{const a=db[t][x.id];
-      if(!a||String(x.alt||'')>String(a.alt||'')){db[t][x.id]=x;mud=true}}));   // vale sempre a alteração mais nova
+    const reenv=[];TABS.forEach(t=>(j.dados[t]||[]).forEach(x=>{const a=db[t][x.id];
+      if(!a){db[t][x.id]=x;mud=true;return}
+      if(String(x.alt||'')>String(a.alt||'')){const J=juntarRec(a,x);db[t][x.id]=J.m;mud=true;if(J.usouA&&!fila.some(f=>f.tab===t&&f.dados.id===x.id))reenv.push([t,J.m])} // v212: junta campo a campo
+      else if(x.altK&&String(x.alt||'')<String(a.alt||'')){const J=juntarRec(x,a);if(J.usouA){db[t][x.id]=J.m;mud=true;if(!fila.some(f=>f.tab===t&&f.dados.id===x.id))reenv.push([t,J.m])}}}));
     // o que ainda está na fila deste aparelho continua valendo
-    fila.forEach(f=>{const a=db[f.tab][f.dados.id];if(!a||String(f.dados.alt)>=String(a.alt||''))db[f.tab][f.dados.id]=f.dados});
+    fila.forEach(f=>{const a=db[f.tab][f.dados.id];if(!a)db[f.tab][f.dados.id]=f.dados;else if(String(f.dados.alt)>=String(a.alt||''))db[f.tab][f.dados.id]=juntarRec(a,f.dados).m});
+    if(reenv.length){const ag=agora();reenv.forEach(([t,r])=>{r.alt=ag;db[t][r.id]=r;fila.push({tab:t,dados:r})});gravar(K.fila,fila);setTimeout(enviarFila,500)} // v212: devolve à nuvem o registro juntado
     if(disp){const ap=db.aparelhos[disp.id];if(ap&&ap.del){disp=null;gravar(K.disp,null);if(!ocupado())identificar(()=>{})}else if(ap&&!ap.del&&(ap.nome!==disp.nome||ap.tipo!==disp.tipo)){disp=Object.assign({},disp,{nome:ap.nome,tipo:ap.tipo});gravar(K.disp,disp);mostraDisp()}}
     gravar(K.db,db);gravar(K.sync,j.ate||'');gravar('rp_syncV',VERSAO);gravar(K.ult,agora());online=true;
     if(mud&&!ocupado())render();aplicaSoRegistro(); // v204: sempre reaplica o acesso (aparelho sem liberação não vê o menu)
