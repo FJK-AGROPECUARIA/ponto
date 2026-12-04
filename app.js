@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='198';
+const VERSAO='199';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2010,16 +2010,26 @@ function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); /
     salvarReg('pontos',p);enviarFotos();render();ppAgendaVolta();
     janela(`<div class="ppOk"><div class="ppOkIc">✅</div><b>${esc(PP_ETN[k])} registrada</b><div class="ppOkH">${hora}</div><span>${esc(f.nome)} · ${SEM[dow(dia)]} ${dB(dia)}</span>${obsB?`<span>📝 ${esc(obsB)}</span>`:''}${comFoto&&!img?'<span class="neg">📷 A foto não foi salva</span>':''}</div><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,fq)=>j.querySelector('[data-j=ok]').onclick=fq,true)};
   if(!comFoto){vai(null);return}
-  inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','user');inp.style.display='none';document.body.appendChild(inp);
-  inp.onchange=()=>{const file=inp.files&&inp.files[0];inp.remove();if(!file)return;vai(file)};
-  inp.click()}
+  /* v199: abre a câmera frontal (selfie) dentro do app; se o aparelho não deixar, cai no seletor de foto do aparelho */
+  ppCamera().then(bl=>{if(bl===null)return;if(bl){vai(bl);return}
+    inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','user');inp.style.display='none';document.body.appendChild(inp);
+    inp.onchange=()=>{const file=inp.files&&inp.files[0];inp.remove();if(!file)return;vai(file)};
+    inp.click()})}
+function ppCamera(){return new Promise(res=>{const md=navigator.mediaDevices;if(!md||!md.getUserMedia){res(undefined);return}
+  md.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:960}},audio:false}).then(st=>{
+    const fd=document.createElement('div');fd.className='ppCam';fd.innerHTML=`<div class="ppCamTit">📸 Foto do ponto</div><video autoplay playsinline muted></video><div class="ppCamBt"><button class="ppCamX">✕ Cancelar</button><button class="ppCamOk">📸 Tirar foto</button></div>`;document.body.appendChild(fd);
+    const v=fd.querySelector('video');v.srcObject=st;v.play().catch(()=>{});let fim=false;
+    const acaba=b=>{if(fim)return;fim=true;st.getTracks().forEach(t=>t.stop());fd.remove();res(b)};
+    fd.querySelector('.ppCamX').onclick=()=>acaba(null);
+    fd.querySelector('.ppCamOk').onclick=()=>{if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(b=>acaba(b||undefined),'image/jpeg',0.85)};
+  }).catch(()=>res(undefined))})}
 /* v197: aparelho com mais de um funcionário: ao tocar no nome pede a senha (3 primeiros números do CPF, se tiver CPF cadastrado);
-   botão para voltar à lista; 15 segundos depois de bater o ponto volta sozinho para a lista */
+   botão para voltar à lista; 10 segundos depois de bater o ponto volta sozinho para a lista (v199: era 15) */
 function ppPedeSenha(f,ok){const c3=soDig((f&&f.cpf)||'').slice(0,3);if(!f||c3.length<3||ppLiberados().length<2){ok();return}
   janela(`<h3>🔒 ${esc(f.nome)}</h3><p class="note">Digite a senha: os 3 primeiros números do seu CPF.</p><button class="campo ppPin" data-x="pin"><span class="vazio">Senha</span></button><div class="jBtns"><button data-j="c" class="btCancelar">Cancelar</button></div>`,(j,fq)=>{
     const b=j.querySelector('[data-x=pin]'),abre=()=>abrirTec({tipo:'num',tit:'Senha · 3 primeiros números do CPF',valor:'',alvo:b,validar:v=>String(v).replace(/\D/g,'')===c3?'':'Senha incorreta',ok:()=>{fq();ok()}});
     b.onclick=abre;j.querySelector('[data-j=c]').onclick=()=>{fecharTec();fq()};setTimeout(abre,150)})}
-function ppAgendaVolta(){clearTimeout(PP.tVolta);if(ppLiberados().length<2)return;PP.tVolta=setTimeout(()=>{if(tela!=='pess'||!PP.fid)return;fecharTudo();PP.fid=null;render()},15000)}
+function ppAgendaVolta(){clearTimeout(PP.tVolta);if(ppLiberados().length<2)return;PP.tVolta=setTimeout(()=>{if(tela!=='pess'||!PP.fid)return;fecharTudo();PP.fid=null;render()},10000)}
 /* tela do ponto pessoal: bem simples, botões grandes */
 TELAS.pess={tit:'Ponto pessoal',ic:'⏱️',pai:'inicio'};
 TELAS.gpess={tit:'Pontos pessoais',ic:'⏱️',pai:'gest'};
