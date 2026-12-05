@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='256';
+const VERSAO='257';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2164,6 +2164,8 @@ $('btnAtualizar').onclick=async()=>{const bt=$('btnAtualizar');bt.classList.add(
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checarVersao();sincronizar()}});
 window.addEventListener('online',()=>sincronizar());
 setInterval(()=>{if(document.visibilityState==='visible'){sincronizar();checarVersao()}},60000);
+/* v257: na tela do Ponto pessoal confere a nuvem a cada 15 s (o que for batido em outro aparelho aparece logo) */
+setInterval(()=>{if(document.visibilityState==='visible'&&tela==='pess'&&!ocupado())sincronizar()},15000);
 /* aviso de ponto não lançado: 18h, 19h e 20h, só nos aparelhos marcados em Configurações › Usuários */
 const HORAS_AVISO=[18,19,20];
 const avisaEste=()=>{if(!disp)return false;const p=db.cad['perm-'+disp.id];return !!(p&&!p.del&&p.avisar)};
@@ -2235,7 +2237,14 @@ function ppPedeObs(k,hora){return new Promise(ok=>{let feito=false;
   janela(`<h3>${esc(PP_ETN[k])} · ${hora}</h3><div class="ppObsBox"><span class="rot">Observação (opcional)</span><textarea class="campo ppObsB" rows="2" placeholder="Se quiser, escreva aqui"></textarea></div><div class="jBtns"><button class="vermelho ppCanc" data-j="c">✕ Cancelar</button><button class="primary" data-j="ok">✓ Finalizar</button></div>`,(j,fq)=>{
     j.querySelector('[data-j=c]').onclick=()=>{if(feito)return;feito=true;fq();ok(null)};
     j.querySelector('[data-j=ok]').onclick=()=>{if(feito)return;feito=true;const t=(j.querySelector('.ppObsB')||{}).value||'';fq();ok(t)}},true)})}
-function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); // já começa a buscar o local enquanto tira a foto
+/* v257: antes de bater, busca na nuvem o que foi batido em outro aparelho (celular, tablet...) para seguir a sequência certa */
+async function syncAgora(ms){if(!navigator.onLine||!apiUrl())return;const t0=Date.now();while(sincronizando&&Date.now()-t0<(ms||6000))await new Promise(r=>setTimeout(r,150));
+  await Promise.race([sincronizar(),new Promise(r=>setTimeout(r,ms||6000))])}
+async function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;
+  if(navigator.onLine){janela(`<div class="ppSalvando"><div class="ppGira">⏳</div><b>Conferindo o ponto…</b><span>Aguarde.</span></div>`,()=>{},true);await syncAgora(6000);fecharTudo();
+    const pa=ponto(escDe(fid)?ppDiaAtivo(fid):hoje(),fid)||{};if(!ppProximas(pa).includes(k)){render();aviso('Ponto já batido em outro aparelho',`O ponto de ${esc(f.nome)} foi atualizado com o que foi batido em outro aparelho. Confira a próxima batida na tela.`);return}}
+  ppBater2(fid,k)}
+function ppBater2(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); // já começa a buscar o local enquanto tira a foto
   const comFoto=PP_FOTO(k);let inp=null;
   const vai=async file=>{
     const quando=new Date(),dia=escDe(fid)?ppDiaAtivo(fid):chave(quando),hora=pad(quando.getHours())+':'+pad(quando.getMinutes());
@@ -2250,7 +2259,7 @@ function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); /
     if(img){const q=ler(K_FOTOS,{});q[fotoId]=img;gravar(K_FOTOS,q)}
     p[k]=hora;if(p.sit&&p.sit!=='feriado')p.sit='';const obsB=String(PP.obs||'').trim();if(obsB)p.obs=(p.obs?p.obs+' · ':'')+PP_ETN[k]+': '+obsB;PP.obs='';
     p.bat=Object.assign({},p.bat||{});p.bat[k]={t:quando.toISOString(),foto:fotoId,loc:loc||null,ap:disp?disp.nome:'',dev:infoAparelho()};if(obsB)p.bat[k].obs=obsB;
-    salvarReg('pontos',p);enviarFotos();render();ppAgendaVolta();
+    salvarReg('pontos',p);enviarFila();enviarFotos();render();ppAgendaVolta();
     janela(`<div class="ppOk"><div class="ppOkIc">✅</div><b>${esc(PP_ETN[k])} registrada</b><div class="ppOkH">${hora}</div><span>${esc(f.nome)} · ${SEM[dow(dia)]} ${dB(dia)}</span>${obsB?`<span>📝 ${esc(obsB)}</span>`:''}${comFoto&&!img?'<span class="neg">📷 A foto não foi salva</span>':''}</div><div class="jBtns"><button class="primary" data-j="ok">OK</button></div>`,(j,fq)=>j.querySelector('[data-j=ok]').onclick=fq,true)};
   if(!comFoto){vai(null);return}
   /* v199: abre a câmera frontal (selfie) dentro do app; se o aparelho não deixar, cai no seletor de foto do aparelho */
@@ -2318,7 +2327,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!
 setInterval(()=>{const el=document.getElementById('ppRel');if(el)el.textContent=hmAgora()},5000);
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains('ppObsB'))return;PP.obs=t.value;t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!b||tela!=='pess')return;const k=b.dataset.pp;
-  if(k==='quem'){const fid=b.dataset.f;ppPedeSenha(db.funcs[fid],()=>{PP.fid=fid;render()});return}
+  if(k==='quem'){const fid=b.dataset.f;ppPedeSenha(db.funcs[fid],()=>{PP.fid=fid;render();syncAgora(6000)});return}
   if(k==='trocar'){clearTimeout(PP.tVolta);PP.fid=null;render();return}
   if(k==='bater'){ppBater(PP.fid,b.dataset.k);return}
   if(k==='erro'){const fid=PP.fid;let dia=hoje(),et='',txt='';const ont=somaDias(hoje(),-1);
