@@ -31,16 +31,28 @@ function vEd(k, v) { return !v ? '' : v === '-' ? 'sem almoço' : k === 'sit' ? 
 function br(k) { if (!k) return ''; const p = String(k).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : k; }
 /* colunas legíveis de cada aba (o registro completo fica na coluna "json") */
 const COLS = {
-  funcs: [['Nome', 'nome'], ['Fazenda', 'fazenda'], ['Setor', 'setor'], ['Situação', r => r.ativo === false ? 'Inativo' : 'Ativo'], ['Salário líquido', r => r.sal || '']],
+  funcs: [['Nome', 'nome'], ['Fazenda', 'fazenda'], ['Setor', 'setor'], ['Situação', r => r.ativo === false ? 'Inativo' : 'Ativo'], ['Salário líquido', r => r.sal || ''], ['Tipo', r => r.ponto === false ? 'Salário fixo' : 'Registro de ponto'], ['Pagamento', r => r.tipoPag === 'diaria' ? 'Diária' : 'Mensal'], ['Jornada', r => jorFunc_(r)], ['INSS', r => r.descINSS === true ? 'Sim' : 'Não']],
   pontos: [['Data', r => br(r.data)], ['Funcionário', r => r._nome || r.func], ['Entrada', 'ent'], ['Almoço início', 'almI'], ['Almoço fim', 'almF'], ['Saída', 'sai'], ['Situação', r => SITN[r.sit || ''] || ''], ['Obs', 'obs'], ['Lançado por', 'por']],
   feriados: [['Data', r => br(r.data)], ['Feriado', 'nome']],
   aparelhos: [['Responsável', 'nome'], ['Tipo', 'tipo'], ['Primeiro acesso', r => br(r.primeiro)], ['Último acesso', r => br(r.ultimo)]],
-  cad: [['Tipo', r => r.tipo === 'fazenda' ? 'Fazenda' : r.tipo === 'setor' ? 'Setor' : r.tipo === 'conf' ? 'Dia em branco conferido' : 'Acesso do aparelho'], ['Nome', r => r.tipo === 'conf' ? br(r.data) + ' · ' + (r._nome || r.func) + ' · por ' + (r.por || '') : (r.nome || '')], ['Fazendas liberadas', r => r.tipo === 'perm' ? (r.fazendas ? r.fazendas.join(', ') : 'todas') : '']],
+  cad: [['Tipo', r => r.tipo === 'fazenda' ? 'Fazenda' : r.tipo === 'setor' ? 'Setor' : r.tipo === 'conf' ? 'Dia em branco conferido' : r.tipo === 'jornada' ? 'Jornada' : 'Acesso do aparelho'], ['Nome', r => r.tipo === 'conf' ? br(r.data) + ' · ' + (r._nome || r.func) + ' · por ' + (r.por || '') : (r.nome || '')], ['Fazendas liberadas', r => r.tipo === 'perm' ? (r.fazendas ? r.fazendas.join(', ') : 'todas') : ''],
+    ['Horário', r => r.tipo === 'jornada' ? jorHor_(r) : ''], ['Jornada do local', r => r.tipo !== 'fazenda' ? '' : r.jorId ? jorNome_(r.jorId) : r.jor ? 'Própria' : 'Padrão'],
+    ['Ponto/Fixo', r => r.tipo === 'fazenda' && r.ponto ? (r.ponto === 'reg' ? 'Registro de ponto' : 'Salário fixo') : ''], ['Pagamento', r => r.tipo === 'fazenda' && (r.pag || r.ponto === 'diaria') ? (r.pag === 'diaria' || r.ponto === 'diaria' ? 'Diária' : 'Mensal') : '']],
   edicoes: [['Editado em', r => r.quando ? Utilities.formatDate(new Date(r.quando), 'America/Belem', 'dd/MM/yyyy HH:mm') : ''], ['Aparelho', 'disp'], ['Tipo do aparelho', 'dtipo'], ['Perfil', 'perfil'], ['Funcionário', 'nome'], ['Dia', r => br(r.data)],
     ['Campo', r => CAMPN[r.campo] || r.campo], ['Tipo', r => TIPN[r.tipo] || r.tipo], ['Antes', r => vEd(r.campo, r.antes)], ['Depois', r => vEd(r.campo, r.depois)]],
   vales: [['Data', r => br(r.data)], ['Funcionário', r => r._nome || r.func], ['Valor', r => r.valor || 0], ['Pagamento', r => r.forma === 'dinheiro' ? 'Dinheiro' : 'Pix'], ['Observação', 'obs'], ['Lançado por', 'por']],
   cfg: [['Entrada', 'ent'], ['Almoço início', 'almI'], ['Almoço fim', 'almF'], ['Saída', 'sai'], ['Saída sábado', 'saiSab']]
 };
+/* colunas legíveis de jornada (Cadastros › Jornadas, local e funcionário) */
+var CADMAP_ = null;
+function cadMap_(ss, extra) { const m = {}; const sh = ss.getSheetByName(ABAS.cad); if (sh && sh.getLastRow() > 1) sh.getRange(2, 4, sh.getLastRow() - 1, 1).getValues().forEach(l => { try { const r = JSON.parse(l[0]); if (r && r.id) m[r.id] = r; } catch (x) { } }); (extra || []).forEach(r => { if (r && r.id) m[r.id] = r; }); return m; }
+function chaveFz_(n) { return String(n || '').replace(/^Fazenda\s+/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase(); }
+function jorNome_(id) { const c = CADMAP_ && CADMAP_[id]; return c && !c.del && c.tipo === 'jornada' ? c.nome : ''; }
+function jorHor_(c) { if (c.esc) return 'Escala ' + c.esc.ent + ' às ' + c.esc.sai; const j = c.jor; return j ? j.ent + '–' + j.almI + ' · ' + j.almF + '–' + j.sai + ' · sáb. até ' + j.saiSab : ''; }
+function localDe_(nome) { if (!CADMAP_) return null; const k = chaveFz_(nome); for (const id in CADMAP_) { const c = CADMAP_[id]; if (c && !c.del && c.tipo === 'fazenda' && chaveFz_(c.nome) === k) return c; } return null; }
+function jorFunc_(f) { if (f.ponto === false) return 'Salário fixo'; if (f.jorId && jorNome_(f.jorId)) return jorNome_(f.jorId); if (f.escala && f.escala.ent) return 'Escala ' + f.escala.ent + '–' + f.escala.sai; const l = localDe_(f.fazenda); if (l && l.jorId && jorNome_(l.jorId)) return jorNome_(l.jorId); return l && l.jor ? 'Própria do local' : 'Padrão'; }
+/* rode uma vez (ou ?acao=refazColunas): refaz as colunas legíveis de Funcionários e Fazendas e setores a partir do registro completo */
+function refazColunas() { const ss = planilha(); CADMAP_ = cadMap_(ss); ['funcs', 'cad'].forEach(t => { const sh = aba(ss, t), n = sh.getLastRow() - 1; if (n < 1) return; const L = sh.getRange(2, 1, n, 4).getValues(); const out = L.map(l => { let r = null; try { r = JSON.parse(l[3]); } catch (x) { } return r ? linhaDe(t, r, l[2]).slice(4) : COLS[t].map(() => ''); }); sh.getRange(2, 5, n, COLS[t].length).setValues(out); }); return 'ok'; }
 function saida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 function pasta(nome, mae) {
@@ -96,6 +108,7 @@ function doGet(e) {
   const acao = p.acao || 'listar';
   try {
     if (acao === 'ping') return saida({ ok: true });
+    if (acao === 'refazColunas') { refazColunas(); return saida({ ok: true, refeito: true }); }
     if (acao === 'backup') { backup('MANUAL'); return saida({ ok: true }); }
     if (acao === 'foto') { const it = pastaFotos().getFilesByName(String(p.id || '') + '.jpg'); if (!it.hasNext()) return saida({ ok: false, erro: 'foto não encontrada' }); return saida({ ok: true, img: 'data:image/jpeg;base64,' + Utilities.base64Encode(it.next().getBlob().getBytes()) }); }
     if (acao === 'listar') {
@@ -140,6 +153,7 @@ function doPost(e) {
     PropertiesService.getScriptProperties().setProperty('ULT_GRAV', rec); // marca que houve gravação (a busca dos aparelhos usa)
     const porTab = {};
     ops.forEach(o => { if (ABAS[o.tab]) (porTab[o.tab] = porTab[o.tab] || []).push(o.dados); });
+    if (porTab.funcs || porTab.cad) CADMAP_ = cadMap_(ss, porTab.cad);
     let nomes = null;
     Object.keys(porTab).forEach(t => {
       const sh = aba(ss, t), idx = indice(sh), novas = [];
