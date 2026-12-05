@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='263';
+const VERSAO='264';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -738,8 +738,8 @@ function telaDia(){
       return `<td><button class="${cls}" data-tec="1" data-a="hora" data-f="${f.id}" data-k="${k}" data-i="${i}">${txt}</button></td>`};
     const sit=p&&p.sit&&!(p.ent&&p.sai);
     linhas.push(`<tr class="${r.vazio?'semReg ':''}${r.vazio||r.inc||r.conf?'lnPend':'lnOk'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}${p&&p.obs?obsIc(p.obs):''}${f.ativo===false?'<small>(inativo)</small>':''}</td>
-      ${sit?`<td colspan="4"><span class="sitTag sit-${p.sit}" data-a="func" data-f="${f.id}">${SITN[p.sit].toUpperCase()}</span></td>`:cel('ent')+cel('almI')+cel('almF')+cel('sai')}
-      <td class="c ${clsS(r.saldo)}">${r.saldo==null?(r.inc?'<small style="color:var(--warn)">falta saída</small>':autoF?(f.faltaBanco?'<small class="neg"><b>FALTA</b><br>banco de horas</small>':'<small class="neg"><b>FALTA</b><br>−1 dia</small>'):r.falta?(f.faltaBanco?'<small class="neg">banco de horas</small>':'<small class="neg">−1 dia</small>'):''):r.conf?`<span class="conf" data-a="func" data-f="${f.id}">⚠ ${hmS(r.saldo)}</span>`:hmS(r.saldo)}</td></tr>`)});
+      ${sit?`<td colspan="4"><span class="sitTag sit-${p.sit}" data-a="func" data-f="${f.id}">${SITN[p.sit].toUpperCase()}</span></td>`:autoF?`<td colspan="4"><button class="sitTag sit-falta" style="width:100%;border:0" data-tec="1" data-a="hora" data-f="${f.id}" data-k="ent" data-i="${i}" title="Falta automática (nenhuma batida no dia). Toque para lançar a entrada">FALTA</button></td>`:cel('ent')+cel('almI')+cel('almF')+cel('sai')}
+      <td class="c ${clsS(r.saldo)}">${r.saldo==null?(r.inc?'<small style="color:var(--warn)">falta saída</small>':autoF?(f.faltaBanco?'<small class="neg" style="white-space:normal;line-height:1.1;display:inline-block"><b>banco<br>de horas</b></small>':'<small class="neg"><b>−1 dia</b></small>'):r.falta?(f.faltaBanco?'<small class="neg">banco de horas</small>':'<small class="neg">−1 dia</small>'):''):r.conf?`<span class="conf" data-a="func" data-f="${f.id}">⚠ ${hmS(r.saldo)}</span>`:hmS(r.saldo)}</td></tr>`)});
   const minD=reg?somaDias(hoje(),-DIAS_VER):null,maxD=hoje();
   return `<section class="panel">
     <div class="filtros">${navData('d',dia,'Data',minD,maxD)}${fazendas().length>1?filtroHtml('fazenda','Local',txtMulti(D.fazendas,ops(locaisEm(D.setores)),'Local')):''}${filtroHtml('setor','Setor',txtMulti(D.setores,ops(setoresEm(D.fazendas)),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(D.funcs,diaFOps(),'Funcionário'))}</div>
