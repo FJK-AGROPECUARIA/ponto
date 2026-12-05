@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='255';
+const VERSAO='256';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -170,7 +170,8 @@ function limpaBat(r){if(!r)return r;if(r.del){if(r.bat)r.bat={};return r}if(r.ba
    junta os dois campo a campo (vale o mais novo de cada campo), em vez de um apagar o que o outro fez */
 const NAO_K=new Set(['id','alt','por','altK']);
 function chavesRec(r){const o={};if(!r)return o;Object.keys(r).forEach(k=>{if(NAO_K.has(k))return;if(k==='bat'&&(!r.bat||typeof r.bat!=='object'))return; /* v224: bat vazio (null) não conta como campo: evitava juntar errado e sumir a batida */if(k==='bat'&&r.bat&&typeof r.bat==='object'){Object.keys(r.bat).forEach(b=>o['bat.'+b]=JSON.stringify(r.bat[b]))}else o[k]=JSON.stringify(r[k])});return o}
-const stK=(r,k)=>r?(r.altK?(r.altK[k]||''):String(r.alt||'')):'';
+/* v256: registro sem altK só tem data para os campos que ele tem; campo que ele não tem perde para quem tem (antes um registro local sem a entrada apagava a entrada batida em outro aparelho) */
+const stK=(r,k)=>{if(!r)return '';if(r.altK)return r.altK[k]||'';return k in chavesRec(r)?String(r.alt||''):''};
 function carimbar(tab,r){const old=db[tab][r.id],t=r.alt,A=chavesRec(old),N=chavesRec(r);
   const K=Object.assign({},old&&old.altK?old.altK:{});if(old&&!old.altK)Object.keys(A).forEach(k=>K[k]=String(old.alt||''));
   if(r.altK&&r.altK!==(old&&old.altK))Object.keys(r.altK).forEach(k=>{if(!K[k]||r.altK[k]>K[k])K[k]=r.altK[k]});
@@ -2278,7 +2279,7 @@ TELAS.gpess={tit:'Pontos pessoais',ic:'⏱️',pai:'gest'};
 RENDER.pess=()=>{const L=ppLiberados();if(!L.length)return `<section class="panel"><p class="note">Nenhum funcionário liberado para este aparelho.</p></section>`;
   if(!PP.fid||!L.some(f=>f.id===PP.fid))PP.fid=L.length===1?L[0].id:null;
   if(!PP.fid)return `<section class="panel ppTela"><h2 class="ppTit">Quem vai bater o ponto?</h2><div class="ppLista">${L.map(f=>`<button class="ppNome" data-pp="quem" data-f="${f.id}">👤 ${esc(f.nome)}</button>`).join('')}</div></section>`;
-  const f=db.funcs[PP.fid],d=ppDiaAtivo(PP.fid),p=ponto(d,f.id)||{},prox=ppProximas(p),po=ponto(somaDias(d,-1),f.id)||{},sols=[...((p.bat&&p.bat.sol)||[]).map(s=>Object.assign({dia:'Hoje'},s))]; // v143: só as do dia
+  const f=db.funcs[PP.fid],d=ppDiaAtivo(PP.fid),p=ponto(d,f.id)||{},prox=ppProximas(p),po=ponto(somaDias(d,-1),f.id)||{},_v256=(prox[0]==='ent'&&navigator.onLine&&Date.now()-(PP.buscaTudo||0)>90000)?(PP.buscaTudo=Date.now(),setTimeout(()=>sincronizar(true),30)):0,sols=[...((p.bat&&p.bat.sol)||[]).map(s=>Object.assign({dia:'Hoje'},s))]; // v143: só as do dia
   const cel=k=>{const v=p[k]&&p[k]!=='-'?p[k]:'',b=p.bat&&p.bat[k];return `<div class="ppEt ${v?'ok':''}"><span>${PP_ETAPAS.find(e=>e[0]===k)[2]} ${PP_ETN[k]}</span><b>${v||((k==='almI'||k==='almF')&&almPad(p)?'padrão':'—')}</b>${v&&b?'<small>📷📍</small>':''}</div>`};
   return `<section class="panel ppTela">
     ${L.length>1?`<button class="ppVoltaLista" data-pp="trocar">◀ Voltar para a lista de funcionários</button><div class="ppQuem">👤 ${esc(f.nome)}</div>`:`<div class="ppQuem">👤 ${esc(f.nome)}</div>`}
