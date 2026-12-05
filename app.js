@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='261';
+const VERSAO='262';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2243,6 +2243,12 @@ function ppPedeObs(k,hora){return new Promise(ok=>{let feito=false;
 async function syncAgora(ms){if(!navigator.onLine||!apiUrl())return;const t0=Date.now();while(sincronizando&&Date.now()-t0<(ms||6000))await new Promise(r=>setTimeout(r,150));
   await Promise.race([sincronizar(),new Promise(r=>setTimeout(r,ms||6000))])}
 async function ppBater(fid,k){const f=db.funcs[fid];if(!f)return;
+  /* v262: sábado — saída para o almoço pergunta se volta à tarde (se não, já bate a saída final); domingo/feriado — entrada pergunta se vai mesmo trabalhar */
+  {const d0=hoje(),fe=feriado(d0),pg=(h)=>new Promise(ok=>janela(h,(j,fq)=>j.querySelectorAll('[data-j]').forEach(x=>x.onclick=()=>{fq();ok(x.dataset.j)}),true));
+   if(k==='almI'&&dow(d0)===6&&!fe){const r=await pg(`<h3>🍽 Sábado: sair para o almoço?</h3><p class="note">Hoje é sábado e o expediente vai até o meio-dia.</p><p><b>Você vai voltar para trabalhar à tarde?</b></p>
+       <div class="jBtns"><button class="vermelho" data-j="nao">🏁 Não, bater saída final</button><button class="primary" data-j="sim">🍽 Sim, vou voltar à tarde</button></div>`);if(r==='nao')k='sai'}
+   if(k==='ent'&&(dow(d0)===0||fe)){const r=await pg(`<h3>📅 Hoje não é dia útil</h3><p class="note">Hoje é ${fe?'feriado ('+esc(fe.nome||'')+')':'domingo'}, dia de folga.</p><p><b>Você realmente vai trabalhar hoje?</b></p>
+       <div class="jBtns"><button class="vermelho" data-j="nao">✕ Não, cancelar</button><button class="primary" data-j="sim">✓ Sim, vou trabalhar</button></div>`);if(r!=='sim')return}}
   if(navigator.onLine){janela(`<div class="ppSalvando"><div class="ppGira">⏳</div><b>Conferindo o ponto…</b><span>Aguarde.</span></div>`,()=>{},true);await syncAgora(6000);fecharTudo();
     const pa=ponto(escDe(fid)?ppDiaAtivo(fid):hoje(),fid)||{};if(!ppProximas(pa).includes(k)){render();aviso('Ponto já batido em outro aparelho',`O ponto de ${esc(f.nome)} foi atualizado com o que foi batido em outro aparelho. Confira a próxima batida na tela.`);return}}
   ppBater2(fid,k)}
