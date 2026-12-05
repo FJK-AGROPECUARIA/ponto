@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='257';
+const VERSAO='258';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2390,7 +2390,7 @@ RENDER.gpess=()=>{if(PP.mes==null)PP.mes=mesDe(hoje());if(!PP.mes)PP.dia='';if(P
     <div class="chips"><button data-pg="st" data-v="todos" class="${PP.st==='todos'?'sel':''}">Todos</button><button data-pg="st" data-v="pend" class="${PP.st==='pend'?'sel':''}">Conferir</button><button data-pg="st" data-v="sol" class="${PP.st==='sol'?'sel':''}">📝 Avisos</button></div>
     <div class="resumo"><div><small>Dias</small><b>${todos.length}</b></div><div><small>A conferir</small><b style="color:var(--warn)">${nPend}</b></div><div><small>Avisos</small><b class="${nSol?'neg':''}">${nSol}</b></div></div>
     ${L.length?`<div class="tablebox"><table class="tPess"><thead><tr><th class="c">Dia</th><th>Funcionário</th><th class="c">H.<br>extras</th>${PP_ETAPAS.map(e=>`<th class="c">${e[0]==='ent'?'Entrada':e[0]==='almI'?'Alm.<br>início':e[0]==='almF'?'Alm.<br>fim':'Saída'}</th>`).join('')}<th>Situação</th></tr></thead><tbody>
-    ${L.map(p=>{const sol=(p.bat.sol||[]).filter(s=>!s.ok),pend=ppPend(p);return `<tr class="${sol.length?'lnConf':''}"><td class="c"><b>${p.data.slice(8)}/${p.data.slice(5,7)}</b> <small>${SEM[dow(p.data)]}</small></td><td>${esc(nc[p.func]||db.funcs[p.func].nome)}</td><td class="c">${(h=>h?`<b class="${h>60?'neg':'pos'}">${hm(h)}</b>`:(m=>m>0?`<b class="neg">-${hm(m)}</b>`:'<span style="color:#8a949c">—</span>')(ppMenos(p)))(ppHE(p))}</td>${PP_ETAPAS.map(e=>cel(p,e[0])).join('')}
+    ${L.map(p=>{const sol=(p.bat.sol||[]).filter(s=>!s.ok),pend=ppPend(p);return `<tr class="${sol.length?'lnConf':(p.ent&&p.ent!=='-'&&p.sai&&p.sai!=='-')?'lnOk':''}"><td class="c"><b>${p.data.slice(8)}/${p.data.slice(5,7)}</b> <small>${SEM[dow(p.data)]}</small></td><td>${esc(nc[p.func]||db.funcs[p.func].nome)}</td><td class="c">${(h=>h?`<b class="${h>60?'neg':'pos'}">${hm(h)}</b>`:(m=>m>0?`<b class="neg">-${hm(m)}</b>`:'<span style="color:#8a949c">—</span>')(ppMenos(p)))(ppHE(p))}</td>${PP_ETAPAS.map(e=>cel(p,e[0])).join('')}
       <td>${sol.map(s=>`<div>📝 ${s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':''}${esc(s.txt)} <button class="ppResolv" data-pg="sol" data-id="${esc(p.id)}" data-t="${esc(s.t)}">Ajustar</button></div>`).join('')}${!sol.length?(pend?'<span style="color:var(--warn)">⚠ a conferir</span>':PP_ETAPAS.every(e=>!p.bat[e[0]]||p.bat[e[0]].conf)?'<span class="pos">✓ conferido</span>':'<span class="note">ok</span>'):''}</td></tr>`}).join('')}
     </tbody></table></div>`:`<p class="note">Nenhum ponto pessoal ${PP.st==='pend'?'a conferir ':PP.st==='sol'?'com aviso ou observação ':''}em ${mesNome(PP.mes)}.</p>`}</section>`};
 /* v219: horário lançado à mão (sem batida do celular): também abre a janela para editar ou apagar */
