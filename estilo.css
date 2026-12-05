@@ -610,3 +610,6 @@ table.tPess tr.lnOk td{background:#dff3e3!important}
 table.tPess .ppHEc{min-width:64px}table.tPess .ppHEc small{font-size:.6rem}
 /* v261: linha a conferir toda amarela */
 table.tPess tr.lnPend td{background:#fff4cc!important}
+/* v263: sábado · almoço: 3 botões, um por linha */
+.ppSabBtns{display:flex;flex-direction:column;gap:8px;margin-top:10px}.ppSabBtns button{min-height:48px;border-radius:10px;font-weight:800;font-size:1rem;border:0;width:100%}
+.ppSabBtns .verm{background:var(--bad);color:#fff}.ppSabBtns .ppSabSim{background:var(--verde);color:#fff}.ppSabBtns .ppSabNao{background:#f2b705;color:#2b2100}
