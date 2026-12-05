@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='265';
+const VERSAO='266';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -261,6 +261,12 @@ function tipoDia(dia,cc){const f=feriado(dia),d=dow(dia);
   if(d===0)return {esp:true,txt:'Domingo — sem jornada: todas as horas trabalhadas são extras'};
   const c=cc||cfg();if(d===6)return {esp:false,txt:`Sábado · jornada ${hm(jornada(dia,c))} (${c.ent} às ${c.saiSab})`};
   return {esp:false,txt:`${SEMX[d]} · jornada ${hm(jornada(dia,c))} (${c.ent}–${c.almI} e ${c.almF}–${c.sai})`};}
+/* v266: jornada do aviso do dia = a dos funcionários listados (local/funcionário); se forem diferentes, não mostra uma só */
+function tipoDiaLista(dia,L){const t0=tipoDia(dia);if(t0.esp)return t0;
+  const cs=L.filter(f=>f.ponto!==false&&!escDe(f.id)).map(f=>cfgF(f.id)),u={};cs.forEach(c=>{u[JOR_K.map(k=>c[k]).join('|')]=c});const ks=Object.keys(u);
+  if(ks.length===1)return tipoDia(dia,u[ks[0]]);
+  return {esp:false,txt:`${dow(dia)===6?'Sábado':SEXX(dia)}${ks.length?' · jornadas diferentes conforme o local/funcionário':''}`};}
+const SEXX=dia=>SEMX[dow(dia)];
 /* almoço normal só aparece quando o horário trabalhado passa por todo o almoço (saída até o fim do almoço ou entrada depois do início = sem almoço, inclusive no sábado) */
 /* v233: a partir das 15h, quem bateu a entrada e não lançou o almoço fica com o almoço padrão (só falta a saída). Não é gravado:
    se chegar depois uma batida de almoço feita sem sinal, vale a batida */
@@ -721,7 +727,7 @@ function listaDia(){
   return L.sort((a,b)=>{const x=v(a),y=v(b);return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'pt-BR'))*o.d});
 }
 function telaDia(){
-  const dia=D.dia,reg=perfil==='reg',L=listaDia(),td=tipoDia(dia),edit=podeEditarDia(dia);
+  const dia=D.dia,reg=perfil==='reg',L=listaDia(),td=tipoDiaLista(dia,L),edit=podeEditarDia(dia);
   let tot={lanc:0,sem:0,he:0,menos:0,falta:0,conf:0};
   const linhas=[],linhasF=[];let grp=null,grpF=null;const curto=nomesCurtos(L);
   L.forEach((f,i)=>{const p=ponto(dia,f.id);
