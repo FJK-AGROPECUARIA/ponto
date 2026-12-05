@@ -606,3 +606,7 @@ html body table.fixNome th:first-child,html body table.fixNome td:first-child,ht
 html body .fInss.on{background:#1f8f4e!important;border-color:#1f8f4e!important;color:#fff!important}html body .fInss.off{background:#c62828!important;border-color:#c62828!important;color:#fff!important}
 /* v258: Pontos pessoais — dia completo (entrada e saída) com a linha toda verde; em aberto branco; com aviso vermelho */
 table.tPess tr.lnOk td{background:#dff3e3!important}
+/* v261: H. extras para conferir (amarela) */
+table.tPess .ppHEc{min-width:64px}table.tPess .ppHEc small{font-size:.6rem}
+/* v261: linha a conferir toda amarela */
+table.tPess tr.lnPend td{background:#fff4cc!important}
