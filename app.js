@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='259';
+const VERSAO='260';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2254,7 +2254,12 @@ function ppBater2(fid,k){const f=db.funcs[fid];if(!f)return;PP_LOC=pegaLocal(); 
     PP.obs=obsP;
     janela(`<div class="ppSalvando"><div class="ppGira">⏳</div><b>Registrando o ponto…</b><span>Aguarde.</span></div>`,()=>{},true);
     let img=null;if(file){try{img=await reduzFoto(file)}catch(e){}}
-    const loc=await PP_LOC;fecharTudo();
+    let loc=await PP_LOC;fecharTudo();
+    /* v260: só registra depois de conferir o GPS; se não pegou a localização, pede para tentar de novo */
+    while(!loc){const r=await new Promise(ok=>janela(`<h3>📍 Localização não encontrada</h3><p class="note">O celular não informou a localização. Confira se a localização (GPS) está ligada e permitida para o app e toque em <b>Tentar de novo</b>.</p><p class="note">Se não conseguir, dá para registrar sem localização: o ponto fica marcado para o administrador conferir.</p>
+        <div class="jBtns"><button class="vermelho" data-j="x">✕ Cancelar</button><button data-j="sem">Registrar sem localização</button><button class="primary" data-j="t">⟳ Tentar de novo</button></div>`,(j,fq)=>{j.querySelectorAll('[data-j]').forEach(x=>x.onclick=()=>{fq();ok(x.dataset.j)})},true));
+      if(r==='x'){PP.obs='';render();return}if(r==='sem')break;
+      janela(`<div class="ppSalvando"><div class="ppGira">📍</div><b>Buscando a localização…</b><span>Aguarde.</span></div>`,()=>{},true);loc=await pegaLocal();fecharTudo()}
     const p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
     if(p[k]&&p[k]!=='-'){aviso('Já registrado',`${PP_ETN[k]} de hoje já foi registrada às ${p[k]}.`);render();return}
     const fotoId=img?('pp-'+dia+'-'+fid+'-'+k+'-'+uid()):'';
