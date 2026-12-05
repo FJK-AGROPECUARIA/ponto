@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='258';
+const VERSAO='259';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2222,7 +2222,9 @@ function fotoProx(){while(fotoAtivas<2&&FOTO_FILA.length&&navigator.onLine!==fal
 /* reduz a foto (cabe na nuvem e sobe rápido mesmo com internet fraca) */
 function reduzFoto(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const M=640,s=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.62))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('foto'))};im.src=u})}
 function pegaLocal(){return new Promise(ok=>{if(!navigator.geolocation){ok(null);return}let feito=false;const fim=v=>{if(!feito){feito=true;ok(v)}};
-  setTimeout(()=>fim(null),20000);navigator.geolocation.getCurrentPosition(p=>fim({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),prec:Math.round(p.coords.accuracy||0)}),()=>fim(null),{enableHighAccuracy:true,timeout:18000,maximumAge:0})})}
+  setTimeout(()=>fim(null),20000);const vale=p=>fim({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),prec:Math.round(p.coords.accuracy||0)});
+  /* v259: se o GPS preciso falhar (comum no almoço, sem o tempo da foto), tenta de novo com a localização comum do aparelho */
+  navigator.geolocation.getCurrentPosition(vale,()=>navigator.geolocation.getCurrentPosition(vale,()=>fim(null),{enableHighAccuracy:false,timeout:12000,maximumAge:120000}),{enableHighAccuracy:true,timeout:9000,maximumAge:0})})}
 /* v124: informações do aparelho gravadas em cada batida (qual aparelho, sistema, navegador, tela, internet) */
 function infoAparelhoUA(ua){let so='',m;if((m=ua.match(/iPhone OS ([\d_]+)/)))so='iPhone · iOS '+m[1].replace(/_/g,'.');else if((m=ua.match(/iPad.*OS ([\d_]+)/)))so='iPad · iOS '+m[1].replace(/_/g,'.');else if((m=ua.match(/Android ([\d.]+);\s*([^;)]+)/)))so='Android '+m[1]+' · '+m[2].replace(/ Build.*/,'').trim();else if(/Macintosh/.test(ua))so='Mac/iPad';else if(/Windows/.test(ua))so='Windows';return so}
 function infoAparelho(){const ua=navigator.userAgent||'';let so='',m;
