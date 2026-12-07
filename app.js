@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='268';
+const VERSAO='269';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -563,15 +563,15 @@ function desenhaTec(){
   if(TEC.modo==='num'){
     el.innerHTML=topo+(op.tipo==='hora'&&op.rapidos?`<div class="tecRap">${op.rapidos.map(r=>`<button data-k="r" data-v="${r}">${r}</button>`).join('')}${op.semAlm?'<button data-k="semAlm" class="tecSemAlm">🚫 Sem almoço</button>':''}</div>`:'')+
       `<div class="tecGrade">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="d" data-v="${n}">${n}</button>`).join('')}
-      <button class="tecSec" data-k="limpar">Limpar</button><button data-k="d" data-v="0">0</button><button class="tecSec" data-k="del">⌫</button>
+      <button class="tecSec" data-k="limpar">Limpar</button><button data-k="d" data-v="0">0</button><button class="tecSec" data-k="del"><svg class="icBs" viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button>
       ${op.tipo!=='hora'&&!op.moeda?`<button class="tecSec" data-k="abc" style="grid-column:1/-1">ABC · letras</button>`:''}</div>`+acoes;alturaTec();return;
   }else{
     // letras: mesmo teclado do sistema Gestão Geral (padrão iPhone)
     const K=(arr)=>arr.map(l=>`<button data-k="c" data-v="${esc(l)}"${l==='C'?' data-lp="Ç"':''}>${esc(l)}</button>`).join('');
     const pg=TEC.pg||'L';let ls;
-    if(pg==='L')ls=`<div class="kr">${K(['Q','W','E','R','T','Y','U','I','O','P'])}</div><div class="kr r2">${K(['A','S','D','F','G','H','J','K','L'])}</div><div class="kr"><button class="kc kw" data-k="pgA">⇧</button>${K(['Z','X','C','V','B','N','M'])}<button class="kc kw" data-k="del">⌫</button></div><div class="kr"><button class="kc kx" data-k="n123">123</button><button class="ksp" data-k="c" data-v=" ">espaço</button><button class="kc kx" data-k="ok">↵</button></div>`;
-    else if(pg==='A')ls=`<div class="kr">${K(['Á','À','Â','Ã','É','Ê','Í','Ó','Ô','Õ'])}</div><div class="kr r2">${K(['Ú','Ü','Ç','%','*','+','=','#','_'])}</div><div class="kr"><button class="kc kw on" data-k="pgL">⇧</button>${K(['[',']','{','}','<','>','|'])}<button class="kc kw" data-k="del">⌫</button></div><div class="kr"><button class="kc kx" data-k="n123">123</button><button class="ksp" data-k="c" data-v=" ">espaço</button><button class="kc kx" data-k="ok">↵</button></div>`;
-    else ls=`<div class="kr">${K(['1','2','3','4','5','6','7','8','9','0'])}</div><div class="kr">${K(['-','/',':',';','(',')','$','&','@','"'])}</div><div class="kr r3s"><button class="kc kw" data-k="pgA">#+=</button>${K(['.',',','?','!',"'"])}<button class="kc kw" data-k="del">⌫</button></div><div class="kr"><button class="kc kx" data-k="pgL">ABC</button><button class="ksp" data-k="c" data-v=" ">espaço</button><button class="kc kx" data-k="ok">↵</button></div>`;
+    if(pg==='L')ls=`<div class="kr">${K(['Q','W','E','R','T','Y','U','I','O','P'])}</div><div class="kr r2">${K(['A','S','D','F','G','H','J','K','L'])}</div><div class="kr"><button class="kc kw" data-k="pgA">⇧</button>${K(['Z','X','C','V','B','N','M'])}<button class="kc kw" data-k="del"><svg class="icBs" viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button></div><div class="kr"><button class="kc kx" data-k="n123">123</button><button class="ksp" data-k="c" data-v=" ">espaço</button><button class="kc kx" data-k="ok">↵</button></div>`;
+    else if(pg==='A')ls=`<div class="kr">${K(['Á','À','Â','Ã','É','Ê','Í','Ó','Ô','Õ'])}</div><div class="kr r2">${K(['Ú','Ü','Ç','%','*','+','=','#','_'])}</div><div class="kr"><button class="kc kw on" data-k="pgL">⇧</button>${K(['[',']','{','}','<','>','|'])}<button class="kc kw" data-k="del"><svg class="icBs" viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button></div><div class="kr"><button class="kc kx" data-k="n123">123</button><button class="ksp" data-k="c" data-v=" ">espaço</button><button class="kc kx" data-k="ok">↵</button></div>`;
+    else ls=`<div class="kr">${K(['1','2','3','4','5','6','7','8','9','0'])}</div><div class="kr">${K(['-','/',':',';','(',')','$','&','@','"'])}</div><div class="kr r3s"><button class="kc kw" data-k="pgA">#+=</button>${K(['.',',','?','!',"'"])}<button class="kc kw" data-k="del"><svg class="icBs" viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button></div><div class="kr"><button class="kc kx" data-k="pgL">ABC</button><button class="ksp" data-k="c" data-v=" ">espaço</button><button class="kc kx" data-k="ok">↵</button></div>`;
     el.classList.add('tecLet');
     el.innerHTML=topo+`<div class="tnL">${ls}</div>`+acoes;
   }
@@ -657,10 +657,10 @@ const th=(t,k,ord,c)=>`<th class="${c||''} ${ord&&ord.k===k?'ord':''}" data-a="o
 function ordenar(ord,k){if(ord.k===k)ord.d=-ord.d;else{ord.k=k;ord.d=1}}
 
 /* ---------- senha (teclado numérico) ---------- */
-/* senha no padrão Tratos: fundo escuro e teclado numérico preso embaixo (título, bolinhas, 1-9, Cancelar, 0, ⌫, Entrar) */
+/* senha no padrão Tratos: fundo escuro e teclado numérico preso embaixo (título, bolinhas, 1-9, Cancelar, 0, <svg class="icBs" viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-6 6M11 9l6 6"/></svg>, Entrar) */
 function pedirSenha(tit,senha){return new Promise(res=>{fecharTec();let v='';
   const fu=document.createElement('div');fu.className='senhaFundo';const t=document.createElement('div');t.className='teclado tecSenha';
-  t.innerHTML=`<div class="tecTopo"><span>${esc(tit)}</span><b class="sVal"></b></div><div class="tecGrade">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-s="${n}">${n}</button>`).join('')}<button class="tecSec" data-s="c">Cancelar</button><button data-s="0">0</button><button class="tecSec" data-s="x">⌫</button></div><div class="tecAcoes1"><button class="tecOk" data-s="ok">Entrar</button></div>`;
+  t.innerHTML=`<div class="tecTopo"><span>${esc(tit)}</span><b class="sVal"></b></div><div class="tecGrade">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-s="${n}">${n}</button>`).join('')}<button class="tecSec" data-s="c">Cancelar</button><button data-s="0">0</button><button class="tecSec" data-s="x"><svg class="icBs" viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button></div><div class="tecAcoes1"><button class="tecOk" data-s="ok">Entrar</button></div>`;
   document.body.append(fu,t);travarTela();
   const fim=r=>{fu.remove();t.remove();document.removeEventListener('keydown',kd);if(!document.querySelector('.fundo'))destravarTela();res(r)};
   const mostrar=()=>t.querySelector('.sVal').textContent=v?'●'.repeat(v.length)+'○'.repeat(Math.max(0,senha.length-v.length)):'—';mostrar();
@@ -2300,9 +2300,8 @@ function ppCamera(){return new Promise(res=>{const md=navigator.mediaDevices;if(
 /* v197: aparelho com mais de um funcionário: ao tocar no nome pede a senha (3 primeiros números do CPF, se tiver CPF cadastrado);
    botão para voltar à lista; 10 segundos depois de bater o ponto volta sozinho para a lista (v199: era 15) */
 function ppPedeSenha(f,ok){const c3=soDig((f&&f.cpf)||'').slice(0,3);if(!f||c3.length<3||ppLiberados().length<2){ok();return}
-  janela(`<h3>🔒 ${esc(f.nome)}</h3><p class="note">Digite a senha: os 3 primeiros números do seu CPF.</p><button class="campo ppPin" data-x="pin"><span class="vazio">Senha</span></button><div class="jBtns"><button data-j="c" class="btCancelar">Cancelar</button></div>`,(j,fq)=>{
-    const b=j.querySelector('[data-x=pin]'),abre=()=>abrirTec({tipo:'num',tit:'Senha · 3 primeiros números do CPF',valor:'',alvo:b,validar:v=>String(v).replace(/\D/g,'')===c3?'':'Senha incorreta',ok:()=>{fq();ok()}});
-    b.onclick=abre;j.querySelector('[data-j=c]').onclick=()=>{fecharTec();fq()};setTimeout(abre,150)})}
+  /* v269: senha no padrão do sistema (mesmo teclado das senhas da Gestão) */
+  pedirSenha(`🔒 ${f.nome} · 3 primeiros números do CPF`,c3).then(r=>{if(r)ok()})}
 function ppAgendaVolta(){clearTimeout(PP.tVolta);if(ppLiberados().length<2)return;PP.tVolta=setTimeout(()=>{if(tela!=='pess'||!PP.fid)return;fecharTudo();PP.fid=null;render()},10000)}
 /* tela do ponto pessoal: bem simples, botões grandes */
 TELAS.pess={tit:'Ponto pessoal',ic:'⏱️',pai:'inicio'};

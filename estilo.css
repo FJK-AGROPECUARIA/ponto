@@ -617,3 +617,5 @@ table.tPess tr.lnPend td{background:#fff4cc!important}
 .tUsu td.uUlt{white-space:nowrap;font-size:.78em;font-weight:700}.tUsu td.uUlt small{display:block;font-weight:500;opacity:.75}
 .tUsu th:first-child,.tUsu td.uNome{position:sticky;left:0;z-index:2;background:#fff;box-shadow:none}.tUsu thead th:first-child{z-index:3}
 .tUsu tr.uPendL td.uNome{background:#f8c9c9!important}
+.icBs{vertical-align:middle;pointer-events:none}
+.tecSenha .tecTopo span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.2}
