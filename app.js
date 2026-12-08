@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='269';
+const VERSAO='270';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -365,7 +365,7 @@ async function sincronizar(manual){
     if(reenv.length){const ag=agora();reenv.forEach(([t,r])=>{r.alt=ag;db[t][r.id]=r;fila.push({tab:t,dados:r})});gravar(K.fila,fila);setTimeout(enviarFila,500)} // v212: devolve à nuvem o registro juntado
     if(disp){const ap=db.aparelhos[disp.id];if(ap&&ap.del){disp=null;gravar(K.disp,null);if(!ocupado())identificar(()=>{})}else if(ap&&!ap.del&&(ap.nome!==disp.nome||ap.tipo!==disp.tipo)){disp=Object.assign({},disp,{nome:ap.nome,tipo:ap.tipo});gravar(K.disp,disp);mostraDisp()}}
     gravar(K.db,db);gravar(K.sync,j.ate||'');gravar('rp_syncV',VERSAO);gravar(K.ult,agora());online=true;
-    if(mud&&!ocupado())render();aplicaSoRegistro(); // v204: sempre reaplica o acesso (aparelho sem liberação não vê o menu)
+    if(mud){if(!ocupadoP())render();else RENDER_PEND=true}aplicaSoRegistro(); // v204: sempre reaplica o acesso (aparelho sem liberação não vê o menu)
   }catch(e){online=false;if(manual)toast('Sem conexão com a nuvem')}
   sincronizando=false;bt.classList.remove('girando');statusNuvem();mostraHoje();
 }
@@ -443,6 +443,12 @@ const ENTRAR={},RENDER={};
 document.addEventListener('input',e=>{const t=e.target;if(!t||!(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&/^(text|search|)$/i.test(t.type||''))))return;const v=t.value,u=v.toLocaleUpperCase('pt-BR');if(v===u)return;let s=null,f=null;try{s=t.selectionStart;f=t.selectionEnd}catch(x){}t.value=u;try{if(s!=null)t.setSelectionRange(s,f)}catch(x){}},true);
 /* v118: ocupado = janela/teclado/lista aberta, campo em edição, ou mexeu no app nos últimos 2 minutos (aí espera para atualizar a versão ou redesenhar a tela) */
 var ULT_MEXEU=0;['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>{ULT_MEXEU=Date.now()},true));
+/* v270: dado novo chegou com a tela ocupada: desenha assim que liberar (antes ficava a tela velha, ex.: "Bater entrada" já batida em outro aparelho);
+   no ponto pessoal só janela/teclado aberto conta como ocupado */
+let RENDER_PEND=false;
+const ocupadoJan=()=>!!document.querySelector('.teclado,.fundo,.senhaFundo,.lista,.txInline input,.txIn')||document.documentElement.classList.contains('txOn');
+const ocupadoP=()=>tela==='pess'?ocupadoJan():ocupado();
+setInterval(()=>{if(RENDER_PEND&&!ocupadoP()){RENDER_PEND=false;render()}},1500);
 const ocupado=()=>{if(document.querySelector('.teclado,.fundo,.senhaFundo,.lista,.txInline input,.txIn'))return true;const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return true;if(document.documentElement.classList.contains('txOn'))return true;return Date.now()-ULT_MEXEU<120000};
 
 /* ---------- janelas (quadro no padrão do sistema) ---------- */
