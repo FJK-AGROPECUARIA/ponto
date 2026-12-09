@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='270';
+const VERSAO='271';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2429,9 +2429,11 @@ function ppManual(id,et){if(perfil==='ver'){bloqVer('x');return}const p=db.ponto
     <div class="jBtns ppBts"><button data-j="apg" class="vermelho">🗑 Apagar ponto</button><button data-j="ed" class="amarelo">✏️ Editar ponto</button></div>`,(j,fq)=>{
     j.addEventListener('click',ev=>{const x=ev.target.closest('[data-j]');if(!x)return;
       if(x.dataset.j==='ed'){const atual=(db.pontos[id]||{})[et];abrirTec({tipo:'hora',tit:`${f.nome.split(' ')[0]} · ${COLN[et]} · ${dB(p.data).slice(0,5)}`,valor:atual&&atual!=='-'?atual:'',alvo:j.querySelector('.ppHoraCampo'),rapidos:rapidos(et),semAlm:et==='almI'||et==='almF',validar:v=>validaOrdem(db.pontos[id]||{},et,v),
-        ok:v=>{const q=Object.assign({},db.pontos[id]);delete q.del;if((q[et]||'')===v)return;poeHora(q,et,v);if(v&&v!=='-'&&q.sit&&q.sit!=='feriado')q.sit='';salvarReg('pontos',q);fq();render()}});return}
+        ok:v=>{const q=Object.assign({},db.pontos[id]);delete q.del;const confK=ppConfEd(q,et);if((q[et]||'')===v){if(confK){salvarReg('pontos',q);fq();render()}return}poeHora(q,et,v);if(v&&v!=='-'&&q.sit&&q.sit!=='feriado')q.sit='';salvarReg('pontos',q);fq();render()}});return}
       if(x.dataset.j==='apg'){perguntar('Apagar ponto?',`Apagar <b>${esc(PP_ETN[et])}</b> de <b>${esc(f.nome)}</b> em ${dB(p.data)} (${esc(p[et])})? O horário fica livre para o funcionário bater de novo.`,'Sim, apagar','#c62828',()=>{
         const q=Object.assign({},db.pontos[id]);delete q.del;poeHora(q,et,'');salvarReg('pontos',q);fq();render()});return}})})}
+/* v271: editar o horário de uma batida já marca a batida como conferida */
+function ppConfEd(q,k){if(!q.bat||!q.bat[k]||q.bat[k].conf)return false;q.bat=JSON.parse(JSON.stringify(q.bat));q.bat[k]=Object.assign({},q.bat[k],{conf:true,confPor:disp?disp.nome:'',confEm:agora()});return true}
 function ppSalvarBat(id,mud){const p=Object.assign({},db.pontos[id]);p.bat=JSON.parse(JSON.stringify(p.bat||{}));mud(p);salvarReg('pontos',p);render()}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],[data-a="mPasso"],[data-a="mHoje"]');if(!b||tela!=='gpess')return;
   if(b.dataset.a==='mPasso'){PP.mes=PP.mes?somaMes(PP.mes,Number(b.dataset.n)):mesDe(hoje());PP.dia='';render();return}
@@ -2459,7 +2461,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],
       j.addEventListener('click',ev=>{const x=ev.target.closest('[data-j]');if(!x)return;if(x.dataset.j==='c')fq();
         /* v185: editar o horário desta batida direto daqui (grava no ponto do dia, o mesmo do Registro de ponto) */
         if(x.dataset.j==='ed'){const k=et,atual=(db.pontos[id]||{})[k],cpo=j.querySelector('.ppHoraCampo')||x;abrirTec({tipo:'hora',tit:`${f.nome.split(' ')[0]} · ${COLN[k]} · ${dB(p.data).slice(0,5)}`,valor:atual&&atual!=='-'?atual:'',alvo:cpo,rapidos:rapidos(k),semAlm:k==='almI'||k==='almF',validar:v=>validaOrdem(db.pontos[id]||{},k,v),
-          ok:v=>{const q=Object.assign({},db.pontos[id]);delete q.del;if((q[k]||'')===v)return;poeHora(q,k,v);if(v&&v!=='-'&&q.sit&&q.sit!=='feriado')q.sit='';salvarReg('pontos',q);fq();render()}});return}
+          ok:v=>{const q=Object.assign({},db.pontos[id]);delete q.del;const confK=ppConfEd(q,k);if((q[k]||'')===v){if(confK){salvarReg('pontos',q);fq();render()}return}poeHora(q,k,v);if(v&&v!=='-'&&q.sit&&q.sit!=='feriado')q.sit='';salvarReg('pontos',q);fq();render()}});return}
         /* v203: apaga só esta batida (horário, foto, local e obs) para lançar de novo; fechar fica no ✕ */
         if(x.dataset.j==='apg'){perguntar('Apagar ponto?',`Apagar <b>${esc(PP_ETN[et])}</b> de <b>${esc(f.nome)}</b> em ${dB(p.data)}${p[et]&&p[et]!=='-'?' ('+esc(p[et])+')':''}? O horário, a foto e a localização desta batida serão apagados para lançar de novo.`,'Sim, apagar','#c62828',()=>{
           const q=Object.assign({},db.pontos[id]);delete q.del;poeHora(q,et,'');salvarReg('pontos',q);fq();render()});return}
