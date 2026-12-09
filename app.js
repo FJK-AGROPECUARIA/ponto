@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='271';
+const VERSAO='272';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -29,7 +29,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&
 /* armazenamento próprio (IndexedDB), separado dos outros sistemas FJK do mesmo endereço; carregado antes do app (index.html) */
 const KV=window.__KV||{};
 const ler=(k,d)=>{const v=KV[k];return v===undefined||v===null?d:v};
-const gravar=(k,v)=>{KV[k]=v;window.__kvGravar(k,v)};
+const gravar=(k,v)=>{KV[k]=v;window.__kvGravar(k,v);if(k===K.disp)dispBackup(v)};
+/* v272: a identificação do aparelho também fica guardada num cookie e no localStorage: se o navegador apagar os dados do app
+   (falta de espaço, limpeza automática), o aparelho continua o mesmo e não pede liberação de novo */
+const DISP_CK='fjkPontoDisp';
+function dispBackup(v){try{if(v){const t=encodeURIComponent(JSON.stringify(v));document.cookie=`${DISP_CK}=${t};max-age=34560000;path=/;SameSite=Lax;Secure`;localStorage.setItem(DISP_CK,JSON.stringify(v))}
+  else{document.cookie=`${DISP_CK}=;max-age=0;path=/`;localStorage.removeItem(DISP_CK)}}catch(e){}}
+function dispRecupera(){try{const m=document.cookie.match(new RegExp('(?:^|; )'+DISP_CK+'=([^;]*)'));if(m&&m[1]){const v=JSON.parse(decodeURIComponent(m[1]));if(v&&v.id)return v}}catch(e){}
+  try{const v=JSON.parse(localStorage.getItem(DISP_CK)||'null');if(v&&v.id)return v}catch(e){}return null}
 const agora=()=>new Date().toISOString();
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 let toastT;function toast(t,ms){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,ms||2600)}
@@ -59,7 +66,7 @@ let db=ler(K.db,null);
 if(!db||typeof db!=='object')db={};
 TABS.forEach(t=>{if(!db[t]||typeof db[t]!=='object')db[t]={}});
 let fila=ler(K.fila,[]);
-let disp=ler(K.disp,null);
+let disp=ler(K.disp,null);if(!disp){disp=dispRecupera();if(disp)gravar(K.disp,disp)}else dispBackup(disp);
 const vivos=t=>Object.values(db[t]).filter(r=>!r.del);
 const cfg=()=>Object.assign({},CFG_PADRAO,db.cfg.cfg||{});
 /* v192: jornada própria do local (Cadastros › Locais); sem jornada própria vale a das Configurações */
@@ -706,11 +713,24 @@ function identificar(depois){
     n.onclick=()=>abrirTec({tipo:'abc',tit:'Nome do responsável',valor:nome,alvo:n,ao:v=>{nome=v;n.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'},ok:v=>{nome=v;n.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'}});
     j.querySelector('#iTipo').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tipo=b.dataset.t;j.querySelectorAll('#iTipo button').forEach(x=>x.classList.toggle('sel',x===b))};
     j.querySelector('#iOk').onclick=()=>{if(!nome.trim()){toast('Informe o nome do responsável');return}if(!tipo){toast('Escolha o tipo do aparelho');return}
+      if(!disp){const b=j.querySelector('#iOk');b.disabled=true;b.textContent='Verificando…';
+        (async()=>{try{await syncAgora(8000)}catch(e){}const g=apReconhecido(nome,tipo);
+          if(g){disp={id:g.id,nome:g.nome,tipo:g.tipo};gravar(K.disp,disp);marcaAcesso();fechar();mostraDisp();aplicaSoRegistro();render();depois&&depois();return}
+          b.disabled=false;b.textContent='Salvar';salvaIdent()})();return}
+      salvaIdent()};
+    const salvaIdent=()=>{
       const novo=!disp;disp={id:disp?disp.id:uid(),nome:nome.trim(),tipo};gravar(K.disp,disp);
       const a=Object.assign({},db.aparelhos[disp.id]||{},{id:disp.id,nome:disp.nome,tipo,ua:navigator.userAgent.slice(0,180),ultimo:agora()});if(novo||!a.primeiro)a.primeiro=agora();
       salvarReg('aparelhos',a);fechar();mostraDisp();depois&&depois();};
   },obrig);
 }
+/* v272: aparelho que perdeu a identificação (o navegador apagou os dados) e já estava liberado: mesmo nome, mesmo tipo e
+   as mesmas informações do aparelho (tela, densidade, sistema e navegador) → volta a ser o mesmo cadastro, sem nova liberação */
+function fpLocal(){const i=infoAparelho()||{};return {tela:i.tela||'',dpr:String(window.devicePixelRatio||1),plat:navigator.platform||'',ua:String(navigator.userAgent||'').slice(0,180).replace(/[\d._]+/g,'#')}}
+function apReconhecido(nome,tipo){const n=String(nome||'').trim().toUpperCase(),f=fpLocal();if(!f.tela)return null;
+  const c=vivos('aparelhos').filter(x=>{const i=x.info||{},p=db.cad['perm-'+x.id];
+    return String(x.nome||'').trim().toUpperCase()===n&&x.tipo===tipo&&p&&!p.del&&!p.inativo&&!pendentes().includes(x)&&i.tela===f.tela&&String(i.dpr||'')===f.dpr&&(i.plat||'')===f.plat&&String(i.ua||x.ua||'').slice(0,180).replace(/[\d._]+/g,'#')===f.ua});
+  c.sort((a,b)=>String(b.ultimo||'').localeCompare(String(a.ultimo||'')));return c[0]||null}
 function mostraDisp(){$('iniDisp').innerHTML=disp?`Aparelho: <b>${esc(disp.nome)}</b> · ${esc(disp.tipo)} · cód. <b>${codAp(disp.id)}</b>`:'';aplicaSoRegistro()}
 function marcaAcesso(){if(!disp)return;const a=db.aparelhos[disp.id];if(a&&a.del)return;const u=a&&a.ultimo;let inf=null;try{inf=infoAparelho();delete inf.net;delete inf.id;delete inf.nome;inf.idioma=navigator.language||'';try{inf.fuso=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}inf.dpr=window.devicePixelRatio||1;inf.mem=navigator.deviceMemory||'';inf.cpu=navigator.hardwareConcurrency||'';inf.plat=navigator.platform||''}catch(e){}
   const mudouInf=inf&&JSON.stringify(Object.assign({},inf,{v:''}))!==JSON.stringify(Object.assign({},(a&&a.info)||{},{v:''}));if(!u||u.slice(0,10)!==agora().slice(0,10)||mudouInf){const r=Object.assign({},a||{id:disp.id,nome:disp.nome,tipo:disp.tipo,primeiro:agora()},{ultimo:agora()});if(inf)r.info=inf;salvarReg('aparelhos',r)}}
