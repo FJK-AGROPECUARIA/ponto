@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='272';
+const VERSAO='273';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -713,10 +713,6 @@ function identificar(depois){
     n.onclick=()=>abrirTec({tipo:'abc',tit:'Nome do responsável',valor:nome,alvo:n,ao:v=>{nome=v;n.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'},ok:v=>{nome=v;n.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'}});
     j.querySelector('#iTipo').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tipo=b.dataset.t;j.querySelectorAll('#iTipo button').forEach(x=>x.classList.toggle('sel',x===b))};
     j.querySelector('#iOk').onclick=()=>{if(!nome.trim()){toast('Informe o nome do responsável');return}if(!tipo){toast('Escolha o tipo do aparelho');return}
-      if(!disp){const b=j.querySelector('#iOk');b.disabled=true;b.textContent='Verificando…';
-        (async()=>{try{await syncAgora(8000)}catch(e){}const g=apReconhecido(nome,tipo);
-          if(g){disp={id:g.id,nome:g.nome,tipo:g.tipo};gravar(K.disp,disp);marcaAcesso();fechar();mostraDisp();aplicaSoRegistro();render();depois&&depois();return}
-          b.disabled=false;b.textContent='Salvar';salvaIdent()})();return}
       salvaIdent()};
     const salvaIdent=()=>{
       const novo=!disp;disp={id:disp?disp.id:uid(),nome:nome.trim(),tipo};gravar(K.disp,disp);
