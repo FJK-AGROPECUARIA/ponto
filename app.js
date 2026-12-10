@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='274';
+const VERSAO='275';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -453,6 +453,14 @@ var ULT_MEXEU=0;['pointerdown','keydown','input'].forEach(ev=>document.addEventL
 /* v270: dado novo chegou com a tela ocupada: desenha assim que liberar (antes ficava a tela velha, ex.: "Bater entrada" já batida em outro aparelho);
    no ponto pessoal só janela/teclado aberto conta como ocupado */
 let RENDER_PEND=false;
+/* v275: correção pontual pedida pela Gestão — 10/12/2026, Marcos Vinicius: a batida das 12:16 entrou como saída final, mas era a saída para o almoço */
+function corrigeMarcos1012(){try{const id='2026-12-10|mx89bv0m3m9zy',p=db.pontos[id];
+  if(!p||p.del||p.almI||p.sai!=='12:16'||!p.bat||!p.bat.sai)return;
+  const q=JSON.parse(JSON.stringify(p));q.almI=q.sai;delete q.sai;q.bat.almI=Object.assign({},q.bat.sai,{conf:true,confPor:'GESTÃO (ajuste: era saída do almoço)',confEm:agora()});delete q.bat.sai;
+  q.obs=((q.obs?q.obs+' | ':'')+'12:16 BATIDO COMO SAÍDA FINAL POR ENGANO; AJUSTADO PARA SAÍDA DO ALMOÇO').trim();
+  salvarReg('pontos',q);if(!ocupadoP())render();else RENDER_PEND=true}catch(e){}}
+setInterval(corrigeMarcos1012,5000);
+
 const ocupadoJan=()=>!!document.querySelector('.teclado,.fundo,.senhaFundo,.lista,.txInline input,.txIn')||document.documentElement.classList.contains('txOn');
 const ocupadoP=()=>tela==='pess'?ocupadoJan():ocupado();
 setInterval(()=>{if(RENDER_PEND&&!ocupadoP()){RENDER_PEND=false;render()}},1500);
