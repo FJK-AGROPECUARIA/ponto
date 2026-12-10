@@ -622,3 +622,6 @@ table.tPess tr.lnPend td{background:#fff4cc!important}
 /* v276: campo vazio do ponto pessoal — toque para lançar */
 .tPess .ppCel.ppVaz{border-style:dashed;background:#fff}.tPess .ppCel.ppVaz .ppMais{display:block;font-size:.62em;color:#1f8f4e;font-weight:700}
 body.soVer .tPess .ppCel.ppVaz{pointer-events:none;border:0}body.soVer .tPess .ppCel.ppVaz .ppMais{display:none}
+/* v277: Gestão — Cadastros na linha toda; Conferência ao lado de Configurações */
+.gTiles button.gFull{grid-column:1/-1}
+.gTiles button.gFull~button:last-child:nth-child(odd){grid-column:auto}
