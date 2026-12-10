@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='275';
+const VERSAO='276';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2439,7 +2439,7 @@ RENDER.gpess=()=>{if(PP.mes==null)PP.mes=mesDe(hoje());if(!PP.mes)PP.dia='';if(P
   L.sort((a,b)=>b.data.localeCompare(a.data)||db.funcs[a.func].nome.localeCompare(db.funcs[b.func].nome));
   {const ids=[];L.slice(0,40).forEach(p=>PP_ETAPAS.forEach(e=>{const b=p.bat&&p.bat[e[0]];if(b&&b.foto)ids.push(b.foto)}));setTimeout(()=>fotoPrefetch(ids),200)}
   const nc=nomesCurtos(fOps),nPend=todos.filter(ppPend).length,nSol=todos.filter(ppAviso).length;
-  const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return v?`<td class="c"><button class="ppCel ppMan" title="Lançado à mão (sem batida)" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b>${v}</b><small>✋</small></button></td>`:`<td class="c"><span style="color:#8a949c">${(k==='almI'||k==='almF')&&almPad(p)?'<small>padrão</small>':'—'}</span></td>`;
+  const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return v?`<td class="c"><button class="ppCel ppMan" title="Lançado à mão (sem batida)" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b>${v}</b><small>✋</small></button></td>`:`<td class="c"><button class="ppCel ppVaz" title="Lançar horário" data-pg="novo" data-f="${esc(p.func)}" data-d="${esc(p.data)}" data-k="${k}"><span style="color:#8a949c">${(k==='almI'||k==='almF')&&almPad(p)?'<small>padrão</small>':'—'}</span><small class="ppMais">＋ lançar</small></button></td>`;
     const ed=v&&b.t&&v!==new Date(b.t).toTimeString().slice(0,5),fo=!b.conf&&!!ppFora(p)[k];
     return `<td class="c"><button class="ppCel ${b.conf?'conf':''} ${b.obs&&!b.conf?'temObs':''}" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b class="${ed&&!b.conf?'ppAlt':''}" title="${ed?'Horário alterado':''}">${v||'—'}</b><small>${b.conf?`${PP_FOTO(k)&&b.foto?'📷':''}${b.loc?'📍':''}${b.obs?'⚠️':''} ✓`:`${PP_FOTO(k)?(b.foto?'📷':'⚠📷'):''}${b.loc?'📍':'⚠📍'}${b.obs?'⚠️':''}`}</small></button></td>`};
   return `<section class="panel"><div class="filtros">${ppNavMes()}${PP.mes?filtroHtml('dia','Dia',PP.dia?(ppDiaOps().find(o=>o[0]===PP.dia)||['',''])[1]:'Todos'):''}${filtroHtml('fazenda','Local',txtMulti(FZ,PP._O.fazenda,'Local'))}${filtroHtml('setor','Setor',txtMulti(SE,PP._O.setor,'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FN,PP._O.func,'Funcionário'))}</div>
@@ -2476,6 +2476,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pg],
     abrirLista({alvo:b.closest('.fCaixa'),multi:true,ops:ids.map(id=>[id,db.funcs[id].nome]),sel:PP.funcs||new Set(ids),muda:s=>{PP.funcs=s.size===ids.length?null:new Set(s);renderManter()}});return}
   if(k==='sol'){const id=b.dataset.id,t=b.dataset.t,p=db.pontos[id];if(!p)return;
     perguntar('Aviso do funcionário',`<b>${esc(db.funcs[p.func].nome)}</b> · ${dB(p.data)}<br>${(()=>{const s=(p.bat.sol||[]).find(s=>s.t===t)||{};return (s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':'')+esc(s.txt||'')})()}<br><br>Ajuste os horários em Pontos do dia (lápis do dia) e depois marque como ajustado.`,'✓ Marcar ajustado','#1f8f4e',()=>ppSalvarBat(id,q=>{q.bat.sol=(q.bat.sol||[]).map(s=>s.t===t?Object.assign({},s,{ok:true,okPor:disp?disp.nome:'',okEm:agora()}):s)}));return}
+  if(k==='novo'){if(bloqVer('pontos'))return;editarHora(b);return} // v276: campo vazio — lança o horário aqui mesmo
   if(k==='ver'){const id=b.dataset.id,et=b.dataset.k,p=db.pontos[id],bt=p&&p.bat&&p.bat[et];if(!bt){if(p&&p[et]&&p[et]!=='-')ppManual(id,et);return}const f=db.funcs[p.func],q=new Date(bt.t),l=bt.loc;
     const gmU=t=>`https://maps.google.com/maps?q=${l.lat},${l.lng}&t=${t}&z=17&hl=pt-BR&output=embed`,mapa=l?`<div class="ppMapa ppMapaL" data-lat="${l.lat}" data-lng="${l.lng}" data-prec="${+l.prec||0}" data-gm="${esc(gmU('k'))}"></div><div class="ppMapaBts"><button data-mt="k" class="sel">🛰️ Satélite</button><button data-mt="m">🗺️ Mapa</button><a href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener" onclick="event.preventDefault();window.open(this.href,'_blank','noopener')">📍 Google Maps</a></div><small>Precisão aproximada: ${l.prec||'?'} m</small>`:'<p class="neg">📍 Sem localização nesta batida.</p>';
     janela(`<h3>${esc(PP_ETN[et])} · ${esc(f.nome)}</h3><p class="note">Batido em ${SEM[dow(p.data)]} ${dB(chave(q))} às <b>${pad(q.getHours())}:${pad(q.getMinutes())}:${pad(q.getSeconds())}</b>${p[et]&&p[et]!==pad(q.getHours())+':'+pad(q.getMinutes())?`<br><span class="neg">Horário no ponto foi ajustado para ${esc(p[et])}.</span>`:''}</p>

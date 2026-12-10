@@ -619,3 +619,6 @@ table.tPess tr.lnPend td{background:#fff4cc!important}
 .tUsu tr.uPendL td.uNome{background:#f8c9c9!important}
 .icBs{vertical-align:middle;pointer-events:none}
 .tecSenha .tecTopo span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.2}
+/* v276: campo vazio do ponto pessoal — toque para lançar */
+.tPess .ppCel.ppVaz{border-style:dashed;background:#fff}.tPess .ppCel.ppVaz .ppMais{display:block;font-size:.62em;color:#1f8f4e;font-weight:700}
+body.soVer .tPess .ppCel.ppVaz{pointer-events:none;border:0}body.soVer .tPess .ppCel.ppVaz .ppMais{display:none}
