@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='277';
+const VERSAO='278';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -896,7 +896,7 @@ RENDER.gest=()=>`<div class="gTiles">
   <button data-ir="grel" style="--c:#1f8f4e"><span class="gIc">📈</span><span>Horas/dias extras do mês</span></button>
   <button data-ir="gacerto" style="--c:#2e7d32"><span class="gIc">🧾</span><span>Folha mensal</span></button>
   <button data-ir="gvales" style="--c:#0e7c86"><span class="gIc">💵</span><span>Vales</span></button>
-  <button data-ir="gcad" class="gFull" style="--c:#7b5e3b"><span class="gIc">🗂</span><span>Cadastros</span></button>
+  <button data-ir="gcad" style="--c:#7b5e3b"><span class="gIc">🗂</span><span>Cadastros</span></button>
   <button data-ir="gconf" style="--c:#b3261e"><span class="gIc">🔎</span><span>Conferência</span></button>
   <button data-ir="gcfg" style="--c:#3b444b"><span class="gIc">⚙️</span><span>Configurações</span></button></div>`;
 RENDER.ver=()=>`<div class="gTiles">
