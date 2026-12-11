@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='281';
+const VERSAO='282';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -461,10 +461,14 @@ function corrigeMarcos1012(){try{const id='2026-12-10|mx89bv0m3m9zy',p=db.pontos
   salvarReg('pontos',q);if(!ocupadoP())render();else RENDER_PEND=true}catch(e){}}
 setInterval(corrigeMarcos1012,5000);
 /* v281: pedido da Gestão (11/12/2026) — 4 funcionários passam para o setor ESCRITÓRIO */
-function setorEscritorio1112(){try{if(perfil==='ver')return;const F=vivos('funcs').filter(f=>['mx89bv0mzuvsc','mx89bv0msr916','mx89bv0mzkgfr','mx89bv0m3m9zy'].includes(f.id)&&(f.setor||'')==='GERAL');
-  if(!F.length||ler('rp_fixEsc1112',0))return;
-  if(!vivos('cad').some(c=>c.tipo==='setor'&&String(c.nome).toUpperCase()==='ESCRITÓRIO'))salvarReg('cad',{id:'setor-escritorio',tipo:'setor',nome:'ESCRITÓRIO'});
-  F.forEach(f=>salvarReg('funcs',Object.assign({},f,{setor:'ESCRITÓRIO'})));gravar('rp_fixEsc1112',1);if(!ocupadoP())render();else RENDER_PEND=true}catch(e){}}
+function setorEscritorio1112(){try{if(perfil==='ver')return;const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+  const S=vivos('cad').filter(c=>c.tipo==='setor'&&nrm(c.nome)==='ESCRITORIO'),seu=S.find(c=>c.id!=='setor-escritorio'),meu=db.cad['setor-escritorio'];
+  /* v282: usa o setor ESCRITÓRIO já criado pela Gestão; se o app criou outro igual, apaga o do app */
+  const nome=seu?seu.nome:'ESCRITÓRIO',IDS=['mx89bv0mzuvsc','mx89bv0msr916','mx89bv0mzkgfr','mx89bv0m3m9zy'];
+  if(seu&&meu&&!meu.del)salvarReg('cad',Object.assign({},meu,{del:true}));
+  const F=vivos('funcs').filter(f=>IDS.includes(f.id)&&((f.setor||'')==='GERAL'||(seu&&nrm(f.setor)==='ESCRITORIO'&&f.setor!==nome)));
+  if(!F.length)return;if(!seu&&!meu&&!S.length)salvarReg('cad',{id:'setor-escritorio',tipo:'setor',nome});
+  F.forEach(f=>salvarReg('funcs',Object.assign({},f,{setor:nome})));if(!ocupadoP())render();else RENDER_PEND=true}catch(e){}}
 setInterval(setorEscritorio1112,7000);
 
 const ocupadoJan=()=>!!document.querySelector('.teclado,.fundo,.senhaFundo,.lista,.txInline input,.txIn')||document.documentElement.classList.contains('txOn');
