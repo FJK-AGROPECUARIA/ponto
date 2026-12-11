@@ -625,3 +625,6 @@ body.soVer .tPess .ppCel.ppVaz{pointer-events:none;border:0}body.soVer .tPess .p
 /* v277: Gestão — Cadastros na linha toda; Conferência ao lado de Configurações */
 .gTiles button.gFull{grid-column:1/-1}
 .gTiles button.gFull~button:last-child:nth-child(odd){grid-column:auto}
+/* v279: Visualizar — Pontos do dia sem botões de alteração */
+body.soVer [data-a="novoF"],body.soVer [data-a="edDia"],body.soVer [data-a="edFim"],body.soVer .ordemBox+.verde{display:none!important}
+body.soVer .tDia [data-a="hora"],body.soVer .tDia .sitTag{pointer-events:none}

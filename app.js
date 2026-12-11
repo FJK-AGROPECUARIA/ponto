@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='278';
+const VERSAO='279';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -408,7 +408,7 @@ const TELAS={
 };
 let tela='inicio',perfil=null,edLib=false;
 /* v220: no Visualizar, Pontos do mês e Pontos pessoais ficam dentro do Visualizar (só ver, sem alterar nada) */
-const VER_TELAS=['gfolha','gpess'];
+const VER_TELAS=['gdia','gfolha','grel','gpess'];
 function paiDe(x){if(perfil==='ver'&&VER_TELAS.includes(x))return 'ver';return TELAS[x]?TELAS[x].pai:'inicio'}
 function caminho(t){const c=[];let x=t;while(x&&x!=='inicio'){c.unshift(x);x=paiDe(x)}return c}
 /* voltar para a tela de onde se veio (ex.: Acerto › Pontos do mês › voltar = Acerto da pessoa) */
@@ -812,6 +812,7 @@ async function acaoDia(a,b){
   if(a==='ord'){if(b.dataset.k==='nome'||b.dataset.k==='setor')ordenar(D.ord,b.dataset.k);render();return}
   if(a==='ordS'){D.ord={k:'setor',d:1};render();return}if(a==='ordN'){D.ord={k:'nome',d:1};render();return}
   if(a==='exp'){if(perfil!=='reg')exportarDia(b.dataset.v);return}
+  if(perfil==='ver')return; // v279: Visualizar — Pontos do dia só para consultar (filtros e exportar)
   if(a==='novoF'){formFunc(null);return}
   if(a==='edDia'){if(perfil==='gest'&&dia<somaDias(hoje(),-1)&&!await liberarEdicao())return;D.edit=dia;render();return}
   if(a==='edFim'){D.edit=null;render();concluirEnvio();return}
@@ -900,8 +901,10 @@ RENDER.gest=()=>`<div class="gTiles">
   <button data-ir="gconf" style="--c:#b3261e"><span class="gIc">🔎</span><span>Conferência</span></button>
   <button data-ir="gcfg" style="--c:#3b444b"><span class="gIc">⚙️</span><span>Configurações</span></button></div>`;
 RENDER.ver=()=>`<div class="gTiles">
+  <button data-ir="gdia" style="--c:#5c6770"><span class="gIc">📅</span><span>Pontos do dia</span></button>
+  <button data-ir="gpess" style="--c:#6a4fa3"><span class="gIc">⏱️</span><span>Pontos pessoais</span></button>
   <button data-ir="gfolha" style="--c:#2c4f7c"><span class="gIc">🗓</span><span>Pontos do mês</span></button>
-  <button data-ir="gpess" style="--c:#6a4fa3"><span class="gIc">⏱️</span><span>Pontos pessoais</span></button></div>
+  <button data-ir="grel" style="--c:#1f8f4e"><span class="gIc">📈</span><span>Horas/dias extras do mês</span></button></div>
   <p class="note" style="text-align:center;margin-top:10px">Somente visualização: dá para usar os filtros e exportar, mas nada pode ser alterado.</p>`;
 RENDER.gcad=()=>`<div class="gTiles">
   <button data-ir="gfaz" style="--c:#2e7d32"><span class="gIc">🏡</span><span>Locais</span></button>
