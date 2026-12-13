@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='282';
+const VERSAO='283';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2431,7 +2431,9 @@ function ppFora(p){const o={};if(ppHE(p)<=60)return o;const c=cfgF(p.func),T=10,
 const ppAlvo=(p,k)=>{const b=p.bat[k];if(!b||b.conf)return false;return !!b.obs||(PP_FOTO(k)&&!b.foto)||!b.loc||!!ppFora(p)[k]};
 /* v261: hora extra acima de 1h fica amarela na coluna H. extras (não nas batidas) até ser conferida */
 const ppHEpend=p=>Object.keys(ppFora(p)).some(k=>p.bat&&p.bat[k]&&!p.bat[k].conf);
-const ppPend=p=>PP_ETAPAS.some(e=>ppAlvo(p,e[0]))||(p.bat.sol||[]).some(s=>!s.ok);
+/* v283: dia que já passou e ficou sem a saída final também vai para "a conferir" (linha amarela) */
+const ppAbPass=p=>!!p&&p.data<hoje()&&!p.sit&&!(p.sai&&p.sai!=='-');
+const ppPend=p=>PP_ETAPAS.some(e=>ppAlvo(p,e[0]))||(p.bat.sol||[]).some(s=>!s.ok)||ppAbPass(p);
 const ppAviso=p=>(p.bat.sol||[]).some(s=>!s.ok)||PP_ETAPAS.some(e=>p.bat[e[0]]&&p.bat[e[0]].obs);
 /* v220: Visualizar: os botões de alterar não funcionam (e ficam escondidos) */
 document.addEventListener('click',e=>{if(perfil!=='ver')return;const b=e.target.closest('[data-a="fxEd"],[data-a="fDia"],[data-a="fDiaQ"],[data-a="fHora"],[data-j="ed"],[data-j="apg"],[data-j="ok"],[data-j="d"],[data-pg="sol"]');if(!b)return;e.preventDefault();e.stopPropagation();bloqVer('x')},true);
@@ -2460,7 +2462,7 @@ RENDER.gpess=()=>{if(PP.mes==null)PP.mes=mesDe(hoje());if(!PP.mes)PP.dia='';if(P
     <div class="resumo"><div><small>Dias</small><b>${todos.length}</b></div><div><small>A conferir</small><b style="color:var(--warn)">${nPend}</b></div><div><small>Avisos</small><b class="${nSol?'neg':''}">${nSol}</b></div></div>
     ${L.length?`<div class="tablebox"><table class="tPess"><thead><tr><th class="c">Dia</th><th>Funcionário</th><th class="c">H.<br>extras</th>${PP_ETAPAS.map(e=>`<th class="c">${e[0]==='ent'?'Entrada':e[0]==='almI'?'Alm.<br>início':e[0]==='almF'?'Alm.<br>fim':'Saída'}</th>`).join('')}<th>Situação</th></tr></thead><tbody>
     ${L.map(p=>{const sol=(p.bat.sol||[]).filter(s=>!s.ok),pend=ppPend(p);return `<tr class="${sol.length?'lnConf':pend?'lnPend':(p.ent&&p.ent!=='-'&&p.sai&&p.sai!=='-')?'lnOk':''}"><td class="c"><b>${p.data.slice(8)}/${p.data.slice(5,7)}</b> <small>${SEM[dow(p.data)]}</small></td><td>${esc(nc[p.func]||db.funcs[p.func].nome)}</td><td class="c">${(h=>h&&ppHEpend(p)?`<button class="ppCel ppHEc temObs" data-pg="he" data-id="${esc(p.id)}"><b>${hm(h)}</b><small>⚠️ conferir</small></button>`:h?`<b class="${h>60?'neg':'pos'}">${hm(h)}</b>`:(m=>m>0?`<b class="neg">-${hm(m)}</b>`:'<span style="color:#8a949c">—</span>')(ppMenos(p)))(ppHE(p))}</td>${PP_ETAPAS.map(e=>cel(p,e[0])).join('')}
-      <td>${sol.map(s=>`<div>📝 ${s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':''}${esc(s.txt)} <button class="ppResolv" data-pg="sol" data-id="${esc(p.id)}" data-t="${esc(s.t)}">Ajustar</button></div>`).join('')}${!sol.length?(pend?'<span style="color:var(--warn)">⚠ a conferir</span>':!(p.sai&&p.sai!=='-')?'<span class="note">⏳ em aberto</span>':PP_ETAPAS.every(e=>!p.bat[e[0]]||p.bat[e[0]].conf)?'<span class="pos">✓ conferido</span>':'<span class="note">ok</span>'):''}</td></tr>`}).join('')}
+      <td>${sol.map(s=>`<div>📝 ${s.k?'<b>'+esc(PP_ETN[s.k])+':</b> ':''}${esc(s.txt)} <button class="ppResolv" data-pg="sol" data-id="${esc(p.id)}" data-t="${esc(s.t)}">Ajustar</button></div>`).join('')}${!sol.length?(pend?`<span style="color:var(--warn)">${ppAbPass(p)?'⚠ em aberto · dia já passou':'⚠ a conferir'}</span>`:!(p.sai&&p.sai!=='-')?'<span class="note">⏳ em aberto</span>':PP_ETAPAS.every(e=>!p.bat[e[0]]||p.bat[e[0]].conf)?'<span class="pos">✓ conferido</span>':'<span class="note">ok</span>'):''}</td></tr>`}).join('')}
     </tbody></table></div>`:`<p class="note">Nenhum ponto pessoal ${PP.st==='pend'?'a conferir ':PP.st==='sol'?'com aviso ou observação ':''}em ${mesNome(PP.mes)}.</p>`}</section>`};
 /* v219: horário lançado à mão (sem batida do celular): também abre a janela para editar ou apagar */
 function ppManual(id,et){if(perfil==='ver'){bloqVer('x');return}const p=db.pontos[id],f=db.funcs[p.func];
