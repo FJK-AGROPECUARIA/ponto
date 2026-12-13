@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='284';
+const VERSAO='285';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2454,7 +2454,7 @@ RENDER.gpess=()=>{if(PP.mes==null)PP.mes=mesDe(hoje());if(!PP.mes)PP.dia='';if(P
   L.sort((a,b)=>b.data.localeCompare(a.data)||db.funcs[a.func].nome.localeCompare(db.funcs[b.func].nome));
   {const ids=[];L.slice(0,40).forEach(p=>PP_ETAPAS.forEach(e=>{const b=p.bat&&p.bat[e[0]];if(b&&b.foto)ids.push(b.foto)}));setTimeout(()=>fotoPrefetch(ids),200)}
   const nc=nomesCurtos(fOps),nPend=todos.filter(ppPend).length,nSol=todos.filter(ppAviso).length;
-  const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return v?`<td class="c"><button class="ppCel ppMan" title="Lançado à mão (sem batida)" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b>${v}</b><small>✋</small></button></td>`:`<td class="c"><button class="ppCel ppVaz" title="Lançar horário" data-pg="novo" data-f="${esc(p.func)}" data-d="${esc(p.data)}" data-k="${k}"><span style="color:#8a949c">${(k==='almI'||k==='almF')&&almPad(p)?'<small>padrão</small>':'—'}</span><small class="ppMais">＋ lançar</small></button></td>`;
+  const cel=(p,k)=>{const b=p.bat[k],v=p[k]&&p[k]!=='-'?p[k]:'';if(!b)return v?`<td class="c"><button class="ppCel ppMan" title="Lançado à mão (sem batida)" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b>${v}</b><small>✋</small></button></td>`:`<td class="c"><button class="ppCel ppVaz" title="Lançar horário" data-pg="novo" data-f="${esc(p.func)}" data-d="${esc(p.data)}" data-k="${k}">${(k==='almI'||k==='almF')&&almPad(p)?`<b class="ppPad" title="Almoço padrão da jornada">${cfgF(p.func)[k]||''}</b><small class="ppMais">padrão</small>`:'<span style="color:#8a949c">—</span><small class="ppMais">＋ lançar</small>'}</button></td>`;
     const ed=v&&b.t&&v!==new Date(b.t).toTimeString().slice(0,5),fo=!b.conf&&!!ppFora(p)[k];
     return `<td class="c"><button class="ppCel ${b.conf?'conf':''} ${b.obs&&!b.conf?'temObs':''}" data-pg="ver" data-id="${esc(p.id)}" data-k="${k}"><b class="${ed&&!b.conf?'ppAlt':''}" title="${ed?'Horário alterado':''}">${v||'—'}</b><small>${b.conf?`${PP_FOTO(k)&&b.foto?'📷':''}${b.loc?'📍':''}${b.obs?'⚠️':''} ✓`:`${PP_FOTO(k)?(b.foto?'📷':'⚠📷'):''}${b.loc?'📍':'⚠📍'}${b.obs?'⚠️':''}`}</small></button></td>`};
   return `<section class="panel"><div class="filtros">${ppNavMes()}${PP.mes?filtroHtml('dia','Dia',PP.dia?(ppDiaOps().find(o=>o[0]===PP.dia)||['',''])[1]:'Todos'):''}${filtroHtml('fazenda','Local',txtMulti(FZ,PP._O.fazenda,'Local'))}${filtroHtml('setor','Setor',txtMulti(SE,PP._O.setor,'Setor'))}${filtroHtml('func','Funcionário',txtMulti(FN,PP._O.func,'Funcionário'))}</div>
