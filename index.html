@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="FJK-PONTO">
 <meta name="application-name" content="FJK-PONTO">
 <title>FJK · Funcionários</title>
-<link rel="stylesheet" href="estilo.css?v=286">
+<link rel="stylesheet" href="estilo.css?v=287">
 </head>
 <body class="naInicio"><style>html.carregando #inicio,html.carregando .gIniBar,html.iniPess #inicio,html.iniPess .gIniBar,html.iniPess #btnVoltarIni{visibility:hidden!important}</style><script>document.documentElement.classList.add('carregando');setTimeout(function(){document.documentElement.classList.remove('carregando')},6000);try{if(localStorage.getItem('fjkSoPess')==='1')document.documentElement.classList.add('iniPess')}catch(e){}</script>
 <header class="topo">
@@ -50,5 +50,25 @@
 </script>
 <style>body:not(.naInicio) #btnMenuFJK{display:none!important}</style><script>try{if(/[?&]menu=1/.test(location.search))localStorage.setItem('fjkMenu','1');if(localStorage.getItem('fjkMenu')==='1')document.getElementById('btnMenuFJK').hidden=false}catch(e){}</script>
 <script>try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}</script>
+<script>/* bolinha online/offline (padrão FJK em todos os sistemas): avisa a nuvem quando a pessoa está mexendo no app (toque, tecla, rolagem),
+   no máximo 1 vez por minuto; app só aberto não conta. Online = mexeu nos últimos 3 minutos. Na lista de usuários, cada <span class="fjkOn" data-on="ID" data-sis="SIS"> vira a bolinha. */
+window.FJKON=window.FJKON||(function(){const U='https://jmdjoofjetjcwhpfgyiv.supabase.co/rest/v1/rpc/',K='sb_publishable_KuP1vwLUWIAqNDpDdgatxQ_fSkBxhZ1',H={'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K};
+  let cfg=null,ult=0,lista=null,listaT=0,busca=null;const MIN=3;
+  const ping=()=>{try{if(!cfg||document.hidden||navigator.onLine===false)return;const id=cfg.id();if(!id)return;const t=Date.now();if(t-ult<60000)return;ult=t;const d=(cfg.dados&&cfg.dados())||{};
+    fetch(U+'presenca_ping',{method:'POST',headers:H,keepalive:true,body:JSON.stringify({p_sis:cfg.sis,p_ap:String(id),p_nome:d.nome||null,p_tipo:d.tipo||null})}).catch(()=>{})}catch(e){}};
+  ['pointerdown','keydown','wheel','touchstart'].forEach(e=>document.addEventListener(e,ping,{passive:true,capture:true}));
+  const listar=()=>{if(lista&&Date.now()-listaT<25000)return Promise.resolve(lista);if(busca)return busca;
+    busca=fetch(U+'presenca_listar',{method:'POST',headers:H,body:'{}'}).then(r=>r.json()).then(j=>{if(Array.isArray(j)){lista=j;listaT=Date.now()}busca=null;return lista||[]}).catch(()=>{busca=null;return lista||[]});return busca};
+  const NOMES={menu:'Gestão FJK',sistema:'Sistema FJK',tratos:'Tratos',funcionarios:'Funcionários',parcerias:'Parcerias',abastecimentos:'Abastecimentos',localizar:'Localizar'};
+  const quando=ms=>{const m=Math.round(ms/60000);return m<1?'agora':m<60?'há '+m+' min':m<1440?'há '+Math.floor(m/60)+' h':'há '+Math.floor(m/1440)+' dia(s)'};
+  const bola=(id,sis)=>{const L=(lista||[]).filter(x=>x.aparelho===String(id)&&(!sis||x.sistema===sis));let on=false,t='Offline · nunca usou';
+    if(L.length){const ag=new Date(L[0].agora).getTime(),u=L.reduce((a,b)=>a.ultimo>b.ultimo?a:b),dt=ag-new Date(u.ultimo).getTime(),ons=L.filter(x=>ag-new Date(x.ultimo).getTime()<MIN*60000);
+      on=ons.length>0;t=on?'Online agora'+(sis?'':' · '+ons.map(x=>NOMES[x.sistema]||x.sistema).join(', ')):'Offline · último uso '+quando(dt)+(sis?'':' ('+(NOMES[u.sistema]||u.sistema)+')')}
+    const c=on?'#2e7d32':'#c62828',a=on?'#a5d6a7':'#ef9a9a';
+    return `<i title="${t}" style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${c};box-shadow:0 0 0 2px #fff,0 0 0 3px ${a};vertical-align:middle;margin-right:6px"></i>`};
+  setInterval(()=>{const ss=document.querySelectorAll('.fjkOn[data-on]');if(!ss.length||document.hidden)return;listar().then(()=>ss.forEach(s=>{const h=bola(s.dataset.on,s.dataset.sis||'');if(s.innerHTML!==h)s.innerHTML=h}))},2500);
+  return {iniciar(c){cfg=c},listar,bola}})();
+
+FJKON.iniciar({sis:'funcionarios',id:()=>typeof disp!=='undefined'&&disp?disp.id:null,dados:()=>typeof disp!=='undefined'&&disp?{nome:disp.nome,tipo:disp.tipo}:{}});</script>
 </body>
 </html>

@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='286';
+const VERSAO='287';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1891,7 +1891,7 @@ RENDER.gusu=()=>{const ap=vivos('aparelhos').filter(x=>(!UF.noms||UF.noms.has(x.
     ${ap.length?`<div class="tablebox"><table class="tFa tUsu"><thead><tr>${thU('Usuário','nome')}${thU('Ativo','ativo','c')}${thU('🗓️<br>Registro','reg','c')}${thU('📊<br>Gestão','gest','c')}${thU('👁️<br>Visualizar','ver','c')}${thU('⏱️<br>Pessoal','pess','c')}${thU('🔔<br>Aviso','avis','c')}${thU('🕓<br>Últ. uso','ult','c')}</tr></thead><tbody>
     ${ap.map(x=>{const c=acessoDe(x.id),pp=db.cad['perm-'+x.id],pv=pp&&!pp.del?pp:null,pend=!c.inativo&&!c.reg&&!c.gest&&!c.ver&&!c.pess.length,
       reg=pv?(pv.reg!==undefined?!!pv.reg:true):c.reg,gest=pv?(pv.gest!==undefined?!!pv.gest:!pv.soReg):c.gest,nP=pv&&Array.isArray(pv.pess)?pv.pess.length:0,nFz=String(pv&&Array.isArray(pv.fazendas)?pv.fazendas.length:todasFazendas().length);
-      return `<tr class="${pend?'lnPend uPendL':''}" style="${c.inativo?'opacity:.6':''}"><td class="uNome" data-a="perm" data-d="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.tipo||'')}${disp&&x.id===disp.id?' · este':''}</small>${pend?`<small class="neg">Aguardando liberação</small>${gemeoAp(x.id)?'<small class="pos">Mesmo aparelho já liberado: toque para copiar</small>':''}`:''}</td>
+      return `<tr class="${pend?'lnPend uPendL':''}" style="${c.inativo?'opacity:.6':''}"><td class="uNome" data-a="perm" data-d="${x.id}"><b><span class="fjkOn" data-on="${esc(x.id)}" data-sis="funcionarios"></span>${esc(x.nome)}</b><small>${esc(x.tipo||'')}${disp&&x.id===disp.id?' · este':''}</small>${pend?`<small class="neg">Aguardando liberação</small>${gemeoAp(x.id)?'<small class="pos">Mesmo aparelho já liberado: toque para copiar</small>':''}`:''}</td>
         ${cel(x.id,'ativo',!c.inativo)}${cel(x.id,'reg',reg,nFz)}${cel(x.id,'gest',gest,nFz)}${cel(x.id,'ver',!!(pv&&pv.ver),nFz)}<td class="c">${ed?`<button class="uCk uPess ${nP?'on':'off'}" data-ue="pess" data-d="${x.id}">${nP||'✕'}</button>`:nP?`<span class="uOn">${nP}</span>`:'<span class="uOff">✕</span>'}</td>${cel(x.id,'avis',!!(pv&&pv.avisar),nFz)}<td class="c uUlt">${(u=>u&&!isNaN(u)?`${pad(u.getDate())}/${pad(u.getMonth()+1)}/${String(u.getFullYear()).slice(2)}<small>${pad(u.getHours())}:${pad(u.getMinutes())}</small>`:'—')(x.ultimo?new Date(x.ultimo):null)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="note">Nenhum aparelho com esses filtros.</p>'}
     <p class="note">${ed?'Toque nos quadrados para marcar. O número é a quantidade de locais (Registro, Gestão e Aviso) ou de funcionários (Pessoal); toque nele para ver ou alterar (desmarcando todos e salvando, tira o acesso). Toque no nome para abrir o cadastro completo.':'Toque no nome para abrir o cadastro completo do aparelho.'}</p>
     <button data-a="meuDisp">✏️ Alterar a identificação deste aparelho</button></section>`};
