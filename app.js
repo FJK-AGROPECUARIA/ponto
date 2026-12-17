@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='294';
+const VERSAO='295';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1272,7 +1272,7 @@ function formVale(id){
   const html=()=>{const f=db.funcs[v.func];return `<h3>${id?'Editar vale':'Novo vale'}</h3><div class="jCompacta">
     <div class="g2"><div><span class="rot">Data</span><label class="campo dataBox" style="justify-content:center"><span>${SEM[dow(v.data)]} ${dB(v.data)}</span><input type="date" data-j="data" value="${v.data}" max="${hoje()}"></label></div>
     <div><span class="rot">Valor</span><button class="campo" data-tec="1" data-j="valor" style="justify-content:center">${v.valor?`<b>${rs(v.valor)}</b>`:'<span class="vazio">R$ 0,00</span>'}</button></div></div>
-    ${FZS.length>1?`<div><span class="rot">Local</span><div class="chips chFaz">${FZS.map(n=>`<button data-j="faz" data-v="${esc(n)}" class="${faz===n?'sel':''}">${esc(fzC({fazenda:n}).toUpperCase())}</button>`).join('')}</div></div>`:''}
+    ${FZS.length>1?`<div><span class="rot">Local</span><div class="chips chFaz">${FZS.map(n=>`<button data-j="faz" data-v="${esc(n)}" class="${faz===n?'sel':''}">${esc(fzC({fazenda:n}).toUpperCase().replace(/\s+ENGENHARIA$/,''))}</button>`).join('')}</div></div>`:''}
     <div><span class="rot">Funcionário</span><div class="fCaixa" data-f="jFunc"><button class="campo" data-j="func">${f?esc(f.nome):'<span class="vazio">Escolha</span>'}<span>▾</span></button></div></div>
     <div><span class="rot">Pagamento</span><div class="chips">${FORMAS.map(([k,t])=>`<button data-j="forma" data-v="${k}" class="${v.forma===k?'sel':''}">${k==='pix'?'⚡ ':'💵 '}${t}</button>`).join('')}</div></div>
     <div><span class="rot">Observação</span><button class="campo" data-tec="1" data-j="obs">${v.obs?esc(v.obs):'<span class="vazio">Toque para digitar</span>'}</button></div>
