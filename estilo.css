@@ -635,3 +635,5 @@ body.soVer .tDia [data-a="hora"],body.soVer .tDia .sitTag{pointer-events:none}
 /* v285: almoço padrão no ponto pessoal aparece com o horário em itálico, como em Pontos do dia */
 .tPess .ppCel.ppVaz .ppPad{font-style:italic;color:#6b7680;font-weight:600}
 .tPess .ppCel.ppVaz:has(.ppPad){border-style:solid;border-color:#e3e7ea}.tPess .ppCel.ppVaz:has(.ppPad) .ppMais{color:#8a949c}
+/* v289: subtotal da semana em Pontos do mês */
+.tFolha tr.semTot td{background:#eef2f5;font-size:.78em;text-align:left;padding:5px 8px;border-top:2px solid #cfd6db}
