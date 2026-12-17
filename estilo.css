@@ -637,3 +637,6 @@ body.soVer .tDia [data-a="hora"],body.soVer .tDia .sitTag{pointer-events:none}
 .tPess .ppCel.ppVaz:has(.ppPad){border-style:solid;border-color:#e3e7ea}.tPess .ppCel.ppVaz:has(.ppPad) .ppMais{color:#8a949c}
 /* v289: subtotal da semana em Pontos do mês */
 .tFolha tr.semTot td{background:#eef2f5;font-size:.78em;text-align:left;padding:5px 8px;border-top:2px solid #cfd6db}
+/* v294: botões de local do vale — quebram em linhas, tamanho pelo texto, sem estourar */
+.chFaz{display:flex!important;flex-wrap:wrap;gap:6px}
+.chFaz button{flex:1 1 auto;width:auto;min-width:0;white-space:nowrap;font-size:.8em;padding:8px 12px;border-radius:999px}

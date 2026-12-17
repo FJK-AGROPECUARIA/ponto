@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='293';
+const VERSAO='294';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -1267,7 +1267,7 @@ RENDER.gvales=()=>{
       <p class="note">Toque num vale para editar ou excluir (pede a senha de edição). Cada vale é descontado na Folha mensal do acerto pendente (ou no mês/parcelas escolhidos no vale).</p>`:'<div class="vazioMsg">Nenhum vale neste filtro.</div>'}</section>`;
 };
 function formVale(id){
-  const u=ler('rp_ultVale',{}),v=Object.assign({id:uid(),data:u.data&&u.data<=hoje()?u.data:hoje(),func:'',valor:0,forma:u.forma||'pix',obs:''},id?db.vales[id]:{});
+  const u=ler('rp_ultVale',{}),v=Object.assign({id:uid(),data:hoje(),func:'',valor:0,forma:u.forma||'pix',obs:''},id?db.vales[id]:{});
   const ORDF=['JK','PARAISO','JUREMA'],kF=n=>(ORDF.indexOf(fzC({fazenda:n}).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''))+1)||99,FZS=fazendas().filter(n=>n!=='Sem fazenda').sort((x,y)=>kF(x)-kF(y)||ordPt(x,y));let faz=id&&db.funcs[v.func]?fz(db.funcs[v.func]):(FZS.includes(u.faz)?u.faz:(FZS.length===1?FZS[0]:''));
   const html=()=>{const f=db.funcs[v.func];return `<h3>${id?'Editar vale':'Novo vale'}</h3><div class="jCompacta">
     <div class="g2"><div><span class="rot">Data</span><label class="campo dataBox" style="justify-content:center"><span>${SEM[dow(v.data)]} ${dB(v.data)}</span><input type="date" data-j="data" value="${v.data}" max="${hoje()}"></label></div>
