@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='295';
+const VERSAO='296';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -2366,7 +2366,7 @@ function ppCamera(){return new Promise(res=>{const md=navigator.mediaDevices;if(
   }).catch(()=>res(undefined))})}
 /* v197: aparelho com mais de um funcionário: ao tocar no nome pede a senha (3 primeiros números do CPF, se tiver CPF cadastrado);
    botão para voltar à lista; 10 segundos depois de bater o ponto volta sozinho para a lista (v199: era 15) */
-function ppPedeSenha(f,ok){const c3=soDig((f&&f.cpf)||'').slice(0,3);if(!f||c3.length<3||ppLiberados().length<2){ok();return}
+function ppPedeSenha(f,ok){const c3=soDig((f&&f.cpf)||'').slice(0,3);if(!f||c3.length<3||ppLiberados().length<2||(disp&&acessoDe(disp.id).gest)){ok();return} // v296: aparelho com acesso à Gestão não pede a senha
   /* v269: senha no padrão do sistema (mesmo teclado das senhas da Gestão) */
   pedirSenha(`🔒 ${f.nome} · 3 primeiros números do CPF`,c3).then(r=>{if(r)ok()})}
 function ppAgendaVolta(){clearTimeout(PP.tVolta);if(ppLiberados().length<2)return;PP.tVolta=setTimeout(()=>{if(tela!=='pess'||!PP.fid)return;fecharTudo();PP.fid=null;render()},10000)}
