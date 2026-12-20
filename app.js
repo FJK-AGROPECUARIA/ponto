@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='298';
+const VERSAO='299';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -490,6 +490,10 @@ function setorEscritorio1112(){try{if(perfil==='ver')return;const nrm=x=>String(
   if(!F.length)return;if(!seu&&!meu&&!S.length)salvarReg('cad',{id:'setor-escritorio',tipo:'setor',nome});
   F.forEach(f=>salvarReg('funcs',Object.assign({},f,{setor:nome})));if(!ocupadoP())render();else RENDER_PEND=true}catch(e){}}
 setInterval(setorEscritorio1112,7000);
+/* v299: a escala 5x2 passou a começar em 21/12/2026 — os horários novos das jornadas (18:24 / 17:24) valem a partir de 21/12; até 20/12 vale o horário antigo */
+function jorVig2112(){try{if(perfil==='ver')return;['mx9kxav9k1a02','mx9l80r8qccwo'].forEach(id=>{const c=db.cad[id];if(!c||c.del||!Array.isArray(c.hist))return;
+  if(!c.hist.some(h=>h.ate==='2026-12-15'))return;salvarReg('cad',Object.assign({},c,{hist:c.hist.map(h=>h.ate==='2026-12-15'?Object.assign({},h,{ate:'2026-12-20'}):h)}))})}catch(e){}}
+setInterval(jorVig2112,8000);
 
 const ocupadoJan=()=>!!document.querySelector('.teclado,.fundo,.senhaFundo,.lista,.txInline input,.txIn')||document.documentElement.classList.contains('txOn');
 const ocupadoP=()=>tela==='pess'?ocupadoJan():ocupado();
