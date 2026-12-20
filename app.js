@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='300';
+const VERSAO='301';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -21,7 +21,7 @@ const SEM=['dom','seg','ter','qua','qui','sex','sáb'];
 const SEMX=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const SITS=[['','Normal'],['falta','Falta'],['folga','Folga (sem descontar)'],['folgab','Folga (banco de horas)'],['atestado','Atestado'],['ferias','Férias'],['feriado','Feriado']];
-const SITN=Object.fromEntries(SITS);SITN.trab='Dia completo';SITN.meio='Meio dia'; // diária (salário fechado)
+const SITN=Object.fromEntries(SITS);SITN.trab='Dia completo';SITN.meio='Meio dia';SITN.folgaD='Folga descontada (falta na semana)'; // diária (salário fechado)
 const CFG_PADRAO={id:'cfg',ent:'07:00',almI:'11:00',almF:'13:00',sai:'17:00',saiSab:'11:00',sReg:'0000',sGest:'1010',sEdit:'2020',alt:'2000-01-01T00:00:00.000Z'};
 const TOUCH=window.matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;
 const $=id=>document.getElementById(id);
@@ -148,11 +148,18 @@ const marcaPonto=f=>!!f&&f.ponto!==false;
 const AUTO_INI0='2026-11-01';
 const autoLig=f=>!!f&&(f.autoTrab!=null?f.autoTrab===true:/\bJK\b/i.test(f.fazenda||''));
 const autoTrab=f=>!marcaPonto(f)&&autoLig(f);
-function sitAuto(f,d){if(!autoTrab(f)||d>hoje()||d<(f.autoIni||AUTO_INI0)||dow(d)===0||feriado(d))return '';return dow(d)===6?'meio':'trab'}
+function sitAuto(f,d){if(!autoTrab(f)||d>hoje()||d<(f.autoIni||AUTO_INI0)||feriado(d))return '';
+  if(e52(d)){const w=dow(d);return w!==0&&w!==6?'trab':folgaDesc(f,d)?'folgaD':'folga'} // v301: a partir de 21/12 sábado e domingo = folga (dia inteiro)
+  if(dow(d)===0)return '';return dow(d)===6?'meio':'trab'}
+/* v301: semana (segunda a domingo) com falta perde 1 folga remunerada: o domingo (ou o sábado, se o domingo for feriado) vira "folga descontada".
+   Para não descontar, toque no dia e escolha "Folga (sem descontar)". */
+function folgaDesc(f,d){const ini=somaDias(d,-((dow(d)+6)%7));let fal=false;for(let i=0;i<7;i++){const p=ponto(somaDias(ini,i),f.id);if(p&&p.sit==='falta'){fal=true;break}}
+  if(!fal)return false;const dom=somaDias(ini,6),sab=somaDias(ini,5);return d===(feriado(dom)?(feriado(sab)?'':sab):dom)}
+const prevDia=d=>dow(d)===0||feriado(d)?0:e52(d)?(dow(d)===6?0:1):dow(d)===6?0.5:1; // v301: dias previstos (5x2: sábado e domingo folga)
 function sitFixo(f,d){const p=ponto(d,f.id);return p&&p.sit?p.sit:sitAuto(f,d)}
 /* valor do dia para diarista; desconto para salário mensal fixo (meio dia de segunda a sexta desconta meio dia; sábado meio dia é o normal) */
 const valDia=s=>s==='trab'?1:s==='meio'?0.5:0;
-const descDia=(s,d)=>s==='falta'?1:s==='meio'&&dow(d)!==6?0.5:0;
+const descDia=(s,d)=>s==='falta'||s==='folgaD'?1:s==='meio'&&dow(d)!==6?0.5:0;
 const nDia=v=>String(Math.round(v*10)/10).replace('.',',');
 const fz=f=>f.fazenda||'Sem fazenda',st=f=>f.setor||'Sem setor';
 const fzC=f=>fz(f).replace(/^Fazenda\s+/i,'');
@@ -801,7 +808,7 @@ function telaDia(){
     if(!marcaPonto(f)){const s=sitFixo(f,dia),au=s&&!(p&&p.sit);if(s)tot.lanc++;else tot.sem++;if(s==='falta')tot.falta++;
       const gk=fz(f)+' › '+st(f);if(D.ord.k==='setor'&&gk!==grpF){grpF=gk;linhasF.push(`<tr class="grp"><td colspan="2">${esc(gk)} · ${L.filter(x=>!marcaPonto(x)&&fz(x)+' › '+st(x)===gk).length}</td></tr>`)}
       linhasF.push(`<tr class="${s?'lnOk':'semReg lnPend'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}${au?'<small>automático</small>':''}${p&&p.obs?obsIc(p.obs):''}</td>
-        <td class="tdDia"><div class="diaria${au?' auto':''}"><button class="dTrab ${s==='trab'?'sel':''}" data-a="diaria" data-v="trab" data-f="${f.id}">✓ Dia completo</button><button class="dMeio ${s==='meio'?'sel':''}" data-a="diaria" data-v="meio" data-f="${f.id}">½ Meio dia</button><button class="dFalta ${s==='falta'?'sel':''}" data-a="diaria" data-v="falta" data-f="${f.id}">✕ Faltou</button></div></td></tr>`);return}
+        <td class="tdDia"><div class="diaria${au?' auto':''}"><button class="dTrab ${s==='trab'?'sel':''}" data-a="diaria" data-v="trab" data-f="${f.id}">✓ Dia completo</button><button class="dMeio ${s==='meio'?'sel':''}" data-a="diaria" data-v="meio" data-f="${f.id}">½ Meio dia</button><button class="dFalta ${s==='falta'?'sel':''}" data-a="diaria" data-v="falta" data-f="${f.id}">✕ Faltou</button>${e52(dia)&&autoTrab(f)||s==='folga'||s==='folgaD'?`<button class="dFolga ${s==='folga'?'sel':s==='folgaD'?'selD':''}" data-a="diaria" data-v="folga" data-f="${f.id}">${s==='folgaD'?'✕ Folga descontada':'Folga'}</button>`:''}</div></td></tr>`);return}
     const r=calc(p,dia,f.id);
     const autoF=r.vazio&&r.jor>0&&faltaAuto(D.dia,f.id)&&D.dia>=inicioFunc(f.id);
     if(r.vazio)tot.sem++;else tot.lanc++;if(r.conf)tot.conf++;if(r.falta||autoF)tot.falta++;tot.he+=r.heU+r.heE;tot.menos+=r.menos;
@@ -866,7 +873,7 @@ async function acaoDia(a,b){
       ()=>{salvarVarios('pontos',ids.map(id=>Object.assign({},db.pontos[id],{del:true})));render();toast(`${ids.length} lançamento(s) apagado(s)`)});return}
   if(a==='hora'){editarHora(b);return}
   if(a==='diaria'){if(!podeEditarDia(dia)){toast('Este dia não pode ser alterado');return}const fid=b.dataset.f,v=b.dataset.v,p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
-    let nv=p.sit===v?'':v;if(nv&&nv===sitAuto(db.funcs[fid],dia))nv='';if((p.sit||'')===nv&&!p.ent&&!p.sai)return;
+    let nv=p.sit===v?'':v;if(nv&&nv===sitAuto(db.funcs[fid],dia))nv='';if(v==='folga'&&sitFixo(db.funcs[fid],dia)==='folgaD')nv='folga';if((p.sit||'')===nv&&!p.ent&&!p.sai)return;
     p.sit=nv;delete p.ent;delete p.sai;delete p.almI;delete p.almF;if(!p.sit&&!p.obs)p.del=true;salvarReg('pontos',p);render();return}
   if(a==='func'){editarFuncDia(b.dataset.f,dia);return}
 }
@@ -982,7 +989,7 @@ RENDER.gfolha=()=>{
     ${edF?`<button class="verde" data-a="fxFim">🔒 Concluir edição</button>`:`<button class="amarelo" data-a="fxEd">✏️ Editar os dias</button>`}
     <div><div class="relCab">${esc(nomeComp(f))}<small>${f.cpf?'CPF '+esc(f.cpf)+' · ':''}Folha de ponto · ${mesPer(FO.mes)} · ${esc(fz(f))} · ${esc(st(f))} · ${diarista(f)?'Diarista':'Salário fixo'}</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Situação</th><th>Obs.</th></tr></thead><tbody>
-    ${F.linhas.map(x=>`<tr style="${especial(x.dia)?'background:#f6f3fb':''}"><td class="c"><b>${x.dia.slice(8)}</b> <small>${SEM[dow(x.dia)]}</small>${edF?`<button class="fEdQ" data-a="fDiaQ" data-d="${x.dia}" aria-label="Editar o dia">✏️</button>`:''}</td><td class="c">${(()=>{const et=x.s?`<span class="sitFx sf-${x.s}${x.au?' sfAuto':''}">${x.s==='trab'?'✓ ':x.s==='meio'?'½ ':'✕ '}${SITN[x.s]}</span>`:'';
+    ${F.linhas.map(x=>`<tr style="${especial(x.dia)?'background:#f6f3fb':''}"><td class="c"><b>${x.dia.slice(8)}</b> <small>${SEM[dow(x.dia)]}</small>${edF?`<button class="fEdQ" data-a="fDiaQ" data-d="${x.dia}" aria-label="Editar o dia">✏️</button>`:''}</td><td class="c">${(()=>{const et=x.s?`<span class="sitFx sf-${x.s}${x.au?' sfAuto':''}">${x.s==='trab'?'✓ ':x.s==='meio'?'½ ':x.s==='folga'?'':'✕ '}${x.s==='folga'?'Folga':SITN[x.s]}</span>`:'';
       /* em edição: só o quadro da situação troca o dia (toque no resto da linha não altera nada) */
       return edF?`<button type="button" class="sitBox" data-a="fDia" data-d="${x.dia}">${et||'<span class="vazio">—</span>'}</button>`:et})()}</td><td class="obs">${x.obs}</td></tr>`).join('')}
     </tbody></table></div></div>
@@ -1004,15 +1011,17 @@ RENDER.gfolha=()=>{
 /* folha do mês de quem é salário fixo/diária: situação de cada dia */
 function resumoFixo(f,mes){const t={comp:0,meio:0,falta:0,sem:0,dias:0},ini=f.criado||'';
   const linhas=diasDoMes(mes).map(dia=>{const p=ponto(dia,f.id),s=sitFixo(f,dia),au=!!s&&!(p&&p.sit),fut=dia>hoje();
-    if(s==='trab')t.comp++;else if(s==='meio')t.meio++;else if(s==='falta')t.falta++;else if(!fut&&dia>=ini&&dow(dia)!==0&&!feriado(dia))t.sem++;t.dias+=valDia(s);
-    const obsT=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',au?'automático':'',p&&p.obs||'',!s&&!fut&&dia>=ini&&dow(dia)!==0&&!feriado(dia)?'sem lançamento':''].filter(Boolean);
+    if(s==='trab')t.comp++;else if(s==='meio')t.meio++;else if(s==='falta'||s==='folgaD')t.falta++;else if(s==='folga');else if(!fut&&dia>=ini&&dow(dia)!==0&&!feriado(dia))t.sem++;t.dias+=valDia(s);
+    const obsT=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',s==='folgaD'?'desconta 1 dia (falta na semana)':'',p&&p.sit==='folga'&&e52(dia)?'sem descontar':'',au?'automático':'',p&&p.obs||'',!s&&!fut&&dia>=ini&&dow(dia)!==0&&!feriado(dia)?'sem lançamento':''].filter(Boolean);
     return {dia,p,s,au,obsTxt:obsT.join(' · '),obs:obsT.map(o=>o==='sem lançamento'?'<span class="neg">sem lançamento</span>':esc(o)).join(' · ')}});
   return {t,linhas}}
 function escolherDiaFixo(f,dia){const s=sitFixo(f,dia),au=sitAuto(f,dia),p0=ponto(dia,f.id);
   janela(`<h3>${esc(f.nome)} · ${SEMX[dow(dia)]} ${dB(dia)}</h3><div class="diaria escDia"><button class="dTrab ${s==='trab'?'sel':''}" data-q="trab">✓ Dia completo</button><button class="dMeio ${s==='meio'?'sel':''}" data-q="meio">½ Meio dia</button><button class="dFalta ${s==='falta'?'sel':''}" data-q="falta">✕ Faltou</button></div>
+    ${e52(dia)&&autoTrab(f)||s==='folga'||s==='folgaD'?`<div class="diaria escDia"><button class="dFolga ${s==='folga'?'sel':''}" data-q="${au==='folgaD'?'folgaSD':'folga'}">Folga (sem descontar)</button>${au==='folgaD'||s==='folgaD'?`<button class="dFalta ${s==='folgaD'?'sel':''}" data-q="folgaD">✕ Folga descontada</button>`:''}</div>
+    ${s==='folgaD'?'<p class="note">Houve falta nesta semana, por isso esta folga desconta 1 dia. Para não descontar, toque em "Folga (sem descontar)".</p>':''}`:''}
     ${p0&&p0.sit?`<p class="note">${au?'Limpar volta para o automático ('+SITN[au]+').':'Limpar deixa o dia sem lançamento.'}</p>`:''}<div class="jBtns">${p0&&p0.sit?'<button class="vermelho" data-q="">Limpar</button>':''}<button data-q="c">Cancelar</button></div>`,
     (j,fechar)=>j.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const v=b.dataset.q;if(v==='c'){fechar();return}
-      const p=Object.assign({id:dia+'|'+f.id,data:dia,func:f.id},p0||{});delete p.del;p.sit=v===au?'':v;delete p.ent;delete p.sai;delete p.almI;delete p.almF;if(!p.sit&&!p.obs)p.del=true;salvarReg('pontos',p);fechar();render()}))}
+      const p=Object.assign({id:dia+'|'+f.id,data:dia,func:f.id},p0||{});delete p.del;p.sit=v==='folgaSD'?'folga':v===au?'':v;delete p.ent;delete p.sai;delete p.almI;delete p.almF;if(!p.sit&&!p.obs)p.del=true;salvarReg('pontos',p);fechar();render()}))}
 const quadroTotais=t=>`<div class="resumo"><div><small>Dias trabalhados</small><b>${t.dias}</b></div><div><small>Faltas</small><b class="${t.faltas?'neg':''}">${t.faltas}</b></div><div><small>Sem lançamento</small><b class="${t.semReg?'neg':''}">${t.semReg}</b></div>
   <div><small>Horas trabalhadas</small><b>${hm(t.trab)}</b></div><div><small>Horas extras</small><b class="pos">${hm(t.heU+t.heE)}</b></div>
   <div><small>Horas a menos</small><b class="${t.menos?'neg':''}">${hm(t.menos)}</b></div><div><small>Saldo do mês</small><b class="${clsS(t.saldo)}">${hmS(t.saldo)}</b></div></div>`;
@@ -1037,7 +1046,7 @@ const relFiltro=f=>RE.fazendas.has(fz(f))&&RE.setores.has(st(f));
 const relFOps=()=>funcs().filter(relFiltro).map(f=>[f.id,nomeFz(f)]);
 /* salário fixo/diária: dias previstos (seg–sex 1, sábado ½, sem domingo e feriado, até hoje) × dias trabalhados */
 function diasFixo(f,mes){const ini=autoTrab(f)?(f.autoIni||AUTO_INI0):inicioFunc(f.id),t={prev:0,dias:0,comp:0,meio:0,faltas:0,mais:0,menos:0,saldo:0};
-  diasDoMes(mes).forEach(d=>{const s=sitFixo(f,d),pv=d<=hoje()&&d>=ini&&dow(d)!==0&&!feriado(d)?(dow(d)===6?0.5:1):0,v=valDia(s);
+  diasDoMes(mes).forEach(d=>{const s=sitFixo(f,d),pv=d<=hoje()&&d>=ini?prevDia(d):0,v=valDia(s);
     t.prev+=pv;t.dias+=v;if(s==='trab')t.comp++;if(s==='meio')t.meio++;if(s==='falta')t.faltas++;const df=v-pv;if(df>0)t.mais+=df;else t.menos-=df});
   t.saldo=t.dias-t.prev;return t}
 const totF=LF=>{const T={prev:0,dias:0,faltas:0,mais:0,menos:0,saldo:0};LF.forEach(({t})=>Object.keys(T).forEach(k=>T[k]+=t[k]));return T};
@@ -1357,7 +1366,7 @@ function acertoDiarista(f,mes){const DM=diasDoMes(mes),ult=DM.slice(-1)[0];if((f
   return {f,mes,t,sal:vd,vh:vd/8,antes:0,desc:0,dias:n,usaDSR:false,dsr:0,ferPerd:0,salMes:vd*n,heMes:mp?t.heU+t.heE:0,fechado:!mp,diarista:true}}
 function acertoBase(f,mes){if(diarista(f))return acertoDiarista(f,mes);if(!marcaPonto(f)){const DM=diasDoMes(mes),ult=DM.slice(-1)[0];if((f.criado||'')>ult)return null;const sal=f.sal||0,fal=DM.reduce((a,d)=>a+descDia(sitFixo(f,d),d),0),t={faltas:fal,dsr:0,ferPerd:0,heU:0,heE:0,menos:0,dias:0,ini:mes+'-01'},base=Math.max(0,30-fal);
     /* dia a mais (domingo, feriado, sábado completo): paga salário ÷ 30 por dia (meio dia = ½) */
-    const extra=DM.reduce((a,d)=>a+Math.max(0,valDia(sitFixo(f,d))-(dow(d)===0||feriado(d)?0:dow(d)===6?0.5:1)),0),dias=base+extra;
+    const extra=DM.reduce((a,d)=>a+Math.max(0,valDia(sitFixo(f,d))-prevDia(d)),0),dias=base+extra;
     return {f,mes,t,sal,vh:sal/horasMes(mes),antes:0,desc:fal,extraD:extra,dias,usaDSR:false,dsr:0,ferPerd:0,salMes:sal/30*dias,heMes:0,fechado:true}}
   const t=resumoMes(f.id,mes),sal=f.sal||0,vh=sal/horasMes(mes),ini=t.ini,d1=mes+'-01',ult=diasDoMes(mes).slice(-1)[0];
   if(ini>ult)return null;
@@ -1416,11 +1425,11 @@ function acPintaFolhas(){const M={};linhasAc().forEach(x=>M[x.f.id]=x);document.
 /* dias do mês do salário fixo/diária: toque no dia troca Dia completo → Meio dia → Faltou → sem lançamento (ou automático) */
 function gradeDias(f,mes,ed){const DM=diasDoMes(mes),c0=dow(DM[0]),cel=[];for(let i=0;i<c0;i++)cel.push('<span></span>');
   let tc=0,tm=0,tf=0;
-  DM.forEach(d=>{const s=sitFixo(f,d),p=ponto(d,f.id),au=s&&!(p&&p.sit);if(s==='trab')tc++;if(s==='meio')tm++;if(s==='falta')tf++;
-    cel.push(`<button type="button" class="gd gd-${s||'nada'}${au?' gdAuto':''}${feriado(d)?' gdFer':''}" ${ed?`data-j="gDia" data-d="${d}"`:'disabled'}><b>${+d.slice(8)}</b><small>${s==='trab'?'✓':s==='meio'?'½':s==='falta'?'✕':'—'}</small></button>`)});
+  DM.forEach(d=>{const s=sitFixo(f,d),p=ponto(d,f.id),au=s&&!(p&&p.sit);if(s==='trab')tc++;if(s==='meio')tm++;if(s==='falta'||s==='folgaD')tf++;
+    cel.push(`<button type="button" class="gd gd-${s||'nada'}${au?' gdAuto':''}${feriado(d)?' gdFer':''}" ${ed?`data-j="gDia" data-d="${d}"`:'disabled'}><b>${+d.slice(8)}</b><small>${s==='trab'?'✓':s==='meio'?'½':s==='falta'?'✕':s==='folga'?'F':s==='folgaD'?'F✕':'—'}</small></button>`)});
   return `<div class="quadro"><span class="rot">Dias do mês</span><div class="gdSem">${['D','S','T','Q','Q','S','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="gdGrade">${cel.join('')}</div>
-    <p class="note" style="margin:4px 0 0">✓ Dia completo: ${tc} · ½ Meio dia: ${tm} · ✕ Faltou: ${tf}${autoTrab(f)?' · dias em cor clara são automáticos':''}${ed?'. Toque no dia para alterar.':''}</p></div>`}
-function trocaDiaFixo(f,d){const au=sitAuto(f,d),ord=au?['trab','meio','falta']:['trab','meio','falta',''],cur=sitFixo(f,d);let nv=ord[(ord.indexOf(cur)+1)%ord.length];if(nv===au)nv='';
+    <p class="note" style="margin:4px 0 0">✓ Dia completo: ${tc} · ½ Meio dia: ${tm} · ✕ Faltou: ${tf}${DM.some(d=>e52(d))&&autoTrab(f)?' · F folga · F✕ folga descontada':''}${autoTrab(f)?' · dias em cor clara são automáticos':''}${ed?'. Toque no dia para alterar.':''}</p></div>`}
+function trocaDiaFixo(f,d){const au=sitAuto(f,d),ord=e52(d)&&autoTrab(f)?['trab','meio','falta','folga']:au?['trab','meio','falta']:['trab','meio','falta',''],cur=sitFixo(f,d);let nv=ord[(ord.indexOf(cur==='folgaD'?'falta':cur)+1)%ord.length];if(nv===au)nv='';
   const p=Object.assign({id:d+'|'+f.id,data:d,func:f.id},ponto(d,f.id)||{});delete p.del;p.sit=nv;delete p.ent;delete p.sai;delete p.almI;delete p.almF;if(!p.sit&&!p.obs)p.del=true;salvarReg('pontos',p)}
 function verAcerto(fid){const f=db.funcs[fid];if(!acertoDe(f,AC.mes))return;const r0=acRec(AC.mes,fid);
   const R=Object.assign({id:'acerto-'+AC.mes+'|'+fid,tipo:'acerto',mes:AC.mes,func:fid,horas:(db.funcs[fid]&&db.funcs[fid].bancoIniMes)?'banco':'pagar',salModo:'total',dataPag:hoje(),forma:'pix',valorPago:null,obs:''},r0||{});

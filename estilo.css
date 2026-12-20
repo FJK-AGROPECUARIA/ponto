@@ -641,3 +641,9 @@ body.soVer .tDia [data-a="hora"],body.soVer .tDia .sitTag{pointer-events:none}
 .chFaz{display:flex!important;flex-wrap:wrap;gap:6px}
 .chFaz button{flex:1 1 auto;width:auto;min-width:0;white-space:nowrap;font-size:.8em;padding:8px 12px;border-radius:999px}
 .jCompacta .chFaz button,.chFaz button{padding:8px 6px!important;font-size:.74em!important;letter-spacing:0}
+
+/* v301: folga da escala 5x2 (salário fixo automático) */
+.diaria .dFolga.sel,.escDia .dFolga.sel{background:#546e7a;border-color:#546e7a;color:#fff}.diaria .dFolga.selD{background:#c62828;border-color:#c62828;color:#fff}
+.gd-folga{background:#546e7a;border-color:#546e7a;color:#fff}.gd-folgaD{background:#fff;border-color:#c62828;color:#c62828}
+.sf-folga{background:#546e7a}.sf-folgaD{background:#c62828}
+.escDia button{white-space:normal;line-height:1.1;padding:2px 3px}
