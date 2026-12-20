@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='306';
+const VERSAO='307';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -143,10 +143,10 @@ const ativos=()=>funcs().filter(f=>f.ativo!==false);
 /* marca ponto (padrão) ou salário fechado: sem ponto, sem horas e sem falta; na folha mensal entra só o salário fixo */
 const marcaPonto=f=>!!f&&f.ponto!==false;
 /* salário fechado: no Registro marca só o dia (Dia completo / Meio dia / Faltou); falta desconta o dia na folha mensal */
-/* "marcar trabalhado automaticamente" (cadastro do funcionário; padrão ligado na Fazenda JK): dia sem lançamento conta como trabalhado —
+/* "marcar trabalhado automaticamente" (cadastro do funcionário; padrão ligado na Fazenda JK e na Jurema): dia sem lançamento conta como trabalhado —
    segunda a sexta dia completo, sábado meio dia; domingo e feriado não. Vale a partir de 01/11/2026 (ou do mês em que foi ligado). */
 const AUTO_INI0='2026-11-01';
-const autoLig=f=>!!f&&(f.autoTrab!=null?f.autoTrab===true:/\bJK\b/i.test(f.fazenda||''));
+const autoLig=f=>!!f&&(f.autoTrab!=null?f.autoTrab===true:/\bJK\b|JUREMA/i.test(String(f.fazenda||'').normalize('NFD').replace(/[\u0300-\u036f]/g,''))); // v307: padrão ligado na Fazenda JK e na Jurema
 const autoTrab=f=>!marcaPonto(f)&&autoLig(f);
 function sitAuto(f,d){if(!autoTrab(f)||d>hoje()||d<(f.autoIni||AUTO_INI0)||feriado(d))return '';
   if(e52(d)){const w=dow(d);return w!==0&&w!==6?'trab':folgaDesc(f,d)?'folgaD':'folga'} // v301: a partir de 21/12 sábado e domingo = folga (dia inteiro)
