@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='299';
+const VERSAO='300';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -312,7 +312,7 @@ function foSemana(t,dia,i,n,fid){if(dow(dia)!==0&&i!==n-1)return '';const ini=so
 function calc(p,dia,fid){
   const c=cfgF(fid||(p&&p.func),dia||(p&&p.data)),E=escDe(fid||(p&&p.func));let jor=E?0:jornada(dia,c),esp=E?false:especial(dia);
   const r={jor,esp,trab:0,alm:0,saldo:null,heU:0,heE:0,menos:0,vazio:false,inc:false,falta:false,abono:false};
-  if(!p||(!p.ent&&!p.sai&&!p.sit)){r.vazio=true;if(e52(dia)&&!E&&fid&&folga52(fid,dia))r.jor=0;return r} // 5x2: dia sem ponto = folga (até 2 na semana)
+  if(!p||(!p.ent&&!p.sai&&!p.sit)){r.vazio=true;if(e52(dia)&&!E&&fid){if(folga52(fid,dia))r.jor=0;else r.folgaExtra=true}return r} // 5x2: dia sem ponto = folga (até 2 na semana)
   if(p.sit==='feriado'){jor=0;esp=true;r.jor=0;r.esp=true}
   if(p.sit==='falta'){r.falta=true;return r} // falta desconta 1 dia inteiro do salário (no acerto), não horas
   if(p.sit==='folgab'&&!(p.ent&&p.sai)){r.abono=true;r.folgaB=true;r.menos=jor;r.saldo=-jor;return r} // folga tirada do banco de horas: debita a jornada do dia
@@ -343,7 +343,7 @@ function resumoMes(fid,mes){
   diasDoMes(mes).forEach(dia=>{const p=ponto(dia,fid),r=calc(p,dia,fid);t.linhas.push({dia,p,r});
     r.antes=dia<ini&&r.vazio;if(dia>hj||r.antes)return;
     t.jor+=r.vazio?0:r.jor;
-    if(r.vazio){if(r.jor>0){if(faltaAuto(dia,fid)){if(fB){t.abono++;t.menos+=r.jor;t.saldo-=r.jor;r.autoF=true;r.faltaB=true}else{t.faltas++;r.autoF=true;sem.add(somaDias(dia,-dow(dia)))}}else t.semReg++}return}
+    if(r.vazio){if(r.jor>0){if(faltaAuto(dia,fid)){if(fB&&!r.folgaExtra){ /* v300: 3ª folga da semana na 5x2 sempre desconta o dia */t.abono++;t.menos+=r.jor;t.saldo-=r.jor;r.autoF=true;r.faltaB=true}else{t.faltas++;r.autoF=true;sem.add(somaDias(dia,-dow(dia)))}}else t.semReg++}return}
     if(r.inc){t.inc++;return}
     if(r.falta&&fB){r.faltaB=true;t.abono++;t.menos+=r.jor;t.saldo-=r.jor;return}
     if(r.falta){t.faltas++;sem.add(somaDias(dia,-dow(dia)))}else if(r.abono)t.abono++;else t.dias++;
@@ -812,7 +812,7 @@ function telaDia(){
     const sit=p&&p.sit&&!(p.ent&&p.sai);
     linhas.push(`<tr class="${r.vazio?'semReg ':''}${r.vazio||r.inc||r.conf?'lnPend':'lnOk'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}${p&&p.obs?obsIc(p.obs):''}${f.ativo===false?'<small>(inativo)</small>':''}</td>
       ${sit?`<td colspan="4"><span class="sitTag sit-${p.sit}" data-a="func" data-f="${f.id}">${SITN[p.sit].toUpperCase()}</span></td>`:autoF?`<td colspan="4"><button class="sitTag sit-falta" style="width:100%;border:0" data-tec="1" data-a="hora" data-f="${f.id}" data-k="ent" data-i="${i}" title="Falta automática (nenhuma batida no dia). Toque para lançar a entrada">FALTA</button></td>`:cel('ent')+cel('almI')+cel('almF')+cel('sai')}
-      <td class="c ${clsS(r.saldo)}">${r.saldo==null?(r.inc?'<small style="color:var(--warn)">falta saída</small>':autoF?(f.faltaBanco?'<small class="neg" style="white-space:normal;line-height:1.1;display:inline-block"><b>banco<br>de horas</b></small>':'<small class="neg"><b>−1 dia</b></small>'):r.falta?(f.faltaBanco?'<small class="neg">banco de horas</small>':'<small class="neg">−1 dia</small>'):''):r.conf?`<span class="conf" data-a="func" data-f="${f.id}">⚠ ${hmS(r.saldo)}</span>`:hmS(r.saldo)}</td></tr>`)});
+      <td class="c ${clsS(r.saldo)}">${r.saldo==null?(r.inc?'<small style="color:var(--warn)">falta saída</small>':autoF?(f.faltaBanco&&!r.folgaExtra?'<small class="neg" style="white-space:normal;line-height:1.1;display:inline-block"><b>banco<br>de horas</b></small>':'<small class="neg"><b>−1 dia</b></small>'):r.falta?(f.faltaBanco?'<small class="neg">banco de horas</small>':'<small class="neg">−1 dia</small>'):''):r.conf?`<span class="conf" data-a="func" data-f="${f.id}">⚠ ${hmS(r.saldo)}</span>`:hmS(r.saldo)}</td></tr>`)});
   const minD=reg?somaDias(hoje(),-DIAS_VER):null,maxD=hoje();
   return `<section class="panel">
     <div class="filtros">${navData('d',dia,'Data',minD,maxD)}${fazendas().length>1?filtroHtml('fazenda','Local',txtMulti(D.fazendas,ops(locaisEm(D.setores)),'Local')):''}${filtroHtml('setor','Setor',txtMulti(D.setores,ops(setoresEm(D.fazendas)),'Setor'))}${filtroHtml('func','Funcionário',txtMulti(D.funcs,diaFOps(),'Funcionário'))}</div>
@@ -994,7 +994,7 @@ RENDER.gfolha=()=>{
     <div><div class="relCab">${esc(nomeComp(f))}<small>${f.cpf?'CPF '+esc(f.cpf)+' · ':''}Folha de ponto · ${mesPer(FO.mes)} · ${esc(fz(f))} · ${esc(st(f))}</small></div>
     <div class="tablebox"><table class="tFolha"><thead><tr><th class="c">Dia</th><th class="c">Entrada</th><th class="c">Alm.<br>início</th><th class="c">Alm.<br>fim</th><th class="c">Saída</th><th class="c">Trab.</th><th class="c">Extra</th><th>Obs.</th></tr></thead><tbody>
     ${t.linhas.map(({dia,p,r},iL,aL)=>{const c=cfgF(f.id,dia),sit=p&&p.sit,fut=dia>hoje();const al=(k,d)=>p&&p[k]?p[k]:(almPad(p)?`<span style="color:#9aa4ab;font-style:italic">${d}</span>`:'');
-      const obs=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',sit?SITN[sit]:'',p&&p.obs?obsIc(p.obs):'',!fut&&!r.antes&&r.vazio&&e52(dia)&&!escDe(f.id)&&!feriado(dia)&&!r.jor?'<span style="color:#8a949c">Folga (escala 5x2)</span>':!fut&&!r.antes&&r.vazio&&r.jor>0?(r.autoF?`<span class="neg"><b>Falta</b> (dia em branco)${r.faltaB?' · banco de horas':''}</span>`:'<span class="neg">sem lançamento</span>'):'',r.inc?'<span style="color:var(--warn)">falta horário</span>':'',r.conf?'<span style="color:var(--warn)">⚠ conferir almoço/saída</span>':''].filter(Boolean).join(' · ');
+      const obs=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',sit?SITN[sit]:'',p&&p.obs?obsIc(p.obs):'',!fut&&!r.antes&&r.vazio&&e52(dia)&&!escDe(f.id)&&!feriado(dia)&&!r.jor?'<span style="color:#8a949c">Folga (escala 5x2)</span>':!fut&&!r.antes&&r.vazio&&r.jor>0?(r.autoF?`<span class="neg"><b>Falta</b> ${r.folgaExtra?'(3ª folga da semana)':'(dia em branco)'}${r.faltaB?' · banco de horas':''}</span>`:'<span class="neg">sem lançamento</span>'):'',r.inc?'<span style="color:var(--warn)">falta horário</span>':'',r.conf?'<span style="color:var(--warn)">⚠ conferir almoço/saída</span>':''].filter(Boolean).join(' · ');
       const hb=(k,txt)=>edH&&!fut?`<button class="hc fHc${p&&p[k]?'':' vz'}" data-tec="1" data-a="fHora" data-f="${f.id}" data-k="${k}" data-d="${dia}">${txt||'—'}</button>`:txt;
       const cf=!fut&&(r.conf||r.inc);return `<tr class="${cf?'lnConf':''}" ${edH?'':`data-a="fDia" data-d="${dia}"`} style="${edH?'':'cursor:pointer;'}${especial(dia)&&!cf?'background:#f6f3fb':''}"><td class="c"><b>${dia.slice(8)}</b> <small>${SEM[dow(dia)]}</small>${edH&&!fut?`<button class="fEdQ" data-a="fDiaQ" data-d="${dia}" aria-label="Editar o dia">✏️</button>`:''}</td><td class="c">${hb('ent',p&&p.ent||'')}</td><td class="c">${hb('almI',al('almI',c.almI))}</td><td class="c">${hb('almF',al('almF',c.almF))}</td><td class="c">${hb('sai',p&&p.sai||'')}</td><td class="c">${r.vazio||r.inc||r.abono?'':hm(r.trab)}</td><td class="c ${clsS(r.saldo)}">${r.faltaB?`<span class="neg">${hmS(-r.jor)}</span><small class="neg" style="display:block;line-height:1">banco</small>`:r.falta||r.autoF?'<span class="neg">−1 dia</span>':r.saldo==null||r.abono?'':hmS(r.saldo)}</td><td class="obs">${obs}</td></tr>`+foSemana(t,dia,iL,aL.length,f.id)}).join('')}
     </tbody></table></div></div>
@@ -2067,7 +2067,7 @@ function exportarDia(tipo){const dia=D.dia,S=secoesDia();const tit=`Pontos do di
   enviarImg(tit,S,nome,tipo==='pdf')}
 function linhasFolha(fid,mes){const t=resumoMes(fid,mes);return {t,linhas:t.linhas.map(({dia,p,r})=>{const fut=dia>hoje(),c=cfgF(fid,dia);
   return [`${dia.slice(8)} ${SEM[dow(dia)]}`,p&&p.ent||'',p&&p.almI||(almPad(p)?'('+c.almI+')':''),p&&p.almF||(almPad(p)?'('+c.almF+')':''),p&&p.sai||'',r.vazio||r.inc||r.abono?'':hm(r.trab),r.faltaB?hmS(-r.jor):r.falta||r.autoF?'−1 dia':r.saldo==null||r.abono?'':hmS(r.saldo),
-    [feriado(dia)?'Feriado: '+feriado(dia).nome:'',p&&p.sit?SITN[p.sit]:'',r.faltaB?'banco de horas':'',p&&p.obs||'',!fut&&!r.antes&&r.vazio&&e52(dia)&&!escDe(fid)&&!feriado(dia)&&!r.jor?'Folga (escala 5x2)':!fut&&!r.antes&&r.vazio&&r.jor>0?(r.autoF?'Falta (dia em branco)':'sem lançamento'):''].filter(Boolean).join(' · ')]}),
+    [feriado(dia)?'Feriado: '+feriado(dia).nome:'',p&&p.sit?SITN[p.sit]:'',r.faltaB?'banco de horas':'',p&&p.obs||'',!fut&&!r.antes&&r.vazio&&e52(dia)&&!escDe(fid)&&!feriado(dia)&&!r.jor?'Folga (escala 5x2)':!fut&&!r.antes&&r.vazio&&r.jor>0?(r.autoF?(r.folgaExtra?'Falta (3ª folga da semana)':'Falta (dia em branco)'):'sem lançamento'):''].filter(Boolean).join(' · ')]}),
   cores:t.linhas.map(({r})=>[null,null,null,null,null,null,r.faltaB||r.falta||r.autoF?'#c62828':r.saldo>0?'#2e7d32':r.saldo<0?'#c62828':null,null])}}
 const COLS_FOLHA=[['Dia',95,'c'],['Entrada',88,'c'],['Alm. início',98,'c'],['Alm. fim',88,'c'],['Saída',85,'c'],['Trab.',78,'c'],['Extra',82,'c'],['Obs.',620,'l']];
 /* v196: totais em duas colunas (4 à esquerda, o resto à direita) para o relatório não ficar comprido */
