@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='297';
+const VERSAO='298';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -302,9 +302,12 @@ function poeHora(p,k,v){const alm=k==='almI'||k==='almF',o=k==='almI'?'almF':'al
   if(alm&&!v){p[k]='';if(p[o]==='-')p[o]='';return}               // Limpar: volta ao automático (almoço padrão)
   if(alm&&p[o]==='-')p[o]='';p[k]=v}
 /* v289: subtotal da semana (segunda a domingo) em Pontos do mês: horas trabalhadas, dias e saldo */
-function foSemana(t,dia,i,n){if(dow(dia)!==0&&i!==n-1)return '';const ini=somaDias(dia,-((dow(dia)+6)%7));let tr=0,sd=0,nd=0,mt=0;
-  t.linhas.forEach(({dia:d,r})=>{if(d<ini||d>dia||!r)return;if(e52(d)&&d<=hoje())mt+=r.jor||0;if(r.vazio)return;if(r.trab){tr+=r.trab;nd++}if(r.saldo)sd+=r.saldo});
-  return `<tr class="semTot"><td colspan="8">Semana ${dB(ini).slice(0,5)}–${dB(dia).slice(0,5)}: <b>${hm(tr)}</b> trabalhadas em ${nd} dia(s)${e52(dia)&&mt?` · meta ${hm(mt)}`:''} · saldo <b class="${sd<0?'neg':sd>0?'pos':''}">${hmS(sd)}</b></td></tr>`}
+function foSemana(t,dia,i,n,fid){if(dow(dia)!==0&&i!==n-1)return '';const ini=somaDias(dia,-((dow(dia)+6)%7)),fim=somaDias(ini,6);let tr=0,sd=0,nd=0,mt=0;
+  /* v298: a semana é sempre de segunda a domingo inteira, mesmo virando o mês (soma os dias do mês anterior e do seguinte) */
+  for(let d=ini;d<=fim;d=somaDias(d,1)){if(d>hoje())break;const r=fid?calc(ponto(d,fid),d,fid):((t.linhas.find(x=>x.dia===d)||{}).r);if(!r)continue;
+    if(e52(d))mt+=r.jor||0;if(r.vazio)continue;if(r.trab){tr+=r.trab;nd++}if(r.saldo)sd+=r.saldo}
+  const vira=mesDe(ini)!==mesDe(fim);
+  return `<tr class="semTot"><td colspan="8">Semana ${dB(ini).slice(0,5)}–${dB(fim).slice(0,5)}${vira?' (semana inteira, inclui o outro mês)':''}: <b>${hm(tr)}</b> trabalhadas em ${nd} dia(s)${e52(dia)&&mt?` · meta ${hm(mt)}`:''} · saldo <b class="${sd<0?'neg':sd>0?'pos':''}">${hmS(sd)}</b></td></tr>`}
 /* resultado de um funcionário num dia */
 function calc(p,dia,fid){
   const c=cfgF(fid||(p&&p.func),dia||(p&&p.data)),E=escDe(fid||(p&&p.func));let jor=E?0:jornada(dia,c),esp=E?false:especial(dia);
@@ -989,7 +992,7 @@ RENDER.gfolha=()=>{
     ${t.linhas.map(({dia,p,r},iL,aL)=>{const c=cfgF(f.id,dia),sit=p&&p.sit,fut=dia>hoje();const al=(k,d)=>p&&p[k]?p[k]:(almPad(p)?`<span style="color:#9aa4ab;font-style:italic">${d}</span>`:'');
       const obs=[feriado(dia)?'Feriado: '+feriado(dia).nome:'',sit?SITN[sit]:'',p&&p.obs?obsIc(p.obs):'',!fut&&!r.antes&&r.vazio&&e52(dia)&&!escDe(f.id)&&!feriado(dia)&&!r.jor?'<span style="color:#8a949c">Folga (escala 5x2)</span>':!fut&&!r.antes&&r.vazio&&r.jor>0?(r.autoF?`<span class="neg"><b>Falta</b> (dia em branco)${r.faltaB?' · banco de horas':''}</span>`:'<span class="neg">sem lançamento</span>'):'',r.inc?'<span style="color:var(--warn)">falta horário</span>':'',r.conf?'<span style="color:var(--warn)">⚠ conferir almoço/saída</span>':''].filter(Boolean).join(' · ');
       const hb=(k,txt)=>edH&&!fut?`<button class="hc fHc${p&&p[k]?'':' vz'}" data-tec="1" data-a="fHora" data-f="${f.id}" data-k="${k}" data-d="${dia}">${txt||'—'}</button>`:txt;
-      const cf=!fut&&(r.conf||r.inc);return `<tr class="${cf?'lnConf':''}" ${edH?'':`data-a="fDia" data-d="${dia}"`} style="${edH?'':'cursor:pointer;'}${especial(dia)&&!cf?'background:#f6f3fb':''}"><td class="c"><b>${dia.slice(8)}</b> <small>${SEM[dow(dia)]}</small>${edH&&!fut?`<button class="fEdQ" data-a="fDiaQ" data-d="${dia}" aria-label="Editar o dia">✏️</button>`:''}</td><td class="c">${hb('ent',p&&p.ent||'')}</td><td class="c">${hb('almI',al('almI',c.almI))}</td><td class="c">${hb('almF',al('almF',c.almF))}</td><td class="c">${hb('sai',p&&p.sai||'')}</td><td class="c">${r.vazio||r.inc||r.abono?'':hm(r.trab)}</td><td class="c ${clsS(r.saldo)}">${r.faltaB?`<span class="neg">${hmS(-r.jor)}</span><small class="neg" style="display:block;line-height:1">banco</small>`:r.falta||r.autoF?'<span class="neg">−1 dia</span>':r.saldo==null||r.abono?'':hmS(r.saldo)}</td><td class="obs">${obs}</td></tr>`+foSemana(t,dia,iL,aL.length)}).join('')}
+      const cf=!fut&&(r.conf||r.inc);return `<tr class="${cf?'lnConf':''}" ${edH?'':`data-a="fDia" data-d="${dia}"`} style="${edH?'':'cursor:pointer;'}${especial(dia)&&!cf?'background:#f6f3fb':''}"><td class="c"><b>${dia.slice(8)}</b> <small>${SEM[dow(dia)]}</small>${edH&&!fut?`<button class="fEdQ" data-a="fDiaQ" data-d="${dia}" aria-label="Editar o dia">✏️</button>`:''}</td><td class="c">${hb('ent',p&&p.ent||'')}</td><td class="c">${hb('almI',al('almI',c.almI))}</td><td class="c">${hb('almF',al('almF',c.almF))}</td><td class="c">${hb('sai',p&&p.sai||'')}</td><td class="c">${r.vazio||r.inc||r.abono?'':hm(r.trab)}</td><td class="c ${clsS(r.saldo)}">${r.faltaB?`<span class="neg">${hmS(-r.jor)}</span><small class="neg" style="display:block;line-height:1">banco</small>`:r.falta||r.autoF?'<span class="neg">−1 dia</span>':r.saldo==null||r.abono?'':hmS(r.saldo)}</td><td class="obs">${obs}</td></tr>`+foSemana(t,dia,iL,aL.length,f.id)}).join('')}
     </tbody></table></div></div>
     ${quadroTotais(t)}
     <p class="note">${edH?'Toque no horário para alterar ou em ✏️ para abrir o dia completo (situação, horários e observação).':'Toque em ✏️ Editar os dias para alterar.'}</p></section>`;
