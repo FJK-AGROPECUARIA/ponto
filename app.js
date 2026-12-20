@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='305';
+const VERSAO='306';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -345,7 +345,8 @@ function calc(p,dia,fid){
 }
 /* resumo do mês de um funcionário */
 /* início do controle do funcionário: data do cadastro ou o primeiro registro, o que vier antes */
-function inicioFunc(fid){const f=db.funcs[fid]||{};let i=f.criado||'9999';for(const p of Object.values(db.pontos))if(p.func===fid&&!p.del&&p.data<i)i=p.data;return i}
+function inicioFunc(fid){const f=db.funcs[fid]||{};if(f.iniFix)return f.iniFix; // v306: início fixo da folha (ignora lançamentos anteriores)
+  let i=f.criado||'9999';for(const p of Object.values(db.pontos))if(p.func===fid&&!p.del&&p.data<i)i=p.data;return i}
 /* dia útil passado com tudo em branco (sem entrada, saída, almoço e situação) conta como falta (Configurações › Horários) */
 const HORA_FALTA=18; // às 18h do próprio dia
 const faltaAuto=(dia,fid)=>cfg().brancoFalta!==false&&(escDe(fid)?(dia<somaDias(hoje(),-1)||(dia===somaDias(hoje(),-1)&&new Date().getHours()>=12)):(dia<hoje()||(dia===hoje()&&new Date().getHours()>=HORA_FALTA)));
@@ -513,6 +514,9 @@ function quitaAte1020(){try{if(perfil!=='gest'||!db.funcs)return;const fid='mx63
       R.obs=R.obs||'SALÁRIO PAGO · HORAS EXTRAS NO BANCO PARA ACERTAR';R.descDSR=false;const x=aplicaRec(acertoDe(f,m),R);R.valorPago=Math.round(x.receber*100)/100>0?Math.round(x.receber*100)/100:null;if(x.inss||x.irrf){R.inssV=x.inss;R.irrfV=x.irrf;R.inssBase=x.inssBase}
       if(!R.valorPago)R.pagoSt=true;salvarReg('cad',R)}}m=somaMes(m,1)}}catch(e){console.error(e)}}
 setInterval(quitaAte1020,9000);
+/* v306: pedido em 20/12/2026 — a folha do funcionário mx1ppcmo8d93k começa só em dezembro/2026 (sai da folha de novembro) */
+function iniDez1220(){try{if(perfil!=='gest')return;const f=db.funcs['mx1ppcmo8d93k'];if(!f||f.iniFix)return;salvarReg('funcs',Object.assign({},f,{iniFix:'2026-12-01',criado:'2026-12-01'}))}catch(e){}}
+setInterval(iniDez1220,9500);
 
 const ocupadoJan=()=>!!document.querySelector('.teclado,.fundo,.senhaFundo,.lista,.txInline input,.txIn')||document.documentElement.classList.contains('txOn');
 const ocupadoP=()=>tela==='pess'?ocupadoJan():ocupado();
@@ -690,9 +694,9 @@ function abrirLista(op){
   const ja=op.alvo.querySelector('.lista');document.querySelectorAll('.lista:not(.fixa)').forEach(x=>x.remove());if(ja)return; // tocar de novo fecha
   fecharTec();
   const l=document.createElement('div');l.className='lista';op.alvo.appendChild(l);
-  let busca='';
+  let busca='',mexeu=false;
   /* v156: ✓ da busca aplica: na lista de marcar vários fica só o que foi encontrado; na de um só, se achou um, escolhe; e fecha a lista para ver o resultado */
-  const aplicaBusca=()=>{const q=nrmL(busca);if(q){const vis=op.ops.filter(o=>nrmL(o[1]).includes(q)).map(o=>o[0]);if(op.multi){if(vis.length){sel.clear();vis.forEach(v=>sel.add(v));l.remove();op.muda(sel);return}}else if(vis.length===1){l.remove();op.muda(vis[0]);return}}l.remove()};
+  const aplicaBusca=()=>{const q=nrmL(busca);if(op.multi&&mexeu){l.remove();return} /* v306: marcou/desmarcou depois de procurar: o ✓ só fecha e mantém o que foi marcado */if(q){const vis=op.ops.filter(o=>nrmL(o[1]).includes(q)).map(o=>o[0]);if(op.multi){if(vis.length){sel.clear();vis.forEach(v=>sel.add(v));l.remove();op.muda(sel);return}}else if(vis.length===1){l.remove();op.muda(vis[0]);return}}l.remove()};
   const sel=op.multi?new Set(op.sel):op.sel;const nrmL=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   l.innerHTML=`${op.ops.length>6?`<div class="lsBuscaBox"><input type="text" class="lsBusca" data-ls="buscaIn" placeholder="🔍 Digite para procurar" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button class="lsX" data-ls="bX" aria-label="Limpar">✕</button><button class="lsOk" data-ls="bOk" aria-label="OK">✓</button></div>`:''}
     ${op.multi&&op.ops.length>1?`<div class="lsTodos"><button class="on" data-ls="todos">Marcar todos</button><button class="off" data-ls="nenhum">Desmarcar todos</button></div>`:''}<div class="lsOps"></div>`;
@@ -701,7 +705,7 @@ function abrirLista(op){
     if(q.right>vw-8){l.style.setProperty('left',(l.offsetLeft-(q.right-(vw-8)))+'px','important');l.style.setProperty('right','auto','important')}const q2=l.getBoundingClientRect();if(q2.left<8){l.style.setProperty('left',(l.offsetLeft+(8-q2.left))+'px','important');l.style.setProperty('right','auto','important')}};
   const des=()=>{const q=nrmL(busca);const os=op.ops.filter(o=>!q||nrmL(o[1]).includes(q));
     l.querySelector('.lsOps').innerHTML=os.map(o=>{const s=op.multi?sel.has(o[0]):sel===o[0];return `<button class="lsOp ${s?'sel':''}" data-ls="op" data-v="${esc(o[0])}">${op.multi?`<span class="ck">${s?'✓':''}</span>`:''}${esc(o[1])}</button>`}).join('')||'<p class="note" style="padding:6px">Nada encontrado</p>';fitL()};
-  {const bi=l.querySelector('[data-ls=buscaIn]');if(bi){bi.oninput=()=>{busca=bi.value;des()};bi.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();aplicaBusca()}};
+  {const bi=l.querySelector('[data-ls=buscaIn]');if(bi){bi.oninput=()=>{busca=bi.value;mexeu=false;des()};bi.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();aplicaBusca()}};
     l.querySelectorAll('.lsX,.lsOk').forEach(x=>x.addEventListener('pointerdown',ev=>ev.preventDefault()));l.addEventListener('mousedown',ev=>{if(document.activeElement===bi&&ev.target.closest('.lsOp,.lsTodos button'))ev.preventDefault()})}}
   des();
   const r=op.alvo.getBoundingClientRect(),abaixo=window.innerHeight-r.bottom,acima=r.top;
@@ -710,9 +714,9 @@ function abrirLista(op){
     if(k==='buscaIn')return;
     if(k==='bX'){const bi=l.querySelector('[data-ls=buscaIn]');bi.value='';busca='';des();bi.blur();return}
     if(k==='bOk'){aplicaBusca();return}
-    if(k==='todos'){op.ops.forEach(o=>sel.add(o[0]));op.muda(sel);des();return}
-    if(k==='nenhum'){sel.clear();op.muda(sel);des();return}
-    if(k==='op'){const v=b.dataset.v;if(op.multi){sel.has(v)?sel.delete(v):sel.add(v);op.muda(sel);des()}else{l.remove();op.muda(v)}}});
+    if(k==='todos'){op.ops.forEach(o=>sel.add(o[0]));mexeu=true;op.muda(sel);des();return}
+    if(k==='nenhum'){sel.clear();mexeu=true;op.muda(sel);des();return}
+    if(k==='op'){const v=b.dataset.v;if(op.multi){sel.has(v)?sel.delete(v):sel.add(v);mexeu=true;op.muda(sel);des()}else{l.remove();op.muda(v)}}});
 }
 document.addEventListener('pointerdown',e=>{if(e.target.closest('.lista')||e.target.closest('.teclado')||e.target.closest('.fCaixa'))return;document.querySelectorAll('.lista:not(.fixa)').forEach(x=>x.remove())},true);
 /* filtro no padrão Tratos: nome, setas ◀ ▶ e caixa */
@@ -1411,7 +1415,7 @@ function aplicaRec(x,R){x.rec=R;x.salModo=R.salModo==='parcial'?'parcial':'total
   x.difPag=x.pago&&R.difDest!=='nao'?Math.round((x.receber-x.valorPagoEf)*100)/100:0;x.passaProx=Math.round((x.pago?x.salResto+x.difPag:x.receber+x.salResto)*100)/100;/* folha não paga: o saldo todo passa para a folha do mês seguinte */return x}
 /* o que passa do mês anterior: folha não paga (saldo todo), ou salário pago em parte + diferença do pagamento (pagou menos = crédito; pagou mais = adiantamento) */
 function saldoAntDe(f,mes){const p=somaMes(mes,-1);if(p<mesDe(inicioFunc(f.id)))return 0;const x=acertoDe(f,p);return x?x.passaProx:0}
-function acertoDe(f,mes){const x=acertoBase(f,mes);if(!x)return null;
+function acertoDe(f,mes){if(f&&f.iniFix&&mes<mesDe(f.iniFix))return null;const x=acertoBase(f,mes);if(!x)return null;
   x.bancoAnt=bancoAnt(f,mes);x.he=x.heMes+x.bancoAnt;x.vales=valesDe(f.id,mes).reduce((s,v)=>s+(v.valor||0),0);x.saldoAnt=saldoAntDe(f,mes);
   return aplicaRec(x,acRec(mes,f.id)||{})}
 const AC_SITS=[['apagar','À pagar'],['pago','Pago'],['pend','Pendente']];
