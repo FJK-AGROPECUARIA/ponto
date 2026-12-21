@@ -647,3 +647,6 @@ body.soVer .tDia [data-a="hora"],body.soVer .tDia .sitTag{pointer-events:none}
 .gd-folga{background:#546e7a;border-color:#546e7a;color:#fff}.gd-folgaD{background:#fff;border-color:#c62828;color:#c62828}
 .sf-folga{background:#546e7a}.sf-folgaD{background:#c62828}
 .escDia button{white-space:normal;line-height:1.1;padding:2px 3px}
+
+/* v308: ícone de atualizar em desenho (alguns tablets não têm o símbolo ⟳ na fonte) */
+.icRec{width:1em;height:1em;vertical-align:-.15em;display:inline-block}.atualizarBtn .icRec{width:26px;height:26px;display:block}
