@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='310';
+const VERSAO='311';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -514,6 +514,12 @@ function quitaAte1020(){try{if(perfil!=='gest'||!db.funcs)return;const fid='mx63
       R.obs=R.obs||'SALÁRIO PAGO · HORAS EXTRAS NO BANCO PARA ACERTAR';R.descDSR=false;const x=aplicaRec(acertoDe(f,m),R);R.valorPago=Math.round(x.receber*100)/100>0?Math.round(x.receber*100)/100:null;if(x.inss||x.irrf){R.inssV=x.inss;R.irrfV=x.irrf;R.inssBase=x.inssBase}
       if(!R.valorPago)R.pagoSt=true;salvarReg('cad',R)}}m=somaMes(m,1)}}catch(e){console.error(e)}}
 setInterval(quitaAte1020,9000);
+/* v311: pedido em 22/12/2026 — novembro/2026 do funcionário mx63hjdac2c9fd sem pontos: lança o horário padrão da época
+   (segunda a sexta 08:00–12:00 e 14:00–18:00; sábado 08:00–12:00; domingo e feriado sem lançamento). Só preenche dias vazios. */
+function pontoNov1222(){try{if(perfil!=='gest'||!db.funcs)return;const fid='mx63hjdac2c9fd';if(!db.funcs[fid])return;
+  for(let d='2026-11-01';d<='2026-11-30';d=somaDias(d,1)){const w=dow(d);if(w===0||feriado(d))continue;const id=d+'|'+fid,p0=db.pontos[id];if(p0&&!p0.del)continue;
+    const p={id,data:d,func:fid,ent:'08:00',sai:w===6?'12:00':'18:00',obs:'HORÁRIO PADRÃO LANÇADO PELO ADMINISTRADOR (NOVEMBRO SEM REGISTRO)'};if(w!==6){p.almI='12:00';p.almF='14:00'}salvarReg('pontos',p)}}catch(e){console.error(e)}}
+setInterval(pontoNov1222,10000);
 /* v306: pedido em 20/12/2026 — a folha do funcionário mx1ppcmo8d93k começa só em dezembro/2026 (sai da folha de novembro) */
 function iniDez1220(){try{if(perfil!=='gest')return;const f=db.funcs['mx1ppcmo8d93k'];if(!f||f.iniFix)return;salvarReg('funcs',Object.assign({},f,{iniFix:'2026-12-01',criado:'2026-12-01'}))}catch(e){}}
 setInterval(iniDez1220,9500);
