@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='311';
+const VERSAO='312';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -700,12 +700,12 @@ function abrirLista(op){
   const ja=op.alvo.querySelector('.lista');document.querySelectorAll('.lista:not(.fixa)').forEach(x=>x.remove());if(ja)return; // tocar de novo fecha
   fecharTec();
   const l=document.createElement('div');l.className='lista';op.alvo.appendChild(l);
-  let busca='',mexeu=false;
+  let busca='',mexeu=false;const orig=op.multi?[...op.sel]:null; // v312: ✕ ao lado de Desmarcar todos desfaz o que foi mudado
   /* v156: ✓ da busca aplica: na lista de marcar vários fica só o que foi encontrado; na de um só, se achou um, escolhe; e fecha a lista para ver o resultado */
   const aplicaBusca=()=>{const q=nrmL(busca);if(op.multi&&mexeu){l.remove();return} /* v306: marcou/desmarcou depois de procurar: o ✓ só fecha e mantém o que foi marcado */if(q){const vis=op.ops.filter(o=>nrmL(o[1]).includes(q)).map(o=>o[0]);if(op.multi){if(vis.length){sel.clear();vis.forEach(v=>sel.add(v));l.remove();op.muda(sel);return}}else if(vis.length===1){l.remove();op.muda(vis[0]);return}}l.remove()};
   const sel=op.multi?new Set(op.sel):op.sel;const nrmL=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   l.innerHTML=`${op.ops.length>6?`<div class="lsBuscaBox"><input type="text" class="lsBusca" data-ls="buscaIn" placeholder="🔍 Digite para procurar" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button class="lsX" data-ls="bX" aria-label="Limpar">✕</button><button class="lsOk" data-ls="bOk" aria-label="OK">✓</button></div>`:''}
-    ${op.multi&&op.ops.length>1?`<div class="lsTodos"><button class="on" data-ls="todos">Marcar todos</button><button class="off" data-ls="nenhum">Desmarcar todos</button></div>`:''}<div class="lsOps"></div>`;
+    ${op.multi?`<div class="lsTodos">${op.ops.length>1?`<button class="on" data-ls="todos">Marcar todos</button><button class="off" data-ls="nenhum">Desmarcar todos</button>`:''}${op.ops.length>6?'':`<span class="lsFim"><button class="lsX" data-ls="fX" aria-label="Cancelar">✕</button><button class="lsOk" data-ls="fOk" aria-label="OK">✓</button></span>`}</div>`:''}<div class="lsOps"></div>`;
   /* v185: a lista nunca sai da tela (o ✓ e o ✕ da busca sempre visíveis): se passar da borda, encosta dentro da tela */
   const fitL=()=>{if(!l.isConnected)return;['left','right'].forEach(k=>l.style.removeProperty(k));l.style.setProperty('max-width','calc(100vw - 16px)','important');const vw=document.documentElement.clientWidth,q=l.getBoundingClientRect();
     if(q.right>vw-8){l.style.setProperty('left',(l.offsetLeft-(q.right-(vw-8)))+'px','important');l.style.setProperty('right','auto','important')}const q2=l.getBoundingClientRect();if(q2.left<8){l.style.setProperty('left',(l.offsetLeft+(8-q2.left))+'px','important');l.style.setProperty('right','auto','important')}};
@@ -720,6 +720,8 @@ function abrirLista(op){
     if(k==='buscaIn')return;
     if(k==='bX'){const bi=l.querySelector('[data-ls=buscaIn]');bi.value='';busca='';des();bi.blur();return}
     if(k==='bOk'){aplicaBusca();return}
+    if(k==='fOk'){l.remove();return}
+    if(k==='fX'){sel.clear();orig.forEach(v=>sel.add(v));l.remove();op.muda(sel);return}
     if(k==='todos'){op.ops.forEach(o=>sel.add(o[0]));mexeu=true;op.muda(sel);des();return}
     if(k==='nenhum'){sel.clear();mexeu=true;op.muda(sel);des();return}
     if(k==='op'){const v=b.dataset.v;if(op.multi){sel.has(v)?sel.delete(v):sel.add(v);mexeu=true;op.muda(sel);des()}else{l.remove();op.muda(v)}}});

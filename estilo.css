@@ -650,3 +650,6 @@ body.soVer .tDia [data-a="hora"],body.soVer .tDia .sitTag{pointer-events:none}
 
 /* v308: ícone de atualizar em desenho (alguns tablets não têm o símbolo ⟳ na fonte) */
 .icRec{width:1em;height:1em;vertical-align:-.15em;display:inline-block}.atualizarBtn .icRec{width:26px;height:26px;display:block}
+
+/* v312: ✕ e ✓ ao lado de Desmarcar todos nas listas curtas (sem campo de procurar) */
+.lsTodos{align-items:center}.lsTodos .lsFim{display:flex;gap:6px;margin-left:auto}.lsTodos .lsFim button{width:34px;height:30px;padding:0;font-size:.95rem}
