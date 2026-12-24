@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='316';
+const VERSAO='317';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -148,7 +148,7 @@ const marcaPonto=f=>!!f&&f.ponto!==false;
 const AUTO_INI0='2026-11-01';
 const autoLig=f=>!!f&&(f.autoTrab!=null?f.autoTrab===true:/\bJK\b|JUREMA/i.test(String(f.fazenda||'').normalize('NFD').replace(/[\u0300-\u036f]/g,''))); // v307: padrão ligado na Fazenda JK e na Jurema
 const autoTrab=f=>!marcaPonto(f)&&autoLig(f);
-function sitAuto(f,d){if(!autoTrab(f)||d>hoje()||d<(f.autoIni||AUTO_INI0)||feriado(d))return '';
+function sitAuto(f,d){if(!autoTrab(f)||d>hoje()||d<(f.autoIni||AUTO_INI0)||(f.saida&&d>f.saida)||feriado(d))return '';
   if(e52(d)){const w=dow(d);return w!==0&&w!==6?'trab':folgaDesc(f,d)?'folgaD':'folga'} // v301: a partir de 21/12 sábado e domingo = folga (dia inteiro)
   if(dow(d)===0)return '';return dow(d)===6?'meio':'trab'}
 /* v301: semana (segunda a domingo) com falta perde 1 folga remunerada: o domingo (ou o sábado, se o domingo for feriado) vira "folga descontada".
@@ -353,9 +353,9 @@ const HORA_FALTA=18; // às 18h do próprio dia
 const faltaAuto=(dia,fid)=>cfg().brancoFalta!==false&&(escDe(fid)?(dia<somaDias(hoje(),-1)||(dia===somaDias(hoje(),-1)&&new Date().getHours()>=12)):(dia<hoje()||(dia===hoje()&&new Date().getHours()>=HORA_FALTA)));
 function resumoMes(fid,mes){
   const sA=new Set(),sB=new Set(),sBf=new Set(),marcaSem=(d,k)=>{if(k==='nao')return;sem.add(somaDias(d,-dow(d)));const w=somaDias(d,-((dow(d)+6)%7));if(!e52(d))sA.add(w);else(k==='forte'?sBf:sB).add(w)}; // v316: k='forte' (falta lançada que desconta DSR), 'nao' (falta sem descontar DSR), vazio = falta automática (segue o cadastro) // v304: semanas com falta antes e a partir de 21/12
-  const t={dias:0,faltas:0,dsr:0,abono:0,semReg:0,inc:0,jor:0,trab:0,heU:0,heE:0,menos:0,saldo:0,linhas:[]};const hj=hoje(),ini=inicioFunc(fid),sem=new Set(),fB=!!(db.funcs[fid]&&db.funcs[fid].faltaBanco);t.ini=ini; // v149: fB = falta vira folga do banco de horas
+  const t={dias:0,faltas:0,dsr:0,abono:0,semReg:0,inc:0,jor:0,trab:0,heU:0,heE:0,menos:0,saldo:0,linhas:[]};const hj=hoje(),ini=inicioFunc(fid),saiu=(db.funcs[fid]||{}).saida||'', /* v317: depois da saída nada conta */sem=new Set(),fB=!!(db.funcs[fid]&&db.funcs[fid].faltaBanco);t.ini=ini; // v149: fB = falta vira folga do banco de horas
   diasDoMes(mes).forEach(dia=>{const p=ponto(dia,fid),r=calc(p,dia,fid);t.linhas.push({dia,p,r});
-    r.antes=dia<ini&&r.vazio;if(dia>hj||r.antes)return;
+    r.antes=(dia<ini||(saiu&&dia>saiu))&&r.vazio;if(dia>hj||r.antes)return;
     t.jor+=r.vazio?0:r.jor;
     if(r.vazio){if(r.jor>0){if(faltaAuto(dia,fid)){if(fB&&!r.folgaExtra){ /* v300: 3ª folga da semana na 5x2 sempre desconta o dia */t.abono++;t.menos+=r.jor;t.saldo-=r.jor;r.autoF=true;r.faltaB=true}else{t.faltas++;r.autoF=true;marcaSem(dia)}}else t.semReg++}return}
     if(r.inc){t.inc++;return}
@@ -1390,13 +1390,13 @@ function acertoDiarista(f,mes){const DM=diasDoMes(mes),ult=DM.slice(-1)[0];if((f
   DM.forEach(d=>{if(!mp){const s=sitFixo(f,d);if(s==='falta')fal++;else n+=valDia(s);return}const p=ponto(d,f.id);if(!p)return;if(p.sit==='falta'){fal++;return}if(p.ent&&p.sai)n++});
   const t0=mp?resumoMes(f.id,mes):null,t=t0?Object.assign({},t0,{faltas:fal,menos:0}):{faltas:fal,dsr:0,ferPerd:0,heU:0,heE:0,menos:0,dias:n,ini:mes+'-01'};
   return {f,mes,t,sal:vd,vh:vd/8,antes:0,desc:0,dias:n,usaDSR:false,dsr:0,ferPerd:0,salMes:vd*n,heMes:mp?t.heU+t.heE:0,fechado:!mp,diarista:true}}
-function acertoBase(f,mes){if(diarista(f))return acertoDiarista(f,mes);if(!marcaPonto(f)){const DM=diasDoMes(mes),ult=DM.slice(-1)[0];if((f.criado||'')>ult)return null;const sal=f.sal||0,fal=DM.reduce((a,d)=>a+descDia(sitFixo(f,d),d),0),t={faltas:fal,dsr:0,ferPerd:0,heU:0,heE:0,menos:0,dias:0,ini:mes+'-01'},base=Math.max(0,30-fal);
+function acertoBase(f,mes){if(diarista(f))return acertoDiarista(f,mes);if(!marcaPonto(f)){const DM=diasDoMes(mes),ult=DM.slice(-1)[0];if((f.criado||'')>ult)return null;const sal=f.sal||0,fal=DM.reduce((a,d)=>a+descDia(sitFixo(f,d),d),0),t={faltas:fal,dsr:0,ferPerd:0,heU:0,heE:0,menos:0,dias:0,ini:mes+'-01'},depF=f.saida&&f.saida<ult?Math.max(0,30-Math.min(30,+f.saida.slice(8))):0,base=Math.max(0,30-fal-depF);
     /* dia a mais (domingo, feriado, sábado completo): paga salário ÷ 30 por dia (meio dia = ½) */
     const extra=DM.reduce((a,d)=>a+Math.max(0,valDia(sitFixo(f,d))-prevDia(d)),0),dias=base+extra;
     return {f,mes,t,sal,vh:sal/horasMes(mes),antes:0,desc:fal,extraD:extra,dias,usaDSR:false,dsr:0,ferPerd:0,salMes:sal/30*dias,heMes:0,fechado:true}}
   const t=resumoMes(f.id,mes),sal=f.sal||0,vh=sal/horasMes(mes),ini=t.ini,d1=mes+'-01',ult=diasDoMes(mes).slice(-1)[0];
   if(ini>ult)return null;
-  const rec=acRec(mes,f.id),pg0=rec&&pagoDe(rec),velha=cfg().descDSR===true,usa=pg0?regraDSR(rec):velha||(descFolgaDe(f)?t.dsrB:t.dsrBf)>0,dsrN=pg0?(usa?t.dsr:0):(velha?t.dsrA:0)+(descFolgaDe(f)?t.dsrB:(t.dsrBf||0)),fpN=(pg0?usa:velha)?(t.ferPerd||0):0,dsrD=dsrN+fpN,desc=t.faltas+dsrD,antes=ini>d1?Math.min(30,Math.round((dt(ini)-dt(d1))/864e5)):0,dias=Math.max(0,30-antes-desc);
+  const rec=acRec(mes,f.id),pg0=rec&&pagoDe(rec),velha=cfg().descDSR===true,usa=pg0?regraDSR(rec):velha||(descFolgaDe(f)?t.dsrB:t.dsrBf)>0,dsrN=pg0?(usa?t.dsr:0):(velha?t.dsrA:0)+(descFolgaDe(f)?t.dsrB:(t.dsrBf||0)),fpN=(pg0?usa:velha)?(t.ferPerd||0):0,dsrD=dsrN+fpN,desc=t.faltas+dsrD,antes=ini>d1?Math.min(30,Math.round((dt(ini)-dt(d1))/864e5)):0,depois=f.saida&&f.saida<ult?Math.max(0,30-Math.min(30,+f.saida.slice(8))):0,dias=Math.max(0,30-antes-depois-desc);
   return {f,mes,t,sal,vh,antes,desc,dias,usaDSR:usa,dsr:dsrN,ferPerd:fpN,salMes:sal/30*dias,heMes:t.heU+t.heE-t.menos}}
 /* destino das horas: pagar total, pagar parcial (o resto fica no banco) ou guardar tudo no banco */
 function horasDest(he,R,vh,pad){const d=['parcial','banco','pagar'].includes(R.horas)?R.horas:(pad||'pagar');
@@ -1425,11 +1425,11 @@ function aplicaRec(x,R){x.rec=R;x.salModo=R.salModo==='parcial'?'parcial':'total
   x.difPag=x.pago&&R.difDest!=='nao'?Math.round((x.receber-x.valorPagoEf)*100)/100:0;x.passaProx=Math.round((x.pago?x.salResto+x.difPag:x.receber+x.salResto)*100)/100;/* folha não paga: o saldo todo passa para a folha do mês seguinte */return x}
 /* o que passa do mês anterior: folha não paga (saldo todo), ou salário pago em parte + diferença do pagamento (pagou menos = crédito; pagou mais = adiantamento) */
 function saldoAntDe(f,mes){const p=somaMes(mes,-1);if(p<mesDe(inicioFunc(f.id)))return 0;const x=acertoDe(f,p);return x?x.passaProx:0}
-function acertoDe(f,mes){if(f&&f.iniFix&&mes<mesDe(f.iniFix))return null;const x=acertoBase(f,mes);if(!x)return null;
+function acertoDe(f,mes){if(f&&f.iniFix&&mes<mesDe(f.iniFix))return null;if(f&&f.saida&&mes>mesDe(f.saida))return null;const x=acertoBase(f,mes);if(!x)return null;
   x.bancoAnt=bancoAnt(f,mes);x.he=x.heMes+x.bancoAnt;x.vales=valesDe(f.id,mes).reduce((s,v)=>s+(v.valor||0),0);x.saldoAnt=saldoAntDe(f,mes);
   return aplicaRec(x,acRec(mes,f.id)||{})}
 const AC_SITS=[['apagar','À pagar'],['pago','Pago'],['pend','Pendente']];
-function linhasAc(){ENTRAR.gacerto();const L=funcs().filter(f=>AC.fazendas.has(fz(f))&&AC.setores.has(st(f))&&AC.funcs.has(f.id)).map(f=>acertoDe(f,AC.mes)).filter(x=>x&&(x.f.ativo!==false||x.t.dias||x.vales)).map(x=>{x.totalB=Math.round((x.receber+x.vales)*100)/100;x.inssT=Math.round((x.inss+x.irrf)*100)/100;x.aPagar=x.pago?0:x.receber;x.pagoV=x.pago?x.valorPagoEf:0;x.pend=x.pago?Math.max(0,Math.round((x.receber-x.valorPagoEf)*100)/100):0;x.sitP=!x.pago?'apagar':x.pend>0?'pend':'pago';return x}).filter(x=>AC.sits.has(x.sitP)); // v166: colunas A pagar / Pago / Pendente e filtro de situação
+function linhasAc(){ENTRAR.gacerto();const L=funcs().filter(f=>AC.fazendas.has(fz(f))&&AC.setores.has(st(f))&&AC.funcs.has(f.id)).map(f=>acertoDe(f,AC.mes)).filter(x=>x&&(x.f.ativo!==false||x.t.dias||x.vales||(x.f.saida&&mesDe(x.f.saida)===AC.mes))).map(x=>{x.totalB=Math.round((x.receber+x.vales)*100)/100;x.inssT=Math.round((x.inss+x.irrf)*100)/100;x.aPagar=x.pago?0:x.receber;x.pagoV=x.pago?x.valorPagoEf:0;x.pend=x.pago?Math.max(0,Math.round((x.receber-x.valorPagoEf)*100)/100):0;x.sitP=!x.pago?'apagar':x.pend>0?'pend':'pago';return x}).filter(x=>AC.sits.has(x.sitP)); // v166: colunas A pagar / Pago / Pendente e filtro de situação
   const o=AC.ord,v=x=>o.k==='nome'?x.f.nome:o.k==='setor'?st(x.f)+x.f.nome:x[o.k];
   return L.sort((a,b)=>{const p=v(a),q=v(b);return (typeof p==='number'?p-q:ordPt(String(p),String(q)))*o.d})}
 RENDER.gacerto=()=>{
@@ -1850,11 +1850,12 @@ function formFunc(id){
     ${!escDe(f.id)?`<div><span class="rot">Falta na semana</span><div class="chips"><button data-j="df0" class="${descFolgaDe(f)?'':'sel'}">❌ Desconta só o dia da falta</button><button data-j="df1" class="${descFolgaDe(f)?'sel':''}">❌❌ Desconta o dia + 1 folga remunerada</button></div><p class="note" style="margin:4px 0 0">Na semana (segunda a domingo) em que houver falta, desconta também 1 dia da folga remunerada. Na escala 5x2, a falta é o 3º dia sem ponto da semana. Vale a partir de 21/12/2026; antes disso nada muda.</p></div>`:''}
     ${f.bancoIniMes?`<div><span class="rot">Saldo inicial do banco de horas</span><p class="note" style="margin:2px 0 0"><b class="${(f.bancoIni||0)<0?'neg':'pos'}">${hmS(f.bancoIni||0)} h</b> em 01/${f.bancoIniMes.slice(5)}/${f.bancoIniMes.slice(0,4)} (trazido do sistema antigo)</p></div>`:''}
     <div><span class="rot">Aviso de ponto pendente</span><div class="chips"><button data-j="av1" class="${f.avisar!==false?'sel':''}">🔔 Avisar</button><button data-j="av0" class="${f.avisar===false?'sel':''}">🔕 Não avisar</button></div><p class="note" style="margin:4px 0 0">Não avisar: este funcionário fica fora dos avisos de ponto não lançado (18h, 19h, 20h e do dia anterior ao abrir o app).</p></div>
-    <div><span class="rot">Situação</span><div class="chips"><button data-j="at" class="${f.ativo!==false?'sel':''}">Ativo</button><button data-j="in" class="${f.ativo===false?'sel':''}">Inativo</button></div></div>
+    <div><span class="rot">Situação</span><div class="chips"><button data-j="at" class="${f.ativo!==false?'sel':''}">Ativo</button><button data-j="in" class="${f.ativo===false?'sel':''}">Inativo</button></div>${f.ativo===false?`<div class="quadro" style="margin-top:6px"><span class="rot">Saiu do quadro em (último dia trabalhado)</span><label class="campo dataBox" style="justify-content:center"><span>${f.saida?SEM[dow(f.saida)]+' '+dB(f.saida):'Informe a data'}</span><input type="date" id="jSaida" value="${f.saida||''}"></label>
+      <p class="note">Depois dessa data ele não aparece mais para bater ponto e não conta falta, folga nem desconto. A folha do mês da saída fica em aberto na Folha mensal para fazer o acerto final.</p></div>`:''}</div>
     <div class="jBtns"><button data-j="c">Cancelar</button><button class="primary" data-j="s">Salvar</button>${id?'<button class="vermelho" data-j="x">Excluir</button>':''}</div>`;
   janela(html(),(j,fechar)=>{
     const redes=()=>{j.innerHTML=`<button class="jFechar" aria-label="Fechar">✕</button>`+html();j.querySelector('.jFechar').onclick=fechar};
-    j.addEventListener('change',e=>{if(e.target.id==='jEscIni'&&e.target.value&&f.escala){f.escala=Object.assign({},f.escala,{ini:e.target.value});redes()}});
+    j.addEventListener('change',e=>{if(e.target.id==='jEscIni'&&e.target.value&&f.escala){f.escala=Object.assign({},f.escala,{ini:e.target.value});redes()}if(e.target.id==='jSaida'&&e.target.value){f.saida=e.target.value;redes()}});
     j.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(!b||e.target.closest('.lista'))return;const k=b.dataset.j;
       if(k==='cpf'){cpfTec(f,b,v=>{f.cpf=v;redes()});return}
       if(k==='nomeC')abrirTec({tipo:'abc',tit:'Nome completo do funcionário',valor:f.nomeCompleto||'',alvo:b,ao:v=>{f.nomeCompleto=v;b.innerHTML=v?esc(v):'<span class="vazio">Toque para digitar</span>'},ok:v=>{f.nomeCompleto=(v||'').trim().toUpperCase();redes()}});
@@ -1874,7 +1875,7 @@ function formFunc(id){
       if(k==='pt1'){f.ponto=true;ptMan=true;redes()}if(k==='pt0'){f.ponto=false;ptMan=true;redes()}
       if(k==='au1'){f.autoTrab=true;if(!f.autoIni)f.autoIni=hoje().slice(0,8)+'01';redes()}if(k==='au0'){f.autoTrab=false;redes()}
       if(k==='av1'){f.avisar=true;redes()}if(k==='av0'){f.avisar=false;redes()}if(k==='fb1'){f.faltaBanco=true;redes()}if(k==='df0'){f.descFolga=false;redes()}if(k==='df1'){f.descFolga=true;redes()}if(k==='fb0'){f.faltaBanco=false;redes()}
-      if(k==='at'){f.ativo=true;redes()}if(k==='in'){f.ativo=false;redes()}
+      if(k==='at'){f.ativo=true;delete f.saida;redes()}if(k==='in'){f.ativo=false;if(!f.saida)f.saida=hoje();redes()}
       if(k==='c')fechar();
       if(k==='s'){f.nome=f.nome.trim();if(!f.nome){toast('Informe o nome');return}
         if(funcs().some(x=>x.id!==f.id&&x.nome.toLowerCase()===f.nome.toLowerCase())){toast('Já existe um funcionário com esse nome');return}
