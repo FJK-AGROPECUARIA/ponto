@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='318';
+const VERSAO='319';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -710,7 +710,8 @@ function abrirLista(op){
   const ja=op.alvo.querySelector('.lista');document.querySelectorAll('.lista:not(.fixa)').forEach(x=>x.remove());if(ja)return; // tocar de novo fecha
   fecharTec();
   const l=document.createElement('div');l.className='lista';op.alvo.appendChild(l);
-  let busca='',mexeu=false;const orig=op.multi?[...op.sel]:null; // v312: ✕ ao lado de Desmarcar todos desfaz o que foi mudado
+  let busca='',mexeu=false;let orig=op.multi?[...op.sel]:null;
+  l._estado=()=>({mexeu,orig});l._poeEstado=e=>{if(!e)return;mexeu=!!e.mexeu;if(e.orig)orig=e.orig}; // v319: ao redesenhar a tela a lista reabre mantendo o que já foi marcado/desmarcado // v312: ✕ ao lado de Desmarcar todos desfaz o que foi mudado
   /* v156: ✓ da busca aplica: na lista de marcar vários fica só o que foi encontrado; na de um só, se achou um, escolhe; e fecha a lista para ver o resultado */
   const aplicaBusca=()=>{const q=nrmL(busca);if(op.multi&&mexeu){l.remove();return} /* v306: marcou/desmarcou depois de procurar: o ✓ só fecha e mantém o que foi marcado */if(q){const vis=op.ops.filter(o=>nrmL(o[1]).includes(q)).map(o=>o[0]);if(op.multi){if(vis.length){sel.clear();vis.forEach(v=>sel.add(v));l.remove();op.muda(sel);return}}else if(vis.length===1){l.remove();op.muda(vis[0]);return}}l.remove()};
   const sel=op.multi?new Set(op.sel):op.sel;const nrmL=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -1585,8 +1586,8 @@ function exportarAc(tipo){const L=linhasAc();if(!L.length){toast('Nada neste fil
 /* redesenha sem fechar a lista aberta (filtros que aplicam sozinhos) */
 /* v185: ao marcar/desmarcar com texto na busca, a lista reabre com a mesma busca (continua mostrando só o que foi procurado) e o teclado continua aberto */
 function renderManter(){const ab=document.querySelector('.lista');const f=ab&&ab.closest('.fCaixa')&&ab.closest('.fCaixa').dataset.f;const sc=ab&&ab.querySelector('.lsOps')&&ab.querySelector('.lsOps').scrollTop;
-  const bi=ab&&ab.querySelector('.lsBusca'),q=bi?bi.value:'',foc=!!bi&&document.activeElement===bi;
-  render();if(f){const b=document.querySelector(`.fCaixa[data-f="${f}"] [data-a=fAbrir]`);if(b){b.click();const l2=document.querySelector('.lista');if(l2){const b2=l2.querySelector('.lsBusca');if(b2&&q){b2.value=q;b2.dispatchEvent(new Event('input'))}if(b2&&foc){try{b2.focus({preventScroll:true})}catch(e){}}const n=l2.querySelector('.lsOps');if(n)n.scrollTop=sc||0}}}}
+  const bi=ab&&ab.querySelector('.lsBusca'),q=bi?bi.value:'',foc=!!bi&&document.activeElement===bi,est=ab&&ab._estado?ab._estado():null;
+  render();if(f){const b=document.querySelector(`.fCaixa[data-f="${f}"] [data-a=fAbrir]`);if(b){b.click();const l2=document.querySelector('.lista');if(l2){const b2=l2.querySelector('.lsBusca');if(b2&&q){b2.value=q;b2.dispatchEvent(new Event('input'))}if(l2._poeEstado)l2._poeEstado(est);if(b2&&foc){try{b2.focus({preventScroll:true})}catch(e){}}const n=l2.querySelector('.lsOps');if(n)n.scrollTop=sc||0}}}}
 
 /* ---------- Funcionários ---------- */
 const FU={setores:null,status:new Set(['ativo']),ord:{k:'nome',d:1},ed:false};
