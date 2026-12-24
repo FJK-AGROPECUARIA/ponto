@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='319';
+const VERSAO='320';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -165,7 +165,7 @@ const descFolgaDe=f=>!!f&&!escDe(f.id)&&!diarista(f)&&(f.descFolga!=null?f.descF
    A semana entra na folha do mês do domingo dela (a semana que vira o mês entra no mês seguinte). */
 function semanas52(f,mes){const R={faltas:0,dsr:0,extra:0,sem:[]};const DM=diasDoMes(mes),hj=hoje(),ini=mes+'-01';
   DM.filter(d=>dow(d)===0&&e52(d)).forEach(dom=>{const seg=somaDias(dom,-6);let n=0,tb=0,fm=0,fut=false;
-    for(let d=seg;d<=dom;d=somaDias(d,1)){if(f.saida&&d>f.saida)continue;if((f.criado||'')>d)continue;if(feriado(d))continue;n++;if(d>hj){fut=true;continue}const s=sitFixo(f,d);tb+=valDia(s);if(s==='falta')fm++}
+    for(let d=seg;d<=dom;d=somaDias(d,1)){if(f.saida&&d>f.saida)continue;if((f.criado||'')>d)continue;if(feriado(d)){if(d<=hj){const v=valDia(sitFixo(f,d));if(v>0)R.extra+=v}continue} /* v320: feriado não conta falta; trabalhou no feriado = dia a mais */n++;if(d>hj){fut=true;continue}const s=sitFixo(f,d);tb+=valDia(s);if(s==='falta')fm++}
     const E=Math.max(0,n-2),falt=fm+(fut?0:Math.max(0,E-tb-fm)),ex=Math.max(0,tb-E),ds=falt>0&&descFolgaDe(f)?1:0;
     R.faltas+=falt;R.dsr+=ds;R.extra+=ex;R.sem.push({seg,dom,tb,falt,ds,ex})});return R}
 const prevDia=d=>dow(d)===0||feriado(d)?0:e52(d)?(dow(d)===6?0:1):dow(d)===6?0.5:1; // v301: dias previstos (5x2: sábado e domingo folga)
@@ -333,7 +333,7 @@ function foSemana(t,dia,i,n,fid){if(dow(dia)!==0&&i!==n-1)return '';const ini=so
 function calc(p,dia,fid){
   const c=cfgF(fid||(p&&p.func),dia||(p&&p.data)),E=escDe(fid||(p&&p.func));let jor=E?0:jornada(dia,c),esp=E?false:especial(dia);
   const r={jor,esp,trab:0,alm:0,saldo:null,heU:0,heE:0,menos:0,vazio:false,inc:false,falta:false,abono:false};
-  if(!p||(!p.ent&&!p.sai&&(!p.sit||p.sit==='folgaE'))){r.vazio=true;if(p&&p.sit==='folgaE')r.folgaM=true;if(e52(dia)&&!E&&fid&&!diarista(db.funcs[fid]||{})){const n=folgaN(fid,dia); /* v318: diarista não tem folga da escala: dia sem ponto é falta */if(n<=2){r.jor=0;r.folgaN=n}else r.folgaExtra=true}return r} // 5x2: dia sem ponto = folga (até 2 na semana)
+  if(!p||(!p.ent&&!p.sai&&(!p.sit||p.sit==='folgaE'))){r.vazio=true;if(p&&p.sit==='folgaE')r.folgaM=true;if(e52(dia)&&!E&&fid&&!feriado(dia)&&!diarista(db.funcs[fid]||{})){const n=folgaN(fid,dia); /* v320: feriado não é folga nem falta */ /* v318: diarista não tem folga da escala: dia sem ponto é falta */if(n<=2){r.jor=0;r.folgaN=n}else r.folgaExtra=true}return r} // 5x2: dia sem ponto = folga (até 2 na semana)
   if(p.sit==='feriado'){jor=0;esp=true;r.jor=0;r.esp=true}
   if(p.sit==='falta'){r.falta=true;return r} // falta desconta 1 dia inteiro do salário (no acerto), não horas
   if(p.sit==='folgab'&&!(p.ent&&p.sai)){r.abono=true;r.folgaB=true;r.menos=jor;r.saldo=-jor;return r} // folga tirada do banco de horas: debita a jornada do dia
