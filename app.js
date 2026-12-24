@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='317';
+const VERSAO='318';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -153,12 +153,21 @@ function sitAuto(f,d){if(!autoTrab(f)||d>hoje()||d<(f.autoIni||AUTO_INI0)||(f.sa
   if(dow(d)===0)return '';return dow(d)===6?'meio':'trab'}
 /* v301: semana (segunda a domingo) com falta perde 1 folga remunerada: o domingo (ou o sábado, se o domingo for feriado) vira "folga descontada".
    Para não descontar, toque no dia e escolha "Folga (sem descontar)". */
-function folgaDesc(f,d){if(!descFolgaDe(f))return false;const ini=somaDias(d,-((dow(d)+6)%7));let fal=false;for(let i=0;i<7;i++){const p=ponto(somaDias(ini,i),f.id);if(p&&p.sit==='falta'){fal=true;break}}
+function folgaDesc(f,d){if(!descFolgaDe(f)||diarista(f))return false;const ini=somaDias(d,-((dow(d)+6)%7));let fal=false;for(let i=0;i<7;i++){const p=ponto(somaDias(ini,i),f.id);if(p&&p.sit==='falta'){fal=true;break}}
   if(!fal)return false;const dom=somaDias(ini,6),sab=somaDias(ini,5);return d===(feriado(dom)?(feriado(sab)?'':sab):dom)}
 /* v302: no cadastro de cada funcionário: falta na semana desconta só o dia ou o dia + 1 folga remunerada (DSR).
    Sem escolha: salário fixo automático desconta; quem bate ponto segue a regra geral das Configurações. */
 const MES_REGRA_NOVA='2026-12'; // v304: a escolha do cadastro vale só para as semanas a partir de 21/12/2026; antes disso segue a regra antiga
-const descFolgaDe=f=>!!f&&!escDe(f.id)&&(f.descFolga!=null?f.descFolga===true:true) /* v313: padrão desconta o dia + 1 folga remunerada (DSR), a partir de 21/12 */;
+const descFolgaDe=f=>!!f&&!escDe(f.id)&&!diarista(f)&&(f.descFolga!=null?f.descFolga===true:true) /* v313: padrão desconta o dia + 1 folga remunerada (DSR), a partir de 21/12 */;
+/* v318: salário fixo na escala 5x2 (a partir de 21/12) conta por semana (segunda a domingo), igual a quem bate ponto:
+   5 dias de trabalho e 2 folgas, em qualquer dia da semana. Faltou = falta; dia sem trabalho além das 2 folgas = falta;
+   semana com falta desconta também 1 folga remunerada (DSR), conforme o cadastro. Trabalhou mais de 5 dias = dia a mais.
+   A semana entra na folha do mês do domingo dela (a semana que vira o mês entra no mês seguinte). */
+function semanas52(f,mes){const R={faltas:0,dsr:0,extra:0,sem:[]};const DM=diasDoMes(mes),hj=hoje(),ini=mes+'-01';
+  DM.filter(d=>dow(d)===0&&e52(d)).forEach(dom=>{const seg=somaDias(dom,-6);let n=0,tb=0,fm=0,fut=false;
+    for(let d=seg;d<=dom;d=somaDias(d,1)){if(f.saida&&d>f.saida)continue;if((f.criado||'')>d)continue;if(feriado(d))continue;n++;if(d>hj){fut=true;continue}const s=sitFixo(f,d);tb+=valDia(s);if(s==='falta')fm++}
+    const E=Math.max(0,n-2),falt=fm+(fut?0:Math.max(0,E-tb-fm)),ex=Math.max(0,tb-E),ds=falt>0&&descFolgaDe(f)?1:0;
+    R.faltas+=falt;R.dsr+=ds;R.extra+=ex;R.sem.push({seg,dom,tb,falt,ds,ex})});return R}
 const prevDia=d=>dow(d)===0||feriado(d)?0:e52(d)?(dow(d)===6?0:1):dow(d)===6?0.5:1; // v301: dias previstos (5x2: sábado e domingo folga)
 function sitFixo(f,d){const p=ponto(d,f.id);return p&&p.sit?p.sit:sitAuto(f,d)}
 /* valor do dia para diarista; desconto para salário mensal fixo (meio dia de segunda a sexta desconta meio dia; sábado meio dia é o normal) */
@@ -324,7 +333,7 @@ function foSemana(t,dia,i,n,fid){if(dow(dia)!==0&&i!==n-1)return '';const ini=so
 function calc(p,dia,fid){
   const c=cfgF(fid||(p&&p.func),dia||(p&&p.data)),E=escDe(fid||(p&&p.func));let jor=E?0:jornada(dia,c),esp=E?false:especial(dia);
   const r={jor,esp,trab:0,alm:0,saldo:null,heU:0,heE:0,menos:0,vazio:false,inc:false,falta:false,abono:false};
-  if(!p||(!p.ent&&!p.sai&&(!p.sit||p.sit==='folgaE'))){r.vazio=true;if(p&&p.sit==='folgaE')r.folgaM=true;if(e52(dia)&&!E&&fid){const n=folgaN(fid,dia);if(n<=2){r.jor=0;r.folgaN=n}else r.folgaExtra=true}return r} // 5x2: dia sem ponto = folga (até 2 na semana)
+  if(!p||(!p.ent&&!p.sai&&(!p.sit||p.sit==='folgaE'))){r.vazio=true;if(p&&p.sit==='folgaE')r.folgaM=true;if(e52(dia)&&!E&&fid&&!diarista(db.funcs[fid]||{})){const n=folgaN(fid,dia); /* v318: diarista não tem folga da escala: dia sem ponto é falta */if(n<=2){r.jor=0;r.folgaN=n}else r.folgaExtra=true}return r} // 5x2: dia sem ponto = folga (até 2 na semana)
   if(p.sit==='feriado'){jor=0;esp=true;r.jor=0;r.esp=true}
   if(p.sit==='falta'){r.falta=true;return r} // falta desconta 1 dia inteiro do salário (no acerto), não horas
   if(p.sit==='folgab'&&!(p.ent&&p.sai)){r.abono=true;r.folgaB=true;r.menos=jor;r.saldo=-jor;return r} // folga tirada do banco de horas: debita a jornada do dia
@@ -843,7 +852,7 @@ function telaDia(){
       return `<td><button class="${cls}" data-tec="1" data-a="hora" data-f="${f.id}" data-k="${k}" data-i="${i}">${txt}</button></td>`};
     const sit=p&&p.sit&&p.sit!=='folgaE'&&!(p.ent&&p.sai);
     linhas.push(`<tr class="${r.vazio&&!fN?'semReg ':''}${(r.vazio&&!fN)||r.inc||r.conf?'lnPend':'lnOk'}"><td class="nm" data-a="func" data-f="${f.id}">${esc(curto[f.id])}${D.ord.k!=='setor'?`<small>${esc(st(f))}</small>`:''}${p&&p.obs?obsIc(p.obs):''}${f.ativo===false?'<small>(inativo)</small>':''}</td>
-      ${sit?`<td colspan="4"><span class="sitTag sit-${p.sit}" data-a="func" data-f="${f.id}">${p.sit==='falta'?(p.semDSR?'FALTA (SEM DESCONTAR DSR)':'FALTA (DESCONTA DSR)'):SITN[p.sit].toUpperCase()}</span></td>`:autoF?`<td colspan="4"><button class="sitTag sit-falta" style="width:100%;border:0" data-tec="1" data-a="hora" data-f="${f.id}" data-k="ent" data-i="${i}" title="Falta automática (nenhuma batida no dia). Toque para lançar a entrada">${r.folgaExtra?'FALTA (3ª FOLGA)':'FALTA'}</button></td>`:fN?`<td colspan="4"><button class="sitTag sit-folga" style="width:100%;border:0" data-tec="1" data-a="hora" data-f="${f.id}" data-k="ent" data-i="${i}" title="Dia sem ponto: conta como folga da semana (escala 5x2). Toque para lançar a entrada">🌴 ${fN}ª FOLGA DA SEMANA</button></td>`:cel('ent')+cel('almI')+cel('almF')+cel('sai')}
+      ${sit?`<td colspan="4"><span class="sitTag sit-${p.sit}" data-a="func" data-f="${f.id}">${p.sit==='falta'?(diarista(f)?'FALTA':p.semDSR?'FALTA (SEM DESCONTAR DSR)':'FALTA (DESCONTA DSR)'):SITN[p.sit].toUpperCase()}</span></td>`:autoF?`<td colspan="4"><button class="sitTag sit-falta" style="width:100%;border:0" data-tec="1" data-a="hora" data-f="${f.id}" data-k="ent" data-i="${i}" title="Falta automática (nenhuma batida no dia). Toque para lançar a entrada">${r.folgaExtra?'FALTA (3ª FOLGA)':'FALTA'}</button></td>`:fN?`<td colspan="4"><button class="sitTag sit-folga" style="width:100%;border:0" data-tec="1" data-a="hora" data-f="${f.id}" data-k="ent" data-i="${i}" title="Dia sem ponto: conta como folga da semana (escala 5x2). Toque para lançar a entrada">🌴 ${fN}ª FOLGA DA SEMANA</button></td>`:cel('ent')+cel('almI')+cel('almF')+cel('sai')}
       <td class="c ${clsS(r.saldo)}">${r.saldo==null?(r.inc?'<small style="color:var(--warn)">falta saída</small>':autoF?(f.faltaBanco&&!r.folgaExtra?'<small class="neg" style="white-space:normal;line-height:1.1;display:inline-block"><b>banco<br>de horas</b></small>':(r.folgaExtra&&descFolgaDe(f)?'<small class="neg" style="white-space:normal;line-height:1.1;display:inline-block"><b>−1 dia<br>+ DSR</b></small>':'<small class="neg"><b>−1 dia</b></small>')):fN?'<small style="color:#546e7a"><b>folga</b></small>':r.falta?(f.faltaBanco?'<small class="neg">banco de horas</small>':'<small class="neg">−1 dia</small>'):''):r.conf?`<span class="conf" data-a="func" data-f="${f.id}">⚠ ${hmS(r.saldo)}</span>`:hmS(r.saldo)}</td></tr>`)});
   const minD=reg?somaDias(hoje(),-DIAS_VER):null,maxD=hoje();
   return `<section class="panel">
@@ -932,8 +941,8 @@ function editarFuncDia(fid,dia){
   const f=db.funcs[fid],p=Object.assign({id:dia+'|'+fid,data:dia,func:fid},ponto(dia,fid)||{});delete p.del;
   /* v229: dia sem ponto que já virou falta (depois das 18h; vigias/escala ficam de fora) abre com a falta já marcada, no padrão do cadastro (falta ou banco de horas) */
   try{const r0=calc(p,dia,fid);if(!p.sit&&!(p.almI&&p.almI!=='-')&&!(p.almF&&p.almF!=='-')&&r0.vazio&&r0.jor>0&&!escDe(fid)&&dia>=inicioFunc(fid)&&faltaAuto(dia,fid))p.sit='falta'}catch(e){}
-  const sitAt=()=>p.sit==='falta'&&p.semDSR?'faltaS':(p.sit||''),sitBt=([k,t])=>`<button data-s="${k}" class="${sitAt()===k?'sel':''}">${t}</button>`,SITL1=['','atestado','feriado','ferias'],SITL2=['falta','faltaS',...(e52(dia)&&!escDe(fid)?['folgaE']:[]),'folga','folgab'],
-    SITJ=[['falta','Falta (desconta DSR)'],['faltaS','Falta (sem descontar DSR)'],['folgaE','Folga (escala 5x2)'],...SITS.filter(x=>!['falta','folgaE'].includes(x[0]))];
+  const sitAt=()=>p.sit==='falta'&&p.semDSR?'faltaS':(p.sit||''),sitBt=([k,t])=>`<button data-s="${k}" class="${sitAt()===k?'sel':''}">${t}</button>`,SITL1=['','atestado','feriado','ferias'],SITL2=[...(diarista(f)?['falta']:['falta','faltaS']),...(e52(dia)&&!escDe(fid)&&!diarista(f)?['folgaE']:[]),'folga','folgab'],
+    SITJ=[['falta',diarista(f)?'Falta':'Falta (desconta DSR)'],['faltaS','Falta (sem descontar DSR)'],['folgaE','Folga (escala 5x2)'],...SITS.filter(x=>!['falta','folgaE'].includes(x[0]))];
   const html=()=>{const r=calc(p,dia,fid);return `<h3>${esc(f.nome)}</h3><p class="note">${esc(fz(f))} · ${esc(st(f))} · ${SEMX[dow(dia)]} ${dB(dia)}</p>
     <div class="quadro"><span class="rot">Situação do dia</span><div id="jSit" class="sitGrade"><div class="sitL1">${SITL1.map(k=>sitBt(SITJ.find(x=>x[0]===k))).join('')}</div><div class="sitL2">${SITL2.map(k=>sitBt(SITJ.find(x=>x[0]===k))).join('')}</div>${p.sit==='folgaE'?`<p class="note">Conta como folga da semana (1ª ou 2ª, conforme os dias sem ponto de segunda a domingo); a partir da 3ª vira falta.</p>`:''}</div></div>
     <div class="quadro"><span class="rot">Horários</span><div class="g4 gHor">${COLK.map(k=>{const v=p[k],pad=(k==='almI'||k==='almF')&&!v&&almPad(p);return `<div><span class="rot">${{ent:'Entrada',almI:'Alm. início',almF:'Alm. fim',sai:'Saída'}[k]}</span><button class="campo ${pad?'hPad':''}" style="justify-content:center;padding:6px" data-tec="1" data-jk="${k}">${v==='-'?'sem':v?v:pad?(k==='almI'?cfg().almI:cfg().almF):'<span class="vazio">--:--</span>'}</button></div>`}).join('')}</div>
@@ -1390,10 +1399,11 @@ function acertoDiarista(f,mes){const DM=diasDoMes(mes),ult=DM.slice(-1)[0];if((f
   DM.forEach(d=>{if(!mp){const s=sitFixo(f,d);if(s==='falta')fal++;else n+=valDia(s);return}const p=ponto(d,f.id);if(!p)return;if(p.sit==='falta'){fal++;return}if(p.ent&&p.sai)n++});
   const t0=mp?resumoMes(f.id,mes):null,t=t0?Object.assign({},t0,{faltas:fal,menos:0}):{faltas:fal,dsr:0,ferPerd:0,heU:0,heE:0,menos:0,dias:n,ini:mes+'-01'};
   return {f,mes,t,sal:vd,vh:vd/8,antes:0,desc:0,dias:n,usaDSR:false,dsr:0,ferPerd:0,salMes:vd*n,heMes:mp?t.heU+t.heE:0,fechado:!mp,diarista:true}}
-function acertoBase(f,mes){if(diarista(f))return acertoDiarista(f,mes);if(!marcaPonto(f)){const DM=diasDoMes(mes),ult=DM.slice(-1)[0];if((f.criado||'')>ult)return null;const sal=f.sal||0,fal=DM.reduce((a,d)=>a+descDia(sitFixo(f,d),d),0),t={faltas:fal,dsr:0,ferPerd:0,heU:0,heE:0,menos:0,dias:0,ini:mes+'-01'},depF=f.saida&&f.saida<ult?Math.max(0,30-Math.min(30,+f.saida.slice(8))):0,base=Math.max(0,30-fal-depF);
-    /* dia a mais (domingo, feriado, sábado completo): paga salário ÷ 30 por dia (meio dia = ½) */
-    const extra=DM.reduce((a,d)=>a+Math.max(0,valDia(sitFixo(f,d))-prevDia(d)),0),dias=base+extra;
-    return {f,mes,t,sal,vh:sal/horasMes(mes),antes:0,desc:fal,extraD:extra,dias,usaDSR:false,dsr:0,ferPerd:0,salMes:sal/30*dias,heMes:0,fechado:true}}
+function acertoBase(f,mes){if(diarista(f))return acertoDiarista(f,mes);if(!marcaPonto(f)){const DM=diasDoMes(mes),ult=DM.slice(-1)[0];if((f.criado||'')>ult)return null;const sal=f.sal||0,DV=DM.filter(d=>!e52(d)),W=semanas52(f,mes);let fal=DV.reduce((a,d)=>a+descDia(sitFixo(f,d),d),0)+W.faltas;const dsrF=W.dsr;
+    const t={faltas:fal,dsr:dsrF,ferPerd:0,heU:0,heE:0,menos:0,dias:0,ini:mes+'-01'},depF=f.saida&&f.saida<ult?Math.max(0,30-Math.min(30,+f.saida.slice(8))):0,base=Math.max(0,30-fal-dsrF-depF);
+    /* dia a mais (domingo, feriado, sábado completo): paga salário ÷ 30 por dia (meio dia = ½); na escala 5x2 (a partir de 21/12) conta por semana */
+    const extra=DV.reduce((a,d)=>a+Math.max(0,valDia(sitFixo(f,d))-prevDia(d)),0)+W.extra,dias=base+extra;
+    return {f,mes,t,sal,vh:sal/horasMes(mes),antes:0,desc:fal+dsrF,extraD:extra,dias,usaDSR:dsrF>0,dsr:dsrF,ferPerd:0,salMes:sal/30*dias,heMes:0,fechado:true}}
   const t=resumoMes(f.id,mes),sal=f.sal||0,vh=sal/horasMes(mes),ini=t.ini,d1=mes+'-01',ult=diasDoMes(mes).slice(-1)[0];
   if(ini>ult)return null;
   const rec=acRec(mes,f.id),pg0=rec&&pagoDe(rec),velha=cfg().descDSR===true,usa=pg0?regraDSR(rec):velha||(descFolgaDe(f)?t.dsrB:t.dsrBf)>0,dsrN=pg0?(usa?t.dsr:0):(velha?t.dsrA:0)+(descFolgaDe(f)?t.dsrB:(t.dsrBf||0)),fpN=(pg0?usa:velha)?(t.ferPerd||0):0,dsrD=dsrN+fpN,desc=t.faltas+dsrD,antes=ini>d1?Math.min(30,Math.round((dt(ini)-dt(d1))/864e5)):0,depois=f.saida&&f.saida<ult?Math.max(0,30-Math.min(30,+f.saida.slice(8))):0,dias=Math.max(0,30-antes-depois-desc);
