@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='314';
+const VERSAO='315';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -902,7 +902,7 @@ async function acaoDia(a,b){
     p.sit=nv;delete p.ent;delete p.sai;delete p.almI;delete p.almF;if(!p.sit&&!p.obs)p.del=true;salvarReg('pontos',p);render();return}
   if(a==='func'){editarFuncDia(b.dataset.f,dia);return}
 }
-const rapidos=(k,fid)=>fid&&escDe(fid)&&(k==='ent'||k==='sai')?(k==='ent'?['06:00','07:00','18:00','19:00']:['05:00','06:00','07:00','18:00']):k==='ent'?['06:00','07:00','08:00','09:00']:k==='almI'?['10:00','11:00','12:00','13:00']:k==='almF'?['12:00','13:00','14:00','15:00']:['12:00','17:00','17:24','18:00']; // v314: saída com 17:24 (escala 5x2)
+const rapidos=(k,fid)=>fid&&escDe(fid)&&(k==='ent'||k==='sai')?(k==='ent'?['06:00','07:00','18:00','19:00']:['05:00','06:00','07:00','18:00']):k==='ent'?['06:00','07:00','08:00','09:00']:k==='almI'?['10:00','11:00','12:00','13:00']:k==='almF'?['12:00','13:00','14:00','15:00']:['11:00','17:00','17:24','18:00']; // v315: saída 11:00, 17:00, 17:24 e 18:00
 const COLK=['ent','almI','almF','sai'],COLN={ent:'Entrada',almI:'Almoço início',almF:'Almoço fim',sai:'Saída'};
 /* ordem dos horários: entrada < almoço início < almoço fim < saída (cada um depois dos anteriores e antes dos seguintes) */
 function validaOrdem(p,k,v){if(!v)return '';const i=COLK.indexOf(k),m=min(v);
