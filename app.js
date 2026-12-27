@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='324';
+const VERSAO='325';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -289,6 +289,7 @@ const ppDiaAtivo=fid=>{const d=hoje();if(!escDe(fid))return d;const o=somaDias(d
 const X52='2026-12-21',e52=d=>!!d&&d>=X52; // v297: a escala começa na segunda 21/12/2026 (semana inteira)
 /* v297: na escala 5x2 cada semana (segunda a domingo) tem 2 folgas; os dias sem ponto contam como folga até completar 2 na semana
    (contando também folgas lançadas); a partir do 3º dia sem ponto vira falta. A semana que vira o mês conta os dias dos dois meses. */
+const fimSemFixo=f=>!!f&&(!!f.faltaBanco||/ENGENHARIA/i.test(f.fazenda||''));
 function folgaN(fid,dia){const ini=somaDias(dia,-((dow(dia)+6)%7));let n=0;
   for(let d=ini;d<=dia;d=somaDias(d,1)){if(feriado(d))continue;const p=db.pontos[d+'|'+fid];const v=!p||p.del||(!p.ent&&!p.sai&&(!p.sit||p.sit==='folgaE'));
     if(v||(p&&!p.del&&(p.sit==='folga'||p.sit==='folgab')))n++}
@@ -333,8 +334,8 @@ function foSemana(t,dia,i,n,fid){if(dow(dia)!==0&&i!==n-1)return '';const ini=so
 /* resultado de um funcionário num dia */
 function calc(p,dia,fid){
   const c=cfgF(fid||(p&&p.func),dia||(p&&p.data)),E=escDe(fid||(p&&p.func));let jor=E?0:jornada(dia,c),esp=E?false:especial(dia);
-  /* v324: FJK Engenharia (falta no banco de horas) até 31/12/2026: folga fixa no sábado e no domingo; dia de semana sem ponto = horas descontadas do banco */
-  const fjkV=!E&&!!fid&&!!(db.funcs[fid]&&db.funcs[fid].faltaBanco)&&e52(dia)&&dia<FB_FIM,fimSem=dow(dia)===0||dow(dia)===6;if(fjkV&&fimSem){jor=0;esp=false}
+  /* v324/v325: FJK Engenharia: folga fixa no sábado e no domingo (trabalho no fim de semana = hora extra). Dia de semana sem ponto: até 31/12/2026 horas descontadas do banco; a partir de 01/01/2027 falta (desconta o dia + DSR) */
+  const fjkV=!E&&!!fid&&fimSemFixo(db.funcs[fid])&&e52(dia),fimSem=dow(dia)===0||dow(dia)===6;if(fjkV&&fimSem){jor=0;esp=false}
   const r={jor,esp,trab:0,alm:0,saldo:null,heU:0,heE:0,menos:0,vazio:false,inc:false,falta:false,abono:false};
   if(!p||(!p.ent&&!p.sai&&(!p.sit||p.sit==='folgaE'))){r.vazio=true;if(p&&p.sit==='folgaE')r.folgaM=true;if(fjkV){if(fimSem&&!feriado(dia))r.folgaN=dow(dia)===6?1:2;return r}if(e52(dia)&&!E&&fid&&!feriado(dia)&&!diarista(db.funcs[fid]||{})){const n=folgaN(fid,dia); /* v320: feriado não é folga nem falta */ /* v318: diarista não tem folga da escala: dia sem ponto é falta */if(n<=2){r.jor=0;r.folgaN=n}else r.folgaExtra=true}return r} // 5x2: dia sem ponto = folga (até 2 na semana)
   if(p.sit==='feriado'){jor=0;esp=true;r.jor=0;r.esp=true}
