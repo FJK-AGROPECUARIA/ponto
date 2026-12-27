@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='323';
+const VERSAO='324';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -333,8 +333,10 @@ function foSemana(t,dia,i,n,fid){if(dow(dia)!==0&&i!==n-1)return '';const ini=so
 /* resultado de um funcionário num dia */
 function calc(p,dia,fid){
   const c=cfgF(fid||(p&&p.func),dia||(p&&p.data)),E=escDe(fid||(p&&p.func));let jor=E?0:jornada(dia,c),esp=E?false:especial(dia);
+  /* v324: FJK Engenharia (falta no banco de horas) até 31/12/2026: folga fixa no sábado e no domingo; dia de semana sem ponto = horas descontadas do banco */
+  const fjkV=!E&&!!fid&&!!(db.funcs[fid]&&db.funcs[fid].faltaBanco)&&e52(dia)&&dia<FB_FIM,fimSem=dow(dia)===0||dow(dia)===6;if(fjkV&&fimSem){jor=0;esp=false}
   const r={jor,esp,trab:0,alm:0,saldo:null,heU:0,heE:0,menos:0,vazio:false,inc:false,falta:false,abono:false};
-  if(!p||(!p.ent&&!p.sai&&(!p.sit||p.sit==='folgaE'))){r.vazio=true;if(p&&p.sit==='folgaE')r.folgaM=true;if(e52(dia)&&!E&&fid&&!feriado(dia)&&!diarista(db.funcs[fid]||{})){const n=folgaN(fid,dia); /* v320: feriado não é folga nem falta */ /* v318: diarista não tem folga da escala: dia sem ponto é falta */if(n<=2){r.jor=0;r.folgaN=n}else r.folgaExtra=true}return r} // 5x2: dia sem ponto = folga (até 2 na semana)
+  if(!p||(!p.ent&&!p.sai&&(!p.sit||p.sit==='folgaE'))){r.vazio=true;if(p&&p.sit==='folgaE')r.folgaM=true;if(fjkV){if(fimSem&&!feriado(dia))r.folgaN=dow(dia)===6?1:2;return r}if(e52(dia)&&!E&&fid&&!feriado(dia)&&!diarista(db.funcs[fid]||{})){const n=folgaN(fid,dia); /* v320: feriado não é folga nem falta */ /* v318: diarista não tem folga da escala: dia sem ponto é falta */if(n<=2){r.jor=0;r.folgaN=n}else r.folgaExtra=true}return r} // 5x2: dia sem ponto = folga (até 2 na semana)
   if(p.sit==='feriado'){jor=0;esp=true;r.jor=0;r.esp=true}
   if(p.sit==='falta'){r.falta=true;return r} // falta desconta 1 dia inteiro do salário (no acerto), não horas
   if(p.sit==='folgab'&&!(p.ent&&p.sai)){r.abono=true;r.folgaB=true;r.menos=jor;r.saldo=-jor;return r} // folga tirada do banco de horas: debita a jornada do dia
