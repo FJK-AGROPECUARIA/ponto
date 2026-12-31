@@ -10,7 +10,7 @@
      dentro do horário trabalhado). Almoço preenchido = desconta o real.
    - Horas trabalhadas = saída − entrada − almoço. Extra = trabalhadas − jornada.
    ===================================================================== */
-const VERSAO='327';
+const VERSAO='328';
 /* estilo sempre na versão do app (evita o celular ficar com o estilo antigo guardado) */
 try{const l=document.querySelector('link[href^="estilo.css"]');if(l&&l.getAttribute('href')!=='estilo.css?v='+VERSAO)l.href='estilo.css?v='+VERSAO}catch(e){}
 const DIAS_VER=40; // Registro: vê até 40 dias para trás (só consulta); edita só hoje e ontem
@@ -403,7 +403,7 @@ async function enviarFila(){
 }
 async function sincronizar(manual){
   if(!apiUrl()){statusNuvem();return}
-  if(sincronizando)return;sincronizando=true;const bt=$('btnAtualizar');if(manual)bt.classList.add('girando');
+  if(sincronizando)return;sincronizando=true;const bt=$('btnAtualizar'),g0=Date.now();bt.classList.add('girando');   /* v328: gira também na atualização automática */
   try{await enviarFila();enviarFotos();
     /* v180: o <svg class="icRec" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M20 3.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg> (manual), versão nova do app ou aparelho sem pontos guardados baixam TUDO da nuvem de novo (recupera o que faltar neste aparelho) */
     let desde=ler(K.sync,'');if(manual||!Object.keys(db.pontos||{}).length||ler('rp_syncV','')!==VERSAO)desde='';
@@ -421,7 +421,7 @@ async function sincronizar(manual){
     gravar(K.db,db);gravar(K.sync,j.ate||'');gravar('rp_syncV',VERSAO);gravar(K.ult,agora());online=true;
     if(mud){if(!ocupadoP())render();else RENDER_PEND=true}aplicaSoRegistro(); // v204: sempre reaplica o acesso (aparelho sem liberação não vê o menu)
   }catch(e){online=false;if(manual)toast('Sem conexão com a nuvem')}
-  sincronizando=false;bt.classList.remove('girando');statusNuvem();mostraHoje();
+  sincronizando=false;setTimeout(()=>{if(!sincronizando)bt.classList.remove('girando');},Math.max(0,700-(Date.now()-g0)));statusNuvem();mostraHoje();
 }
 function mostraHoje(){const u=ler(K.ult,''),d=u?new Date(u):null;
   $('hoje').textContent=d?`Atualizado ${pad(d.getDate())}/${pad(d.getMonth()+1)} às ${pad(d.getHours())}:${pad(d.getMinutes())} – v${VERSAO}`:`v${VERSAO}`}
